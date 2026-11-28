@@ -31348,3 +31348,21 @@ X 事件 = 0（无未读丢弃）
 **预注册判读**：A=波后 h733 行零且 h733-enc 证明已挂钩 + h733-state 给出 updcb/blank 状态 → 合成触发未发动，方向=调度器/vsync（下一轮独立验证，不与本轮混）；若 updcb 显示回调未注册则直接定位到 BKDisplayStartWindowServer 链；B=renderForTime 命中而 addFrameTs/present 零 → 断点在渲染完成与呈现之间；C=两者都命中 → 合成输出存在，转向 swap 源面身份配对。零计数一律配套覆盖证方可入结论。
 
 **构建**：kernel 不动（沿用 H732 2c927f8cc948，重新 pack/deploy 即可）；发机前 grep 新行式在 bundle 二进制内。img=H733。
+### §462 离线取证:H729 LaunchServices 锁链的最后一环、时间戳与证据缺口(纯既有工件分析,零新增探针/启动;H733 主任务未受影响)(2026-11-29)
+
+**范围与方法**:仅复用 h729-live.decoded.txt(6.45MB, seq 全窗)/h729-ring.txt(889KB)与 H700-H704 raw/h103-report、h701-h704/log-process-state/ipc-event-ring 补丁语义。H700 栈只作路径对照(DYLD 链 id 0x5b9173),未用于 H729 请求配对。
+
+**已确认链(H729,同一 boot,tid 归属全部来自行内字段)**:
+1. **≤524.256s**:SB tid **879** 已持 LS ulock **0x211ff4878**(SBLOCK val=0x5602/name=0x5603,kobj=0xfffffff3284197a8),阻塞在自己同步 XPC 的**特殊回复端口对象 0xfffffff4f44005c0** 的 Mach receive 上(SBLANE istate=0x10004001;LSWATCH 524.280 armed slot=2;LSARM/LSARM2 @943 复核 holder=879/rep_owner 同一对象)。
+2. **943.600s**:SB 主线程 **tid 292** 在 ulock 0x211ff4878 排队(op=544/0x220,SBLOCK otid=879;同链还有 tid 2003)。
+3. **请求已被 lsd 取走(正向证据)**:SBCHAIN 请求端 `req=17415/98/lsd.real` 的端口队列 **q=0**,且停摆窗(524→2039)内 **78 个 NATIVE_SBQ 样本 req_cnt 全 0**——该请求不在 lsd 端口队列排队。探针有效性由对照证明:更早一条链的请求在 323.461/409.486 曾可见 req_cnt=1→2(id 0x5b9173,86s 未被取走),之后归 0——SBQ 能看到"入队未取走→被取走"的全过程。
+4. **lsd 存活且在服务**:pid 98 于 362.7-365.7 exec 一次,全窗无 exit/respawn;停摆末期 lsd 线程仍在产帧(2040.014 SBFRAME comm=lsd tid=973)。launchd 通道积压 ld_in−ld_out=873@2038→944@2126(注意:此计数器属 **launchd(pid1)**,H357 语义,不能挪用为本笔 lsd 消息的回复证据)。
+5. **解除 (2039.19, 2126.74)**:LSARM-ST sample 6540→6570 park 1→0、l=0x0、o=0;tid 879 自 6570 起从所有 lane 行消失;tid 292 同 burst 起跑(2126.217 SBCHAIN st=0x9 pc 已变;2129.275 LKFOLLOW state=0x4)。**2348 起 879 又 park 在另一把锁 0x211fb1580**(2444 又 0)——持锁者呈"取锁→同步等待→脱离→再取锁"循环。
+
+**未决一环(解除原因三选一:回复到达/超时/连接拆除)——证据缺口清单(缺失日志,非负证据)**:
+- G1 回复到达无记录:回复端口 0xfffffff4f44005c0 在**所有通道**都没有到达行——XPC per-port f/t 计数全程从未出现非零行(连有明确流量的请求端口也是 0)→ send_hook 覆盖从未被证明,f=0 只能记"缺日志";27↔98 的 PAIR_EVT 从未 arm(环只 arm 27↔56/182↔56,27→98 行数=0);LSKN1(kqueue 所有权核对)全程 0 触发。
+- G2 tid 879 的 mach_msg 返回值/唤醒原因没有被捕获(LKFOLLOW 抓 tid 292/879 的 pc/wait 但无错误码字段)→ 2039-2126 之间那次脱离是超时还是回复,现物证**不可判**。
+- G3 tid 879 那笔请求的 msg id 无记录(SBCHAIN 只有端口名/q 计数,JRNL kind=11 tag=lan 行仅 arm 事件:612.328 ms=524277 a1=0x36f(=879) a4=rep 端口)。
+**修正一条解读**:H733 只读对照显示 x16=0xFFFFFFD1(-47) 同对 pc/lr(mach_msg 返回点)在 H733 健康运行的 tid 291 行也成批出现 → H729 tid 879 行里的同值**不是**超时/放弃签名,不得引用为脱离原因证据。
+
+**最后一环判定**:到 2039 为止,链条推进到"**请求已被 lsd 取走、回复路径四通道全盲、锁在 (2039,2126) 无记录原因地解除**"。下一步(lsd 车道,另行轮次,不与 H733 混):arm 27↔98 pair 环 + 捕获 879 类同步等待的返回码,才能三选一判因。H733 boot 对照显示同一 LS 机制在 (列 2197) 无 >100s park(holder 1165 park=0)——长停摆是 boot 级散发,非机制常态。
