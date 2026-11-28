@@ -31366,3 +31366,20 @@ X 事件 = 0（无未读丢弃）
 **修正一条解读**:H733 只读对照显示 x16=0xFFFFFFD1(-47) 同对 pc/lr(mach_msg 返回点)在 H733 健康运行的 tid 291 行也成批出现 → H729 tid 879 行里的同值**不是**超时/放弃签名,不得引用为脱离原因证据。
 
 **最后一环判定**:到 2039 为止,链条推进到"**请求已被 lsd 取走、回复路径四通道全盲、锁在 (2039,2126) 无记录原因地解除**"。下一步(lsd 车道,另行轮次,不与 H733 混):arm 27↔98 pair 环 + 捕获 879 类同步等待的返回码,才能三选一判因。H733 boot 对照显示同一 LS 机制在 (列 2197) 无 >100s park(holder 1165 park=0)——长停摆是 boot 级散发,非机制常态。
+### §463 H733 实测:锁屏提交波被服务端完整消费,但 display 帧渲染入口与 present 调用在覆盖证明下双零;合成调度前置缺失首次取得正向证据(update-request callback 全波未注册,blank=0/compositing=1)(2026-11-29 02:1x)
+
+**H733(kernel 沿用 H732 2c927f8cc948 不变;bundle=NativeMetal d6ad1c4:排程+1900/2300/2700/3100、srv h733-state、编码门 renderForTime:/addFramePresentationTimestamp: 钩;A540_NEW_CD a10959f8d334;OBS 7ec934ae 字节复用;boot.img 0682269f9d2b;23:58… 不,01:13:33 fastboot boot;boot 891130705/0x351F54E1)**:
+
+**CDC 全窗**:col 257→3250.6(UXC1 424620 ACK 3250.619/armed/executing),raw 6,028,294B sha256 DD8F78F5502E532E…,decoded 5,123,600B sha256 A9C56CC8439DDCA9…,seq 29702,crc=0,gaps=0。Android 02:07,TWRP 02:08:52;ring(boot 224e78d3,slots 357,seq_max 356)内容 col 1014→1803——**写者第三次同形锁死于 ~1800**(h730b/h733 死、h731 活),维持"间歇性 h103 车道缺陷"登记;本轮关键段已由 CDC 全量覆盖。
+
+**探针覆盖自证**:srv h733-enc @332/387/568×:`render enc=v24@0:8d16 hooked=1`——renderForTime: 已挂;`addTs enc=v24@0:8Q16 hooked=0`——参数是 uint64 非 double,**编码门正确拒挂并逐字上报**(避免 d0/x2 寄存器错位),addFrameTs 通道据此声明为"未布防"而非"零结果"。
+
+**判读 = 预注册分支 A 完整兑现**:
+1. **提交侧全部到位**:20 对 S/D EVT(pair 命中、tid=667 接收线程、同 ms 直投;dest=bound port 全程恒定 0xfffffff57b2a8340);h654 n=9 → cover ctx **0x59130349** @2232.2;提交波 **276 行,其中 231 行挂在 cover ctx**(含窗口层);validate 220 行 accepted,n=20/20/0,r=5(Q 积压仍慢排空);retirement done=219。
+2. **display 帧链路双零(带覆盖证明)**:`srv h733 render/addFrame` **0 命中**(钩挂且有 enc 行自证);presentSurface 仅 2 行名称 dump,**未观察到调用**;
+3. **调度前置缺失首次正向证据(四个波后 tick 全证)**:`h733-state @2270/2695/3092(+1847 波前)` 一致 `blank=1/0 updcb=1/0 comp=1/1 d0id=0x1 pid=56`——isBlanked 读值假(未遮蔽)、allowsDisplayCompositing 真(允许合成)、**updateRequestCallback 方法在但读值恒 null:CAWindowServer 从未给 d0 注册更新请求回调**。存在性/读值分列,零不读作缺席。
+4. **收窄延续(§461 口径)**:本轮证据把断点从"present 调用缺失"推进为"**display 更新调度回调未注册 → 帧渲染从未被排程**"的方向性结论;但"未注册"的原因(BKDisplayStartWindowServer 决策链 / CADisplay mainDisplay 判定 / vsync 源缺失)仍是下一轮 vsync 独立验证的问题,不在本轮下定论。
+
+**下一步(H734,vsync 独立验证轮,已获用户顺序授权)**:NMD 侧 vsync 计数(arms/sent/idle)从 retirement%600 门迁至 live 触发 + bb 侧 `+[CADisplay mainDisplay]`/`-[CAWindowServer displayWithDisplayId:]` 只读回查(H236ht 决策点的直接实证),回答"更新回调未注册"的上一层因。
+
+**运维**:UXC1 下一 RequestId=424621;设备停 TWRP;logs/h733/device/ 五件齐;OBS 字节复用纪律未破;bundle 新行式已在发机前 grep 验证。
