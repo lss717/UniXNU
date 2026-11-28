@@ -31269,3 +31269,25 @@ X 事件 = 0（无未读丢弃）
 2. **drivers/NativeUfsProbe/NativeUfsProbe.cpp**: quiet==2 节拍串在 `native_boundport_export()` 与 `native_pairport_export()` 之间插入 `native_ctxreq_export()`（外部声明 + 调用，共 3 行）。
 3. **预注册判读（事件时序相近只列候选）**: (a) 首笔 SB-pid S 行的 serial/ms/目的端口实时可读；与 cover 提交波（h652_publish n=… / srv# 行）的对齐**不再借鉴最近消息推断**，而是逐条序号对齐；(b) 若波前最后一笔 SB S 行之后、波内无新行，则波期提交消费的是早前已投递消息（Q 积压消化），与 r≪di 缺口一起支持“bb 批量处理”；(c) sbids 直方若出现非-0x9d0a 的 SB {id,size} 组合，报告实际组合，不得把 0x9d0a 当唯一载体；(d) rows=0 且 lost=0 且 sbpid 有效 → 才允许说“覆盖窗口内未观测到”，严禁写成“无消息”。
 **构建**: kernel 非-clean 复用增量（Mac 构建树 task.c 手工 apply h731 补丁，--clean 系列重放双向校验）；bundle 同输入重打 05966c1 代码，OBS 7ec934ae **字节复用**；NMD e341e05 不动。img=H731。设备停 TWRP，UXC1 下一 RequestId=424618。
+
+
+### §458 H731 实测:事件级输出首战全面达标;20笔 SB publish 逐号锁定目的端口=bound port 全程稳定;cover 窗口层自身在服务端 ctx 0xbab911e 下 commit 命中;presentSurface 仍 0,首帧断点不变;首构建因 UUID 环境变量丢失死于 H82=60(已完整登记)(2026-11-28 23:5x)
+
+**构建故障登记(第一构建,fbf176a1729f/kernel 0229613e5313)**:本会话首次重建用 `macos-build-kernel.sh --clean` 但未带谱系环境变量——脚本内部为 `${XNU_OWNER_DATA_VOLUME_UUID:-1A4CE9DF-…}` 默认值,而谱系实际用 09FB365F-2D06-48E5-A8DE-AA0CCF86BB74(参 tmp/h687-build.sh 注入)。启动后 CDC 未出现,设备 22:23:02 回 Android;首拉 ring 盘据尾:`[98.288] H82_DATA_WAIT: 550 ready=1 bytes=1073741824 → [103.832] NATIVE_H82_DATA: status=60 stage=0 ro=-1 dev=-1 → [103.877] NATIVE_PANIC_STR: offline scratch Data mount failed: 60 @kern_exec.c:8837 → [103.924] NATIVE_PANIC`——与 H469 旧阻塞点同形状,归因=**构建期卷 UUID 烧错**,非代码缺陷。教训固化:**H 系 kernel 构建必须带齐环境（XNU_OWNER_DATA_VOLUME_UUID / OP5_A540_FIRMWARE / JOBS，PATH 含 ~/.local、/opt/local）**；修正后单趟重建。
+
+**H731 正式镜像（kernel 2c927f8cc948；payload 549134bbc810；gpuaddon e3ddcc3e6b95=H730 逐字节等；bundle img 85ac1be988c8；trust 0c537f4f46c4 等；scratch 0ef3db84e89b 等；adt b072b5a27742 随 kernel 重生；boot.img 757eb07fe6b5；OBS 7ec934ae 字节复用✓；仓库 18a0861f 两端一致✓；22:37:23 fastboot boot,序号 16149951 唯一性/身份/状态前置校验通过）**:
+
+**boot 883800564(0x34B38714)**:CDC 窗口 col 274.153→3828.679,raw 7,531,674B sha256 684D0DFF342A23D4DE73E3DC56681555A9547C4F25A5E1F943779B09798B1A19,decoded 6,364,095B sha256 0D062CB0AE2E70ED3EA0452E06C3162F6DC45C3666163EC661CEB4F47DC76895,seq 38232/frames 38229,crc=0, gaps=3(均在收官段), boot_switches=0。UXC1 424618 @col 3864.214 ACK(armed 3864.269/execute 3864.297),Android 23:42:24 回归,TWRP 23:43:06。**全窗口无无正文死亡、无 SB 退出/abort、单代际存活 3864s = 本谱系最干净长 boot。**
+
+**live 输出达标（§457 预注册全部兑现）**:
+1. `NATIVE_CTXREQ_EVT` 共 **40 行 = 20 S + 20 D**,100% id=0x9d0a/132B、from=27→to=56、目的端口恒 **0xfffffff2be351020**、全部 **bound=1**;S 事件 ms = {446596…2661897}(20 个),与 h652_publish n=1..20 **逐号 1:1**(Δ∈[0.002, 6.7]s,15/20≤0.66s)——锁屏 publish 关联从此**不再依赖最近消息推断**。D 行同 ms、tid=609(直接投递)。
+2. arm dump why=1 @500.494:`req=2 bnd=2 other=0 dly=2 deq=0` + port[0] 槽计数 s=4 q=0 d=4 r=0 + senders `56:x2 27:x2` + sbids 直方图(主载体 0xd4d/48:x20)+ 三类 drop 均 0 + 覆盖证 `rows=4 lost=0 exported=4`。why=3 未触发(全程 req=20<32);NMD `%600` 那路 dump 本 boot 依旧未达(retirement 最终 524)——**live 链路证明了它覆盖的正是之前盲掉的全部信息**。
+3. 波后消耗形态:validate 末行 [3849.304] `s=20@2661897 d=22@2746228/609 r=9 n=20/20/0`——**r=9/22**,截至收官 bb 仍未排空队列(批量慢排空,与 H729 Q-pile 同态);波期（2814-2824）消费的是 152s 前已投递的消息。
+
+**首帧主线状态(不变量验证)**:cover 镜像 h654 n=9 → ctx **0xbab911e** @2257.05(secure=1 ownOptions=1 displayId 读回 0);**idx9 窗口层 0x303b4fc90 本体在服务端 ctx 0xbab911e 下命中 commit**(srv#231 @2814.986 depth=3,srv#306 @2824.586;root 0x303b4fc60 自身 srv#309 @2824.586),owner=27/SpringBoard——与 H730b(0x70677607 @2781.881)同构;但属性面 h542@2460/h541@2545 该层**仍 contents=0/contextId=0**——客户端绑定与服务端提交的不对称性持续存在。presentSurface 调用 0(仅 2 行名称 dump);SAMPLE nz=0 全黑;retirement done=524;panel copy=520(1.078GB 累计)、blank=0。另:EVT ring 无 R 行——出队事件的 header pid 字段非 SB(注册为 ring 归属缺口,r 计数仍可由 validate/port 槽提供);H721 vsync 审计仍被 NMD `%600` 门锁死,未随本轮修复。
+
+**环写者第二次同形死亡**:h731-ring.txt(boot 戳 223fbeaa,slots 373,seq_max 372,write_errors 234,msg_bytes=142)内容仅到 col ~1786(首 col 924.914)——与 H730b(停于 ~1740-2034)连续两 boot 同窗口死亡,**h103 持久环写者在 ~29 分钟附近自锁死 = 系统性缺陷**,UFS_LOG_STAT 停格 lock 计数为共同特征;CDC 本轮全程健康故影响有限,但意味着"无正文死亡轮"的死亡尾部将持续只能靠 CDC。
+
+**下一步(H732 候选,单变量拆开)**:① presentSurface/vsync 到达审计脑测——把 NMD 的 vsync tick 块从 `completed%600` 里改挂到 live 触发(与 ctxreq 同思路),回答 H721 遗留问题"CAWindowServerDisplay 的刷新事件到底有没有到达 backboardd";② ring 归属修补——出队事件记 receiver pid/tid(归属用 to_pid=接收者,不再要求消息 header 的 SB 键);③ h103 写者锁停作为独立车道取证(不与显示混做)。优先级:① > ② > ③。
+
+**运维**:UXC1 下一 RequestId=424619;设备停 TWRP(23:43:06 起);本轮工件齐全于 logs/h731/device/(raw/decoded/checkpoint/ring/uxc1-424618.txt);OBS 字节复用纪律未破。
