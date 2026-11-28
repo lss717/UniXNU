@@ -31391,3 +31391,19 @@ X 事件 = 0（无未读丢弃）
 3. 因此本轮可下的最强结论收窄为:**提交侧全部到位 + display 侧唯一有覆盖证明的帧入口(renderForTime)在钩住期间零命中 + 调度回调在四个采样点为空**。合成未启动的方向性指示仍在,但根因保持开放,由 H734 定。
 **H734 定义补充(照计划,vsync 独立验证轮)**:除已登记的"NMD vsync 计数迁 live 触发 + CADisplay mainDisplay / displayWithDisplayId 只读回查"外,必须(a)**证明两 API 返回的是同一个实际显示对象**(对象地址/id 与 census 的 d0id=1 三方对齐);(b)注册与触发**各配覆盖行**(钩在位声明、arm/send 计数随采样上行);(c)mainDisplay=nil、displayWithDisplayId≠d0、命中但零触发三态分开落账,不得合并解读。
 **§462 复核(同委托)**:SBQ req_cnt=0 + SBCHAIN q=0 只证明"采样时 lsd 端口队列无挂起消息",**不足以证实特定请求已被取走**——消息可能从未入队(发送方阻塞在更早环节)、或在两次采样间被取走又积压在他处。§462 的"请求已被 lsd 取走(正向证据)"措辞相应降格为"**lsd 队列在 78 个样本内无滞留(队列空是正向;取走者归属仍是缺口 G3)**",三因判定不变。
+### §465 iOS 自有日志只读排查:本轮启动未落盘(机制性);NAND 存储窗口发现旧代际 438 页覆盖层与一次早期 boot 的 1932 行 ASL 明文(归属未定);导出途径评估(2026-11-29)
+
+**问题**:用户要求尝试 iOS 自有日志(OSLog/ASL),先复用 H733 的 Data 卷/镜像副本,只读判定"实际运行后的 Data"还是"初始模板",查 diagnostics/uuidtext/CrashReporter。全程零写入、零重启、零新增探针,主线不受影响。
+
+**结论一:H733(及全部近轮)自有日志未落盘——机制性,有正向证据**:
+- 运行中 Data = NativeRamBlock RAM 卷(H82 dev=16777238,1GiB),种子=payload 内 scratch-data.img(0ef3db84e89b,H730-H733 逐字节相同,模板而非运行后数据;模板内亦无预置 diagnostics/uuidtext);
+- 持久层策略:boot-arg sheng-data-persist=1 = **只读探测模式**(枚举:state 1=blank read-only probe),历史 **50 个日志文件、814 条 NATIVE_DATA_STATUS 行全部 requested=1、writes=0**(仅 8 条早期 state=0 未接线行);
+- 因此 logd 写的 /private/var/db/diagnostics、uuidtext、CrashReporter .ips 全在 RAM,重启即失。**"未落盘"是机制结论,非日志缺失**。
+
+**结论二:唯一既有大镜像副本不是 Data**:workspace userdata/userdata-root.img(9,382,658,048B,11-19)= SHNGROOT 清单两窗口 **OS 6.078GB + SystemOS 3.303GB,均 flags=1 只读**——IPSW 系统卷直拷,无 Data 窗口,时间也早于全部 H7xx。
+
+**意外发现(只读物理取证)**:内核 header=3 提示存储窗口存在**异种种子代际的陈旧 SHNGDATA 头** → 几何核算(first=0x1BE27F2=29,239,282;sda14 起点 16,863,040;reserve=1024MiB、blocks=262,153 全对)→ TWRP 只读 dd:窗口头 CRC **验证通过**(pages=262144,generation=1,种子摘要 72df0145…5b,与任何在册 data_seed 哈希都不匹配);位图 ~438 页置位,512 页导出(overlay-pages-512.bin,2,097,152B,sha256 37BA9C8ECA53E9136A7D4622A847DDEEEB5C5A6046DF1BC23CD9AFAC24CFCB96):含**一次早期 bring-up boot 的 1932 行 ASL 明文**——时间 1969-12-31 16:01:42→16:04:22(epoch 时钟,未校时),logd_helper 首库迁移(timesync/uuidtext),SB pid=27 @16:02:10 uncorking,backboardd pid=56,lsd 内部事件 WILL_SPAWN @16:02:47(服务 pending @16:02:02 → spawn 迟 ~45s,与"启动前段延迟"主题直接相关);**无 CAWindowServer/锁屏/显示回调行**(窗口仅覆盖前两分半)。**归属判定:非 H733(其写入从未落盘);也不属于任何可核对的种子代际记录——启动归属未确认**,仅作物证封存。
+
+**导出途径评估(仅评估,未实施)**:要取"本轮自身"的 iOS 自有日志,未来正常运行有两条正路:(A) sheng-data-persist=2(直接写穿模式)——会把 iOS 页写进 NAND 窗口,与现行"不写分区"授权冲突,需用户明确批准后方可试验;(B) 运行中把 RAM Data 卷目标路径文件经既有导出通道(CDC 帧或 addon 通道)分块读出——属新增探针,须按单变量纪律另立轮次。二者均不在本轮做。解析侧预置:ASL 明文可直接检索;若走 A/B 得到 tracev3,再引 UnifiedLogReader/ios-sweet 的解析路径。
+
+**运维**:工件 logs/h733/device/overlay-pages-512.bin(+62 页首样);设备仍停 TWRP;主线下一动作=H734(vsync 独立验证,§464 已补"同一实际显示对象+注册/触发覆盖"要求)。
