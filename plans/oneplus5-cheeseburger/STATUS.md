@@ -31326,3 +31326,25 @@ X 事件 = 0（无未读丢弃）
 **下一步（H733 候选，指定优先级）**:OBS/NMD 车道——① CAWindowServerDisplay 的 presentSurface 调用归属与触发条件审计（谁应该调用它、卡在哪个前置条件：显示注册、vsync 源、还是 surface 状态机）；② vsync 独立触发改造（§458 遗留，本轮委派明确后补）与实际合成输出/送显源缓冲核对合并为同一轮的双证据面。持久环/APFS 继续另案。
 
 **运维**:UXC1 下一 RequestId=424620；设备停 TWRP；本轮工件齐全 logs/h732/device/；OBS 字节复用纪律未破；boot 脚本大小写教训已常驻两份脚本修正。
+
+### §461 收窄 H732 结论 + H733 定义：合成触发状态与帧标记（bundle 车道单变量；kernel/NMD/OBS 全冻结）(2026-11-29)
+
+**对 §460 的收窄（委托指定，四点）**：
+1. 20 笔候选消息的同 ms 直接交接只证明**内核层直接交接即时**；用户态处理完成与具体 Cover 事务的对应**仍待取证**（不能由 S/D 配对直接推出业务处理完成）。
+2. R=0 是**该钩子的覆盖边界**（直接交接消费不产生第二事件）；§460 中"走及时出队分支"的说法**修正为**：IPC 层无延迟证据、也无消费完成证据，下一步取证点在服务端帧链路本身。
+3. presentSurface:withOptions: 目前只见方法名列表与钩子注册行；正确表述是**在钩子覆盖有效的前提下未观察到调用**，不得写成"调用数=0"的因果定论。
+4. 锁屏层提交（srv# 行）与 300 次完成换帧**分列陈述**；现有证据**尚不能**把断点定在"合成完成之后"；另注意 d0ctx=0 系 getter 伪象（H684b），不是绑定证据。
+
+**H733 定义**（目标：验证这笔锁屏提交是否生成可用的合成输出；vsync 仅在需要时独立验证；持久环/APFS 另案；仅补第一个缺失环节的最小被动观测）：
+
+**覆盖核实（已完成，零代码）**：① 既有观察者排程止于 1500s → 波后无 census 行的根因是**排程覆盖**而非预算；② bb 侧 CAWindowServerDisplay 方法 dump 含 `renderForTime:`/`addFramePresentationTimestamp:`，且 `isBlanked`/`updateRequestCallback`/`allowsDisplayCompositing` 是可用的真实 accessor；③ d0 实例变量面（`_impl`）已由 H684b dump 覆盖。
+
+**bundle 单变量（drivers/NativeMetal/A540TracePlugin.mm，子模块新 commit，父仓库指针同步）**：
+1. 排程延伸：delays {30..1500} 增加 {1900,2300,2700,3100}（H720 类纯数值变更，启动安全已验）；
+2. 新增 `srv h733-state` 行：每次 census 读 d0 的 blank/updcb/comp（方法存在性与读值分列，零不读作缺席）；
+3. 新增 `srv h733` 行：按编码门（`d16` 检验通过才挂 `renderForTime:`/`addFramePresentationTimestamp:`，先原样转发，上行 t 的双表示 d/u + displayId + owner pid，上限 24 行）；未挂原因由 `srv h733-enc` 行逐字说明（enc/hooked/display 存在性）——负结果必须绑定覆盖证；
+4. 同一事务标识链：波后 census 的 ctx[] 行（ctxId/displayId/mask/layer/subs/renderContext）+ h654 镜像 n=9 的 ctx id + swap 行源面 id 字段均为**既有**输出，本轮不新增传感数据面。
+
+**预注册判读**：A=波后 h733 行零且 h733-enc 证明已挂钩 + h733-state 给出 updcb/blank 状态 → 合成触发未发动，方向=调度器/vsync（下一轮独立验证，不与本轮混）；若 updcb 显示回调未注册则直接定位到 BKDisplayStartWindowServer 链；B=renderForTime 命中而 addFrameTs/present 零 → 断点在渲染完成与呈现之间；C=两者都命中 → 合成输出存在，转向 swap 源面身份配对。零计数一律配套覆盖证方可入结论。
+
+**构建**：kernel 不动（沿用 H732 2c927f8cc948，重新 pack/deploy 即可）；发机前 grep 新行式在 bundle 二进制内。img=H733。
