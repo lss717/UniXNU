@@ -31240,3 +31240,32 @@ X 事件 = 0（无未读丢弃）
 **观测面执行情况**:validate 行 sb 字段、NATIVE_CTXREQ dump(挂 retirement%600)、扩展后的 pos 预算(96 轮)——**全部未触发**(首笔 swap 在历史轮最早 ~1204s,本轮 769s 即止;ring/CDC 双通道 0 条 NATIVE_CTXREQ/swap validate 行)。**A/B/C/D 判读全部未定**,SB 目的端口问题本轮无数据。
 **归因边界(如实)**:本轮相对 H729 有两处结构差异(kernel ctxreq patch + bundle 纯数值常量)。无正文早死先例:H726=202-212s(bundle 新代码)、H723/725=1682/3325s(有 memmove panic 正文)、H728/H729 满窗存活。769s 无正文死亡**不能归因到任一差异**:bundle 纯数值类先例(H720 世代)满窗存活,内核车道先例(H722/723/728/729)全部到波;两种归因假设都不成立或都无排除证据——**死因登记为未知**。
 **下一步(H730 重跑判定,同镜像 14cace75eddc 原样,零改动)**:随机性判定——若重跑到波(≥1350s),本轮观测面照常取数,死亡按散发登记;若再在 ~700-800s 无正文早死,则与本轮变量的因果嫌疑成立,转二分(先回退 bundle 常量保 kernel ctxreq 单跑)。设备现停 TWRP,可直接 fastboot boot。UXC1 下一 RequestId=424618。
+
+
+### §456 H730b 同镜像重跑收安(2026-11-28 21:4x，本会话接管完成): 死亡晚于整个波次，目的端口判读 A 成立——SB publish 的目的地恒等于 bound port；ctxreq dump 全程零行 = `completed%%600` 门未达（retirement 仅 252），非无消息也非丢弃；ring writer 在 ~1740-2034 自锁死亡，死亡尾部仅 CDC 单通道(2026-11-28)
+
+**H730b（零改动重跑 H730 镜像 boot.img 14cace75eddc；kernel 0a49b895=ctxreq watch；bundle 05966c1=纯数值 pos 预算 96；OBS 7ec934ae 字节复用；~20:30 fastboot boot，CDC 首帧 20:34:34，boot 帧 ID 4426AC37）**:
+
+**随机性判定（§455 预注册）已决**: 本轮到波（首笔 accepted swap validate @2533.247，远超 H730 的 769s 早死点）→ **769s 无正文早死 = 散发事件**，不是镜像毒性；两处结构差异（kernel ctxreq / bundle 常量）作为必死因素均被否定，作为散发催化剂不可证伪，维持散发登记。
+
+**决策表判读 = A（§454 预注册）**: validate 行带 SB-pid 键 join 字段首行 `[2533.247] sb s=19@2385667 p=0xfffffff260281ac0 d=20@2522630/716 r=0 n=19/19/0`，末行 `[3287.230] sb s=20@2610010 p=同一端口 d=24@3236263/716 r=3 n=20/20/0`——**req=20 全部 bnd=20、other=0**，且该对象与 [529.854] `NATIVE_RENDER: bound via=traffic pid=27 ctx=0x9d27 port=0xfffffff260281ac0` 同一 ipc_port。**SB 的 publish RPC 确实走 bound port**；H729 的 from=27 零行是 SB 代际漂移现象，不是结构。本轮 BND_EVT 也见 from=27 行 65 条（serial 1 @492.4 起）。
+
+**首帧主线状态**: (a) [2275.35] `ca_context_remote_create` pid=27 → **ctx 0x70677607**（secure=1 ownOptions=1，displayId 读回 0），[2275.92] 紧跟 `ca_context_set_layer`；(b) cover 树服务端提交波 srv#6…@2779.666（root=0x303dd38d0，CALayer/CAShapeLayer 深 13→8），**idx9 窗口层 0x303dd3900 本体 @2781.881/2800.15/2803.48 命中 commit 行**（h541_first@2504.5 其属性行仍 contents=0/contextId=0）——cover→ctx 关联已发生在服务端行；(c) presentSurface 调用仍 **0**（仅 2 行属性名称 dump），LEGACY_SAMPLE nz=0 全黑（same=231 diff=25 first=11796513 @3287.79），retirement 总 252。断点仍在合成/present 路径从未启动。
+
+**覆盖自证**: validate 253 行分布 2533→3287，唯一 >60s 缺口 2696.1→2773.7（77.6s），波段有行；srvpos 至少 serial 1370 @2261.5（96 轮预算覆盖波前段）；SB 最后一笔 publish s=20@2610.010 在波前 169s，波期内无新 S 行。
+
+**NATIVE_CTXREQ 零行的源码归因（委派要求的三态区分）**: dump 唯一调用点在 drivers/NativeMobileDisplay/LegacyDisplayProbe.cpp `if(completed%%600==0){...native_ctxreq_dump(completed);}`；本 boot retirement 最大 252 → **导出未触发**。排除“无消息”：validate 行 n=20/20/0 直证 note 已记录；排除“设备侧丢弃”：dump 为 printf 直出，无间接环节。同一门还把 H721 的 vsync tick 审计行全程锁死（同块 `completed%%600` 代码）——登记为覆盖缺口，H731 修复。
+
+**disk ring 归属与写者死亡**: 21:33 拉取 h730b-ring.txt 763,246B（boot 戳 315efcef，slot_seq_max=316，slots_written=317，write_errors=206，uptime_s=1740）。归属证据：H730 自身 slots ≤ 68（20:16 拉取可见），seq 316 的 slots 只能写于 20:16→21:33 之间 = 本 boot。但内容只到 col ~1782（末尾断片 2034 + 无前缀行），CDC 侧 `NATIVE_UFS_LOG_STAT` @1695.753 后不再出行（seq=284 lock=197 停格）→ **ring writer 线程 ~1740s 自锁死亡，比整个 boot 早 ~1500s 失去写能力**；死亡尾部无磁盘证据，CDC 单通道。h103 写者锁停登记为独立已知脆弱点，不与显示车道混做。
+
+**死亡形态**: col 3288.203 后无正文静默复位（最后行 = WidgetRenderer AGX/MACF 洪水 + BND serial=222 ms=3132135 + CoreAnalyticsHub 定时器，均为正常行；无 panic/abort/watchdog）；无正文早复位系列第三例（H726@~209s、H730@769s、本轮@3288s，时刻分散）。设备自动回 Android（用户确认），用户移 TWRP；本会话接管后关脉络外解码器（PID 45316，21:31，此前 offset==raw_size 全量解完，seq 32796 crc=0 gaps=0），拉取 ring，清点工件：raw sha256 674F459D0235FC3B773A1890106C407C1EABEE5C1481BE62A69CFA542A6120D9，decoded sha256 3D87693C9C3CADB0CBA6ECD71775595168835479689C39FF27787717AA6C395A，logs/h730b/device/。UXC1 424618 未发（本轮非 UXC1 收官），下一 RequestId 仍 424618。
+
+### §457 H731 定义: ctxreq 升级为事件级及时输出（锁内 ring + 同节拍导出 + arm/port/32 周期 dump，限量并自证覆盖）（kernel 车道单变量）
+
+**动机**: §456 证明 h730 的观察面只在消息发生后的离散触发点（retirement%%600）才可能见光，既教人错过波段，也教人把“零行”误读为“零事件”。
+
+**两处代码变化，全部属同一个输出车道变量（消息记录与导出时机），OBS 不动**:
+1. **patches/xnu/h731-ctxreq-live.patch（系列尾，基于 h730 应用后状态，git apply --check 预验通过）**: native_ctxreq_note 对**发送者或接收者 = 追踪中 SpringBoard pid** 的每一笔 0x9d0a 事件记一条无锁 ring（64 槽；{serial,kind,ms,id,size,from,to,port,boundhit}；溢出记 lost）；新增 native_ctxreq_export()：每拍≤ 16 行 `NATIVE_CTXREQ_EVT:` 行 + 若 arm 置位则一行 `NATIVE_CTXREQ: live why= rows= lost= exported=` 覆盖证 + 全量快照 dump（复用 h730 dump 函数，含 port 槽/senders/sbids/三类 drop）。arm 三触发：why=1 首笔 SB-pid 0x9d0a 发送；why=2 记录的目的端口发生变化；why=3 每 32 笔 SB 发送。退波不删除 retirement%%600 那路 dump（NMD 不动）。
+2. **drivers/NativeUfsProbe/NativeUfsProbe.cpp**: quiet==2 节拍串在 `native_boundport_export()` 与 `native_pairport_export()` 之间插入 `native_ctxreq_export()`（外部声明 + 调用，共 3 行）。
+3. **预注册判读（事件时序相近只列候选）**: (a) 首笔 SB-pid S 行的 serial/ms/目的端口实时可读；与 cover 提交波（h652_publish n=… / srv# 行）的对齐**不再借鉴最近消息推断**，而是逐条序号对齐；(b) 若波前最后一笔 SB S 行之后、波内无新行，则波期提交消费的是早前已投递消息（Q 积压消化），与 r≪di 缺口一起支持“bb 批量处理”；(c) sbids 直方若出现非-0x9d0a 的 SB {id,size} 组合，报告实际组合，不得把 0x9d0a 当唯一载体；(d) rows=0 且 lost=0 且 sbpid 有效 → 才允许说“覆盖窗口内未观测到”，严禁写成“无消息”。
+**构建**: kernel 非-clean 复用增量（Mac 构建树 task.c 手工 apply h731 补丁，--clean 系列重放双向校验）；bundle 同输入重打 05966c1 代码，OBS 7ec934ae **字节复用**；NMD e341e05 不动。img=H731。设备停 TWRP，UXC1 下一 RequestId=424618。
