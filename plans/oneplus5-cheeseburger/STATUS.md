@@ -31407,3 +31407,19 @@ X 事件 = 0（无未读丢弃）
 **导出途径评估(仅评估,未实施)**:要取"本轮自身"的 iOS 自有日志,未来正常运行有两条正路:(A) sheng-data-persist=2(直接写穿模式)——会把 iOS 页写进 NAND 窗口,与现行"不写分区"授权冲突,需用户明确批准后方可试验;(B) 运行中把 RAM Data 卷目标路径文件经既有导出通道(CDC 帧或 addon 通道)分块读出——属新增探针,须按单变量纪律另立轮次。二者均不在本轮做。解析侧预置:ASL 明文可直接检索;若走 A/B 得到 tracev3,再引 UnifiedLogReader/ios-sweet 的解析路径。
 
 **运维**:工件 logs/h733/device/overlay-pages-512.bin(+62 页首样);设备仍停 TWRP;主线下一动作=H734(vsync 独立验证,§464 已补"同一实际显示对象+注册/触发覆盖"要求)。
+### §466 H733a/H733b:USB 统一日志导出实现入库,真机协议闭环验证通过(命令→会话→记录→解流),枚举修正版 H733b 已交付待上机(2026-11-29 04:2x)
+
+**实现(设备仓 UniXNU-cheeseburger 分支 codex/h733a-usblog,基线 15ee81f=H733 构建树副本;提交链 129eb41→b4d5a2a→cd30759)**:
+- UXC1 v1 帧原样(16B、payload=0),新 opcode=2 = 固定功能导出 + requestId;reboot 路径与校验不动;
+- UXF1 自界定记录(36B 头 type/txid/recSeq/pathId/offset/dataLen/dataCrc),每 UXL1 payload 恰一条,不假定文本行;文本环与导出带分离(单槽 handoff+保槽重试,导出不经可丢弃 msgbufp);
+- 只读可睡眠 worker(h733a_uxf):三固定根、字符集白名单、DT_REG+vnode_vtype 双验、lookup 后同对象 getattr/前缀读/复核、固定前缀 2MiB/1MiB(ips)/12MiB/96 文件、recSeq 连续、SHA256 流式、BEGIN/OPEN/DATA/CLOSE/END、busy-bounce、10 分钟帽;
+- 主机端:tools/h733a-console.ps1(唯一持口、DTR/RTS 必置——本轮实测教训)、tmp/h733a-watch.py(UXF 分流)、tmp/h733a-assemble.py(重组+校验+原子改名);
+- 离线验证:合成流端到端 + 帧级/记录级 CRC 故障注入均正确拒收;真实协议帧字节级对齐驱动布局。
+**H733a 真机(boot 890805768, kernel ce2aad45d618, img fd8ea9f54f82, 03:18:19 fastboot boot)**:
+- 命令通道:op=2 帧被正确解析(ack req=430003/430004,列 1371/1381);会话 begin→done 全程日志可见,files=0;BEGIN/END 记录经 UXF1 解流完整落地(4 记录,结构正确,字段与主机端一致);reboot 收官 UXC1 424621 正常(列 2736.45);ring 覆盖 1372-2656。
+- files=0 诊断:APFS readdir 的 d_type 不可靠(多为 DT_UNKNOWN)——原实现只在 depth==0 接受 UNKNOWN 文件,近全空转;已在 cd30759 改为瞬态 lookup 探针式枚举 + 每根 entries/regs/dirs/other/lkfail+first-errno 自证计数 + 根缺失探测行(root=%d absent errno=%d)。
+- 本 boot 的 logd/H82 早期行在环窗外;logd 在位由 H730 ring 先例(pid25@192s、logd_helper pid83@210s)与本 boot 同谱系推断,待 H733b 会话自证。
+**H733b 交付(kernel ad9c860cfb9d;boot.img 1856691ab48d;OBS/A540 与 H733 逐字节等,显示行为保留;Windows 已收并哈希核对)**:
+- 04:10:34 fastboot boot 发出,fastboot OKAY;预期 ~04:14:5x 的 CDC attach 只出现约 04:17:07 的一次瞬态 PnP 条目,COM 从未绑定成功;至 04:22:50(列 ~750)adb/fastboot/COM/PnP 全无——设备脱离总线且未回落 Android,判定为 H733b boot 早期异常(谱系已知散发早死形态,或挂住无 panic 回退),**软件侧不可达,需物理检查(屏显/按键/重插 USB)后继续**;
+- 该 boot 若有环证据,恢复 TWRP 后照常用 h103-log-pull 取证。
+**已实现/已验/未验**:协议与传输=真机已验(H733a);枚举修正=离线已验+真机未验(H733b 待上机);tracev3 内容解析=待 H733b 会话出文件后做;持久化模式(sheng-data-persist=2)与取消/参数化协议仍按 §方案文档边界,未动。
