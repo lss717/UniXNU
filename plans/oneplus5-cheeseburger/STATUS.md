@@ -31291,3 +31291,19 @@ X 事件 = 0（无未读丢弃）
 **下一步(H732 候选,单变量拆开)**:① presentSurface/vsync 到达审计脑测——把 NMD 的 vsync tick 块从 `completed%600` 里改挂到 live 触发(与 ctxreq 同思路),回答 H721 遗留问题"CAWindowServerDisplay 的刷新事件到底有没有到达 backboardd";② ring 归属修补——出队事件记 receiver pid/tid(归属用 to_pid=接收者,不再要求消息 header 的 SB 键);③ h103 写者锁停作为独立车道取证(不与显示混做)。优先级:① > ② > ③。
 
 **运维**:UXC1 下一 RequestId=424619;设备停 TWRP(23:43:06 起);本轮工件齐全于 logs/h731/device/(raw/decoded/checkpoint/ring/uxc1-424618.txt);OBS 字节复用纪律未破。
+
+
+
+### §459 H732 定义：接收者归属 + 逐笔投递→出队可验证关联（kmsg 地址身份配对，tid 上行；事件相邻仍只算候选）（kernel 车道单变量，用户指定优先于 vsync 后补）
+
+**动机（§458 遗留）**：h731 的 r=9/22 只是汇总计数，无法把某次出队与某笔锁屏提交对应；R 行零触发原因=note 在出队事件传递的是**接收者 pid 对**，头部 SB 键判定失效。
+
+**代码（均在 task.c ctxreq 家族内，h732-ctxreq-recv.patch，系列尾，基于 h731 应用后状态生成，git apply 双向预验通过）**：
+1. EVT ring 64→128；结构体新增 `tid`（receiver_tid 原样上行，所有行都带）与 `pair`（=对应 SB 发送行的 serial，0 表示无配对）；
+2. **32 项 sb-sent kmsg 表**：每当记录 SB-pid 的 0x9d0a S 行时登记 (hdr 地址, 行 serial)，环形覆盖；
+3. **新配对记录块**：`kind!=0x53 && p==native_ctxreq_sb_port && {id,size}=={0x9d0a,132}` 且 hdr 在 sb-sent 表命中且事件 pid 非 SB（避免与 h731 块重复记录）时，记 Q/D/R 行，from/to/receiver_tid 一律用**事件现场的实际接收者归属**；行格式扩展 `tid= pair=`；
+4. 导出/触发/限量机制不变（每拍 ≤16，溢出 lost 计数，pending 三触发）。
+
+**语义边界（预注册）**：地址同一 = 同一内核消息对象（强于时间相邻；但 kmsg 回收复用仍存在，故配对行统一**标注为强候选**）；入队（Q）/投递（D）/出队（R）/业务处理四者分列——业务处理不在内核 note 视角内，以 OBS srv# 提交行为其证据面，与 R 行的对齐只列候选。**判读分支**：若 R 相对 D 大延迟（ms 差远大于换帧节拍）→ 出队迟，追接收线程（该 tid 的等待形态，NATIVE_SBPC/bks 已有车道）；若 R 及时（≈D）→ 出队不滞，断点下移至锁屏 ctx 服务端处理与实际合成输出/送显源缓冲（OBS/NMD 车道，H733 候选）。**仅零计数不足以定因**：负结论必须绑定 coverage 行（rows/lost/exported/pair 命中数）。
+
+**约定**：vsync live 触发改造后补；APFS/持久环写者取证另案。构建按正式谱系单趟命令（--clean + 环境 UUID **09FB365F-2D06-48E5-A8DE-AA0CCF86BB74** + OP5_A540_FIRMWARE + JOBS=8）；产物发机前先在 kernel 二进制里同时 grep UUID 与 `pair=` 串双重验证。bundle/OBS/NMD 冻结。img=H732。

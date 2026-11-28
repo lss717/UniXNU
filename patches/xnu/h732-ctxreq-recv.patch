@@ -1,0 +1,153 @@
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -13067,30 +13067,58 @@
+  * pid into a capped lock-free ring, exported from the same probe beat that
+  * drains the bound ring, so each candidate message names sender,
+  * destination port and event ms at its own serial - no nearest-message
+  * inference. A full snapshot dump is armed at the first SB send, again
+  * when the recorded destination port moves, and every 32 SB sends; each
+  * dump carries its own ring/lost coverage line so output stays bounded. */
+-#define NATIVE_CTXREQ_EVT_RING 64
++/* H732 (STATUS 459): receiver attribution + per-message pairing. The h731
++ * ring missed R (dequeue) rows because the ipc note passes the RECEIVER
++ * pid pair there, so header pid tests cannot see them. Track the kernel
++ * kmsg header address of every recorded SpringBoard-pid send and match
++ * later S/Q/D/R notes of 0x9d0a/132B on the recorded SB destination port
++ * against that table; a matched row is the same kernel message object
++ * (address identity, plus id/size/port), not temporal adjacency - still
++ * labelled candidate because freed kmsg headers can be recycled. Rows
++ * carry receiver_tid so a delivery and its dequeue name the thread. */
++#define NATIVE_CTXREQ_EVT_RING 128
+ struct native_ctxreq_evt {
+ 	uint64_t serial;
+ 	uint64_t port;
+ 	uint32_t ms;
+ 	uint32_t id;
+ 	uint32_t size;
+ 	int32_t from;
+ 	int32_t to;
+ 	uint32_t kind;
+ 	uint32_t boundhit;
++	uint64_t tid;
++	uint64_t pair;
+ };
+ static struct native_ctxreq_evt native_ctxreq_evts[NATIVE_CTXREQ_EVT_RING];
+ static unsigned native_ctxreq_evt_written;
+ static unsigned native_ctxreq_evt_lost;
+ static unsigned native_ctxreq_evt_cur;
+ volatile unsigned native_ctxreq_dump_pending;
+ static uint64_t native_ctxreq_dump_port_seen;
++#define NATIVE_CTXREQ_SENT 32
++struct native_ctxreq_sent {
++	uint64_t hdr;
++	uint64_t serial;
++};
++static struct native_ctxreq_sent native_ctxreq_sent[NATIVE_CTXREQ_SENT];
++static unsigned native_ctxreq_sent_next;
++static uint64_t
++native_ctxreq_sent_find(uint64_t hdr)
++{
++	for (unsigned i = 0; i < NATIVE_CTXREQ_SENT; i++) {
++		if (native_ctxreq_sent[i].hdr == hdr) {
++			return native_ctxreq_sent[i].serial;
++		}
++	}
++	return 0;
++}
+ volatile unsigned long long native_ctxreq_sb_send_seq;
+ volatile unsigned long long native_ctxreq_sb_send_ms;
+ volatile uint64_t native_ctxreq_sb_port;
+ volatile int native_ctxreq_sb_send_pid;
+ volatile unsigned long long native_ctxreq_sb_deliver_ms;
+ volatile unsigned long long native_ctxreq_sb_deliver_tid;
+@@ -13216,36 +13244,70 @@
+ 	if (kind == (unsigned) 0x53 && sb > 0 && from_pid == sb) {
+ 		native_ctxreq_id_note((uint32_t) hdr->msgh_id, (uint32_t) hdr->msgh_size);
+ 	}
+ 	if (hdr->msgh_id == 0x9d0a && sb > 0 && (from_pid == sb || to_pid == sb)) {
+ 		unsigned w = __atomic_fetch_add(&native_ctxreq_evt_written, 1,
+ 		    __ATOMIC_RELAXED);
++		uint64_t pair = native_ctxreq_sent_find((uint64_t)(uintptr_t)hdr);
+ 		if (w < NATIVE_CTXREQ_EVT_RING) {
+ 			struct native_ctxreq_evt *e = &native_ctxreq_evts[w];
+ 			e->serial = w + 1;
+ 			e->ms = (uint32_t) (mach_absolute_time() / 19200ULL);
+ 			e->id = (uint32_t) hdr->msgh_id;
+ 			e->size = (uint32_t) hdr->msgh_size;
+ 			e->from = from_pid;
+ 			e->to = to_pid;
+ 			e->kind = kind;
+ 			e->port = p;
+ 			e->boundhit = (native_render_port != IP_NULL &&
+ 			    port == native_render_port) ? 1U : 0U;
++			e->tid = receiver_tid;
++			e->pair = pair;
++			if (kind == (unsigned) 0x53 && from_pid == sb) {
++				unsigned s = native_ctxreq_sent_next++ % NATIVE_CTXREQ_SENT;
++				native_ctxreq_sent[s].hdr = (uint64_t)(uintptr_t)hdr;
++				native_ctxreq_sent[s].serial = e->serial;
++			}
+ 		} else {
+ 			__atomic_fetch_add(&native_ctxreq_evt_lost, 1,
+ 			    __ATOMIC_RELAXED);
+ 		}
+ 		if (from_pid == sb && native_ctxreq_dump_pending == 0) {
+ 			if (native_ctxreq_sb_requests == 1) {
+ 				native_ctxreq_dump_pending = 1;
+ 			} else if (native_ctxreq_dump_port_seen != 0 &&
+ 			    native_ctxreq_sb_port != native_ctxreq_dump_port_seen) {
+ 				native_ctxreq_dump_pending = 2;
+ 			} else if ((native_ctxreq_sb_requests & 31) == 0) {
+ 				native_ctxreq_dump_pending = 3;
++			}
++		}
++	}
++	if (hdr->msgh_id == 0x9d0a && hdr->msgh_size == 132 && kind != (unsigned) 0x53 &&
++	    native_ctxreq_sb_port != 0 && p == native_ctxreq_sb_port) {
++		uint64_t pair = native_ctxreq_sent_find((uint64_t)(uintptr_t)hdr);
++		if (pair != 0 && (from_pid == sb || to_pid == sb) == 0) {
++			unsigned w = __atomic_fetch_add(&native_ctxreq_evt_written, 1,
++			    __ATOMIC_RELAXED);
++			if (w < NATIVE_CTXREQ_EVT_RING) {
++				struct native_ctxreq_evt *e = &native_ctxreq_evts[w];
++				e->serial = w + 1;
++				e->ms = (uint32_t) (mach_absolute_time() / 19200ULL);
++				e->id = (uint32_t) hdr->msgh_id;
++				e->size = (uint32_t) hdr->msgh_size;
++				e->from = from_pid;
++				e->to = to_pid;
++				e->kind = kind;
++				e->port = p;
++				e->boundhit = (native_render_port != IP_NULL &&
++				    port == native_render_port) ? 1U : 0U;
++				e->tid = receiver_tid;
++				e->pair = pair;
++			} else {
++				__atomic_fetch_add(&native_ctxreq_evt_lost, 1,
++				    __ATOMIC_RELAXED);
+ 			}
+ 		}
+ 	}
+ }
+ 
+ void
+@@ -13294,16 +13356,17 @@
+ 	if (total > NATIVE_CTXREQ_EVT_RING) {
+ 		total = NATIVE_CTXREQ_EVT_RING;
+ 	}
+ 	while (native_ctxreq_evt_cur < total && emitted < 16) {
+ 		struct native_ctxreq_evt *e = &native_ctxreq_evts[native_ctxreq_evt_cur];
+ 		printf("NATIVE_CTXREQ_EVT: serial=%llu kind=%c ms=%u id=0x%x size=%u "
+-		    "from=%d to=%d port=0x%llx bound=%u\n",
++		    "from=%d to=%d port=0x%llx bound=%u tid=%llu pair=%llu\n",
+ 		    (unsigned long long) e->serial, (int) e->kind, e->ms, e->id,
+ 		    e->size, e->from, e->to, (unsigned long long) e->port,
+-		    e->boundhit);
++		    e->boundhit, (unsigned long long) e->tid,
++		    (unsigned long long) e->pair);
+ 		native_ctxreq_evt_cur++;
+ 		emitted++;
+ 		native_log_flush_hook();
+ 		IOSleep(900);
+ 	}
+ 	if (native_ctxreq_dump_pending != 0) {
