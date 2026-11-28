@@ -31307,3 +31307,22 @@ X 事件 = 0（无未读丢弃）
 **语义边界（预注册）**：地址同一 = 同一内核消息对象（强于时间相邻；但 kmsg 回收复用仍存在，故配对行统一**标注为强候选**）；入队（Q）/投递（D）/出队（R）/业务处理四者分列——业务处理不在内核 note 视角内，以 OBS srv# 提交行为其证据面，与 R 行的对齐只列候选。**判读分支**：若 R 相对 D 大延迟（ms 差远大于换帧节拍）→ 出队迟，追接收线程（该 tid 的等待形态，NATIVE_SBPC/bks 已有车道）；若 R 及时（≈D）→ 出队不滞，断点下移至锁屏 ctx 服务端处理与实际合成输出/送显源缓冲（OBS/NMD 车道，H733 候选）。**仅零计数不足以定因**：负结论必须绑定 coverage 行（rows/lost/exported/pair 命中数）。
 
 **约定**：vsync live 触发改造后补；APFS/持久环写者取证另案。构建按正式谱系单趟命令（--clean + 环境 UUID **09FB365F-2D06-48E5-A8DE-AA0CCF86BB74** + OP5_A540_FIRMWARE + JOBS=8）；产物发机前先在 kernel 二进制里同时 grep UUID 与 `pair=` 串双重验证。bundle/OBS/NMD 冻结。img=H732。
+
+
+### §460 H732 实测：逐笔投递归属达成——20/20 SB 消息 D 行均带接收 tid=607 与 pair=S 行号（kmsg 地址身份，非时间相邻）；投递即时（D 与 S 同 ms 直接交接）→ 判读走“及时出队”分支，断点下移合成/送显车道；R 行零机制已证明（note 仅挂 select 分支，直接交接消费无第二次事件，非“无出队”）；cover 提交波再现（ctx 0xe69bc238 窗口层 128 行）而 presentSurface 仍 0、SAMPLE 仍全黑；波后无死亡，UXC1 424619 收官；本轮环写者活到 col 3122（恢复，拒绝复现率登记）(2026-11-29 00:5x)
+
+**H732（boot.img 427cb2d78d2d；kernel 6a981487d090（--clean 系列重放含 h732-ctxreq-recv.patch；二进制 grep：正确 UUID 09FB365F 命中 1、错误 UUID 1A4CE9DF 命中 0、新行式 `bound=%u tid=%llu pair=%llu` 在包内）；payload 241812b48a07；gpuaddon e3ddcc3e6b95/trust 0c537f4f46c4/bundle 冻结；OBS 7ec934ae 字节复用✓；仓库 e2640d47 两端一致✓；23:58:36 fastboot boot，序号 16149951 唯一性/身份前置验证通过；注意事件：h732-boot.ps1 首次尝试因大小写替换漏改（H731→H732 未含大写）导至 scp 拉错镜像，**哈希门截止未发射**，修正后重跑）**:
+
+**boot 890818785(0x351F54E1)**:CDC col 274.907→3286.708(raw 5,299,913B sha256 7CFF700E3E698913679BBAC0A4F40564C99DC8CF57A885BA88720D0D27197AE2;decoded 4,458,800B sha256 989DC1BA7EA912D4335AF3AF186C781AEA570FBE87293FB2EC7B864CFD50A04D;seq 26788 crc=0 gaps=0 boot_switches=0)。UXC1 424619 ACK col 3292.759(armed 3292.819/executing 3292.819),Android 00:54:04 回归，TWRP 00:54:40。**波后零无正文死亡，连续第二 boot 完整收官**。
+
+**产物一：逐笔投递归属达成（本轮主目标）**:EVT ring 共 40 行 = 20 S + 20 D，**每一 D 行 `pair=` 指向其 S 行 serial（共 20 命中，消息对象地址身份判定，非时间相邻）且 `tid=607`**（backboardd CA 渲染接收线程；SBWAIT 旁证其长期 ith_state=0x10004001 阻 rcv，rport↔rcvname=0x5c03）。**投递即时**：每对 S/D 同 ms（如 serial39 S@ms2640736 ↔ serial40 D@ms2640736 pair=39，result=0 直接交接）——§459 预注册分支判定：**走“及时出队”分支**，无需追接收线程延迟，断点下移锁屏上下文的实际合成输出与送显源缓冲。validate 末行 [3280.314] `s=20@2640736 p=...313ac1a0 d=23@2934779/607 r=3 n=20/20/0` 一致。
+
+**产物二：R 行零的机制证明（而非计数缺失）**:源码核对 ipc_mqueue.c:native note 的 `R` 事件只在 `ipc_mqueue_select_on_thread_locked` 分支中 `thread->ith_kmsg!=IKM_NULL` 时触发（携 from=-1）；而 20 笔 SB 消息全部走直接交接（D note 本身即交接事件，无后续二次事件）→ ctxreq ring 无 R 行是机制必然。同渠道 BND(h698) ring 存在 10 条同端口同 id/size 的 R 行（如 serial=245 ms=3161410 tid=607）但 pair 均未命中（非 SB 发送的消息，按设计不记录）。结论口径：**直接交接消息的“出队”在当前 hook 面不可观测，注册为覆盖面限定；不得据 R=0 断言“未出队”**——正契合委派“仅零计数不足以定因”。
+
+**产物三：锁屏上下文与合成终态（同构再现，为 H733 定位）**:h654 镜像 n=9 → cover ctx **0xe69bc238** @2257.47(secure=1 displayId 读回 0)；提交波 276 行，其中 **ctx 0xe69bc238 含 128 行且窗口层自身命中**（srv#29 @2750.893 layer=0x300697c30 depth=3 root=0x300697c00；srv#32 root 自身 depth=0；srv#70/73 重复波）；另一个大户 0x7926d87d=127 行。服务端消费正常、换帧正常（validate 292 行 accepted、retirement done=300 <600 门仍未达，故 NMD 汇总 dump 未触发，但 live 面已全部覆盖）；**presentSurface 调用仍 0（仅 2 行属性名 dump），LEGACY_SAMPLE nz=0(same=250 diff=6 first=11796513)——送显源缓冲全黑，与 H731 逐项同构**。即：消息层（S→D→tid）与提交层（srv# 波）均健康，**无人调用 CAWindowServerDisplay presentSurface:——新断点在服务端合成完成与呈现调用之间的驱动链**。
+
+**产物四：环写者未复现锁死（紧急登记修正）**:h732-ring.txt 1,412,974B（boot 戳 2245a3d2，slots_written 594/247 环形，seq_max 593，uptime_s 3092，write_errors 337 仍维持写入），内容 col 1398→3122 覆盖波段——**前两 boot 的 ~1750 锁死未在本 boot 复现**，两 boot 连续恶化一 boot 恢复 → 修正登记为**间歇性写者阻塞（仍在 h103 车道取证，本轮不展开）**；缺失段（col<1398）由上游消息早在 CDC 覆盖，本轮双通道齐全。
+
+**下一步（H733 候选，指定优先级）**:OBS/NMD 车道——① CAWindowServerDisplay 的 presentSurface 调用归属与触发条件审计（谁应该调用它、卡在哪个前置条件：显示注册、vsync 源、还是 surface 状态机）；② vsync 独立触发改造（§458 遗留，本轮委派明确后补）与实际合成输出/送显源缓冲核对合并为同一轮的双证据面。持久环/APFS 继续另案。
+
+**运维**:UXC1 下一 RequestId=424620；设备停 TWRP；本轮工件齐全 logs/h732/device/；OBS 字节复用纪律未破；boot 脚本大小写教训已常驻两份脚本修正。
