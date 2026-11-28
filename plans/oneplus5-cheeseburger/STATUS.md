@@ -31424,3 +31424,17 @@ X 事件 = 0（无未读丢弃）
 - 该 boot 若有环证据,恢复 TWRP 后照常用 h103-log-pull 取证。
 **已实现/已验/未验**:协议与传输=真机已验(H733a);枚举修正=离线已验+真机未验(H733b 待上机);tracev3 内容解析=待 H733b 会话出文件后做;持久化模式(sheng-data-persist=2)与取消/参数化协议仍按 §方案文档边界,未动。
 **总线复查(04:25:34–04:27:30)**:设备仍无任何 1209/18D1/05C6 活动实例;唯一新信号=端口 5&CC3F949&0&5(历史上 900E/COM7 出现过的同一物理口)挂有'未知 USB 设备(设备描述符请求失败)'(VID_0000&PID_0002)且持续存在——判定手机在线缆位但 USB 枚举失败,与 H733b boot 早期挂住/未回退形态相容。注:本轮 WMI 事件监视脚本首版失效(WaitOne 空引用刷屏,EVENTS=0 无效,不构成'无插拔事件'的负证据),仅终态枚举记录可信。下一步不变:物理检查(屏幕状态/长按电源 10–15s 强制重启/必要时重插 USB)后拉取 H733b ring 判早死原因,再重跑导出会话(请求号 430006 起)。
+
+### §467 H733b 监护与离线审计:监视器换装、唯一差异核验通过(含一项已备案残余)、files=0 边界强化为'完成而零命中';H734 锚点盘点入库(2026-11-29 04:3x)
+
+**监护**:WMI 事件版监视首版失效(见 466 附录),已换为后台变化检测监视器(logs/h733b/watch.ps1,5s 采样,仅状态变化/5min 心跳落日志,目标 VID 集 0000/1209/18D1/05C6/2257)。截至 04:28:38 重启监护后无变化:仍为唯一'描述符请求失败'实例占住历史 900E 端口位,无 COM/adb/fastboot。用户离开 ~9h,按授权等待自恢复(回 Android/重新枚举),期间不对手机做任何 USB 操作、不触碰其他 USB 设备。
+
+**H733b 唯一差异审计(b4d5a2a→cd30759,44+/5-,仅 CheeseburgerUsb.cpp)**:功能改动仅三处=瞬态 lookup 逐条目类型探针、每根 entries/regs/dirs/other/lkfail+first-errno 自证计数、root-absent 探测行;UXC1 解析/reboot 路径/UXF1 记录层/显示与 OBS/A540 工件零触碰,单变量成立。安全守卫复查通过:
+m[0] != '.' 使 ./../隐藏名一律出局(无父目录穿越路径),字符白名单不变,expFile 开后复核 VREG、expWalk 复核 VDIR、eofflag 终止、cookie 由 uio_offset 携带均保留。**新增已备案残余**:类型探针经由 vnode_lookup 会解析符号链接,root 下指向卷内普通文件的 symlink 将以 VREG 身份被导出(H733a 语义是 DT_REG 绑定+复核,约束更严);影响面=read-only 固定根限量会话内的额外文件,风险低,验收判读时须计入。
+
+**files=0 证据边界复核(真机日志实证)**:H733a 会话 430003@1371.2、430004@1381.4、430005@2294.4 全部 begin→done 且 **limited=0、files=0、无 progress 行**——证明枚举走完整完成(非容量截断、非中止),零命中发生在 expWalk 内部;但 H733a 无每根行,仍无法三分'根缺失/readdir 空/全 UNKNOWN 跳过',§466 根因定性维持推断层,H733b 自证行是判据。
+
+**H734 离线材料盘点(只盘点未动工)**:(1) 门址=NativeMobileDisplay/LegacyDisplayProbe.cpp 
+ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与 ctxreq dump——swap 停摆时该输出随之静默,这正是'仅零计数不足以定因'的结构根源,H734 需把 vsync 计数迁到 live 触发(native_legacy_vsync_observed,限流);(2) 既有可复用:vsyncEvents 六槽(arms/sent/idle/late/start/refresh+hz,LegacyDisplayProbe.cpp 376-397)、sheng-vsync 工作环定时器与 selector 72 注册→kickSwapQueue→armVsync 链(NativeLegacyDisplay.cpp 74-183)、CadProbe.mm 已有 CADisplay.displays/mainDisplay/first-name 行;(3) 待补=CAWindowServer displayWithDisplayId: 只读回查与 mainDisplay 对象指针同一性对比(对齐 d0id=1,A540TracePlugin.mm:675),及注册/触发覆盖三态分账;(4) NMD 工作树 @e341e05 干净,改动落子模块侧,构建走既有 mac 流程。
+
+**阻塞**:H733b 重刷/ring 取证/导出会话(req 430006 起)/tracev3 解析全部待设备恢复;H734 在导出真机验证完成前不合入。
