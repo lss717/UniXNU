@@ -31451,3 +31451,11 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 
 **§468 补充(同轮,H734 分支验证事件记录)**:NMD 分支 take-1(4600529)与 take-2 修复(b04a4b3)两次栽在同一坑——PS here-string→Python 普通三引号串把 
  展开成真换行,IOLog 格式串断行(第一次 43 个语法错,第二次修过头多插引号变 5 个 invalid-pp-token)。take-3(e0b59cc)整块重写后**Mac 端单 TU 干净编译通过**:build-op5-legacy-display.py EXIT=0,libNativeLegacyDisplay.late.a 含 4 条 vsync LIVE 串,基线还原后该归档 LIVE=0,两侧子模块均已回 d6ad1c4/e341e05 且工作树干净。教训入库:凡向 C/ObjC 源写含反斜杠转义的文本,一律用逐字块(PowerShell 单引号 here-string 直写文件),禁走 Python 普通字符串中转。verify2 期间发现的树内核漂移(9aec94dd5c8d=无导出谱系,因设备目录当时在 patch-series)由 h733c-final.sh 收尾:重建+prelink 回 H733c 谱系(chain/sym 在、absent 无、UUID 对)后设备目录还原 patch-series@15ee81f;交付的 boot.img(574aea04979e…)全程未受影响。
+
+### §469 设备自恢复,H733b 死因确诊=USB 设备栈启动 fault(内核全活 90 分钟非挂死);H733c 真机轮开场(2026-11-29 05:4x-0x)
+
+**恢复时间线**:监视器 05:42:50 CHANGE=描述符失败实例消失;05:44 手机自行回 Android(uptime 1min,boot 05:45;bootloader 报告 reason=bootloader 无更多语义),即 H733b 挂住 ~90min 后整机复位回正常系统。adb 唯一设备 16149951/OnePlus5 核对后按授权 db reboot recovery 进 TWRP(3.4.0_9-10-mauronofrio)。
+
+**H733b ring 取证(logs/h733b/device/ring1/ring.txt,窗口列 3594-5366,恰覆盖 05:10-05:41)**:1) 无重启边界、无 panic 标记;H469 UFS(seq 41.7万-42.8万、age_ms 1-174 正常)、面板 copy 持续、swap validate(backboardd accepted=1,列 3866)全在——**内核态完全健康**;2) NATIVE_USB_STATUS: started=1 connected=0 active=0 fault=1 completions=0 bytes=0 transitions=0 贯穿整个窗口——**USB 设备控制器自启动即 fault,EP0 从未上线**,fastboot 阶段遗留的 PHY/链路态未复位干净或本次上电竞态属'谱系已知散发形态';3) NATIVE_LEGACY_STAMPS map_us=7.7e17 系探针结构偏移陈旧(既有噪声,与本次无关,另案)。结论:H733b 不是首帧代码挂死,是**整机带屏活着但总线失明**;H733c 启动路径与之相同,散发故障可能复发,本轮若 CDC 不出现即按 ring 再取证,不盲目重刷。
+
+**H733c 上机准备**:UXC1 帧布局已从驱动注释实证(16B:'UXC1' ver=1 op reqId(LE32) CRC32(0..11)LE;op=2 payload=0);kUxfSessionTicks=11520000000=10min@19.2MHz,超时单位无 bug(排除对 map_us 噪声的过度引申)。控制台扩展双帧调度(small-file @~690 列 req=430006;tracev3 波后 @~2450 列 req=430007;收官另跑 reboot 帧 req=424622)。astboot boot H733c(boot.img 574aea04979e…,81,217,536B)。
