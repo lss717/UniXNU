@@ -31383,3 +31383,11 @@ X 事件 = 0（无未读丢弃）
 **下一步(H734,vsync 独立验证轮,已获用户顺序授权)**:NMD 侧 vsync 计数(arms/sent/idle)从 retirement%600 门迁至 live 触发 + bb 侧 `+[CADisplay mainDisplay]`/`-[CAWindowServer displayWithDisplayId:]` 只读回查(H236ht 决策点的直接实证),回答"更新回调未注册"的上一层因。
 
 **运维**:UXC1 下一 RequestId=424621;设备停 TWRP;logs/h733/device/ 五件齐;OBS 字节复用纪律未破;bundle 新行式已在发机前 grep 验证。
+### §464 H733 复核修正(委托指示):把"从未注册"降回"采样窗口内恒为空";addFrameTs 通道不计覆盖;H734 定义补"主显示同一对象验证+注册/触发覆盖"(2026-11-29)
+
+**修正点(针对 §463 的越界措辞)**:
+1. §463 中"CAWindowServer **从未**给 d0 注册更新请求回调→帧渲染**从未**被排程"**降格为**:在 4 个采样时刻(1847/2270/2695/3092,覆盖波前波后)该对象(id 0x1)的 `updateRequestCallback` 读值均为空;注册可能发生在采样间隙或之后解除,读值时刻的 null 不外推"从未注册",也不外推"所有帧入口都未被调度"。renderForTime 钩零命中的有效范围=钩自 `srv h733-enc`(332/387/568)起在位的窗口。
+2. `addFramePresentationTimestamp:` 因参数为 Q16 被编码门拒挂,该通道**不计覆盖、不计负结果**,仅是"未布防"的自报表述。
+3. 因此本轮可下的最强结论收窄为:**提交侧全部到位 + display 侧唯一有覆盖证明的帧入口(renderForTime)在钩住期间零命中 + 调度回调在四个采样点为空**。合成未启动的方向性指示仍在,但根因保持开放,由 H734 定。
+**H734 定义补充(照计划,vsync 独立验证轮)**:除已登记的"NMD vsync 计数迁 live 触发 + CADisplay mainDisplay / displayWithDisplayId 只读回查"外,必须(a)**证明两 API 返回的是同一个实际显示对象**(对象地址/id 与 census 的 d0id=1 三方对齐);(b)注册与触发**各配覆盖行**(钩在位声明、arm/send 计数随采样上行);(c)mainDisplay=nil、displayWithDisplayId≠d0、命中但零触发三态分开落账,不得合并解读。
+**§462 复核(同委托)**:SBQ req_cnt=0 + SBCHAIN q=0 只证明"采样时 lsd 端口队列无挂起消息",**不足以证实特定请求已被取走**——消息可能从未入队(发送方阻塞在更早环节)、或在两次采样间被取走又积压在他处。§462 的"请求已被 lsd 取走(正向证据)"措辞相应降格为"**lsd 队列在 78 个样本内无滞留(队列空是正向;取走者归属仍是缺口 G3)**",三因判定不变。
