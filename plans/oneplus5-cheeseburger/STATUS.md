@@ -31721,3 +31721,11 @@ h735g2(boot 32b281db07be)19:28:12 起流、CDC 19:32:30 枚举,列 274.33(`setup
 3. 若类名指向 UIKitServices/BackBoardServices 代理:离线拆该类到 IOConnect 选择器映射(工具链现成);
 4. 最后才动 kernel(H735i 候选):按已证结构布局给模式通道真实应答(替换 fixup 零答)——**须待 3 定位后设计,禁止盲改**。
 **状态**:设备留 TWRP;工件三源齐;§500 入档;UXC1 下一 req=424643。
+### §501 H735h 实测:fb 对象类名 = __NSCFType(CF 桥对象,非 FBSDisplay 族;委托对"身份"的把关命中);调用点参数形态(x0=fb,w1=0,x2=&out)指向框架 C 函数而非 msgSend;22/33 配对仍未证——H735i 一行定杀(2026-11-29 20:4x)
+
+**boot bd7a0b5e4669 实测(20:24:02 起,CDC 正常无冻结,列 497 首拍,四行齐全)**:chain idok=1 matches=1111;srv=0x100b04240(+0x4240 第三次同构)/tmr=1/b39d=0x01 bit1=0/connw=0x01010101;tail s398=3 s39c=1 tsh=1 c6c19=0 m258=0x0000 tc9=1(**与 g2 环四值全同,五度复验**);**h735h-tail: fb=0x10102a000 fbcls=`__NSCFType`**。
+**判读**:①object_getClass 得 __NSCFType ⇒ [d+0x6378] 是 **CFRuntime 注册对象**(toll-free 族),不是任何 FBSDisplay ObjC 类;②此前把它当"消息接收者"的三处 bl(参数=x0,标量,出参指针)更像 **IOMobileFramebuffer.framework 的 C 包装**(kern_SetDisplayDevice/kern_EnableDisableVideoPowerSavings 形态:mov w1,#0x16/#0x21 后转 IOConnect——w1 即 selector,22/33 与 fixup 列表**数值吻合但调用点未配对**,委托要求成立);③CFCopyTypeIDDescription 才能得真 CF 类型名;岛目标需运行时符号化。
+**H735i 一行定杀**(纯用户态,离线先闸):同一 tail 行追加
+- `cf=`:CFCopyTypeIDDescription(CFGetTypeID(fb))——真类型名;
+- `island=`:对 QC 镜像内三处调用点的目标做运行时解析:addr = (qc_runtime − 0x189429000) + 0x18da804e8 / 0x18da8083c / 0x18da805f0(插件已知 QC 基址),用 dladdr 打 dli_fname+dli_sname——**直接点名 QC 模式查询走的函数与所属镜像**,把 22/33 配对问题变成一行数据。
+**状态**:设备在 h735h 引导态,COM 健康;实施 H735i 后按授权 UXC1(req 424643)换刷;h735h 工件持续采集中。
