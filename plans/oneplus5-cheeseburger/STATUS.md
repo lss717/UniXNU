@@ -31710,3 +31710,14 @@ h735g2(boot 32b281db07be)19:28:12 起流、CDC 19:32:30 枚举,列 274.33(`setup
 **链重建(全部一手字节码)**:ctor→add_vsync_source:bit1=0 → 建 timer(tmr/tc9=1)→ 0x110b0 [srv+0x398]=3 → **set_vsync_enabled 全链走通**([srv+0x39c] 首过置 1;bit1=0 支 → set_timings_enabled(1) → initialize_timings 写 **tsh**;AddToRunLoop)→ 回 add@110c0:`c6c19=0 ⇒ 跳过 fb 对象消息腿`(§497 判定此腿=sel72 实际产地)⇒ **sel72=0 是跳过而非失败**。
 **0x258 位段破译**:update_framebuffer_locked@18959767c `ldrh; bfi w8,w0,#13,#19` —— **[d+0x258] bits13.. = f(w0)**,w0=模式值;另一支 `and #0x1fff` 清位重存;函数体前置校验正是 `cmp w8,#0x400 / #0x1000 / cbz` 模式族 ⇒ **m258&0x1c00==0 ⇔ QC 从 framebuffer 侧拿到的模式值恒 0**——CPU 送显虽在 1080x1920 跑,但 QC 模式查询通道(NMD 连接应答)输出 0。fbpf='AhGR' 门、本腿、及 render 源全零同根。
 **下一问(内核侧,H735h 设计方向)**:NMD(offline-legacy-*)对"display type/模式数量/模式位"的应答装配点——离线核 NativeLegacyDisplay/NativeMobileDisplay 中模式枚举与 `IOMobileFramebufferGetDisplayType/SetParameter` 类应答与 QC 消费的对应;真机对照=现有 GATE census dpy/s345 与新补的模式应答计数行(纯只读)。设备现 TWRP;h735g2 环已存 logs\h735g2\ring\。UXC1 下一 req=424643。
+### §500 NMD 模式应答离线拆解(首轮收口):失效链全环闭合(三源 fixup 数据坐实 sel22/33 被零答),C2 模式装填的双重条件(device 结构 flag+0x875/count+0x10,均出自被零答的查询通道),框架选择器映射与残余断点,H735h 判据(2026-11-29 20:0x)
+
+**失效链(现在每一环都有实证)**:QC IOMFBDisplay::C2 从 fb 侧取设备信息结构(x27):模式计数写 [x27+0x10](经 `[sp+0x68]` 对象消息)、模式装填 flag=[x27+0x875];`cbz w8@1896e7068` ⇒ flag=0 时 **set_all_modes 整段跳过**;type 支 `cmp w23,#1; b.hi` 再决定 bits10-12(0x400/0x800)——实测 m258&0x1c00=0 且 c6c19=0(ctor 派生)⇒ 两路皆零;其后 add_vsync_source 末腿 `110c0: c6c19==0 → skip`(sel72 产地被跳过)、fbpf 'AhGR' 门(0x6658/0x6bd5)同族关闭——**一个"设备信息全零"解释 updcb 无装配、vsync 无源、fr=0、换帧全零源、黑首帧五个症状**。
+**三源实证(本轮新增)**:h735c/h735f2 活线+h735g2 环的 `NATIVE_LEGACY: client fixup ... unsupported->0` 行逐一致:**sel {12,17,22,27,33,50,57,74,79×2,84} 每 boot 各一次被 H164 策略零答**;22/33 在列(H319 注释当时已点名"22/33 unimplemented answer 0")。零答是有意策略(参考链 0046:不实现即成功零输出)——**问题从"未知拦路"转为"该策略对模式通道过度生效"**。
+**框架映射(一手 IOMFB framework 反汇编)**:mov #0x16/#0x21 站点=kern_SetDisplayDevice、kern_EnableDisableVideoPowerSavings、CalibrationToolboxCommand(w1 语义待辨:可能为参数号而非 selector);框架无 FBSDisplay 类族、无 numberOfModes API——**[d+0x6378] 对象的真实类不在 IOMobileFramebuffer.framework**,消息→选择器的最后一跳悬置。
+**H735h 判据(纯用户态优先)**:
+1. `h735e-fbclass` 行:object_getClassName([iomfb+0x6378]) 与 ([iomfb+0x248] 句柄对象类名,若非对象打印数值)——**类名定实现位置,静态补最后一跳**;
+2. 已有 tail/srv/ctx 行续采(flag/count 若在后续 boot 变非零=时序问题而非能力问题);
+3. 若类名指向 UIKitServices/BackBoardServices 代理:离线拆该类到 IOConnect 选择器映射(工具链现成);
+4. 最后才动 kernel(H735i 候选):按已证结构布局给模式通道真实应答(替换 fixup 零答)——**须待 3 定位后设计,禁止盲改**。
+**状态**:设备留 TWRP;工件三源齐;§500 入档;UXC1 下一 req=424643。
