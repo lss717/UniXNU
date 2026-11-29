@@ -31529,3 +31529,18 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 2. **updcb 全程空**:census 晚窗 1902/2269/2724 行仍 `updcb=1/0`(blank=1/0、comp=1/1 不变);identity 行 is_d0=1 持续。**"更新回调注册位存在但恒空 + 慢速换帧共存"取代"零换帧"成为新基线形态**;首帧问题收敛为"回调从未注册进 vsync 驱动路径,合成靠零散事件慢推"。
 3. 判别标准随之修正:**v60 若仅"也见换帧"不构成改善**;需看 beat 行 hz=60 下 arms/sent 是否转非零、retirement 节奏是否从 ~0.4/s 跳到 ~60/s、updcb 是否注册、Cover 事件与源像素对齐。
 **v60 判别轮(进行中)**:14:40:54 `fastboot boot H734bv60`(哈希 e0cfd13e… 双侧核对、fit 实测 1018/1024、A540/OBS/trust 与 b 逐字节同);console 3650s 只读+实时解码;首个带 `vsync bootarg/arm LIVE/10s beat` 观测线与 sheng-vsync=60 行为键的真机轮。cdc ~14:45 attach 后按 beat 行报首批实据,不等整窗。
+
+### §482 v60 判别轮完整证据 + selector-72 三态定案(未调用,非拒绝/非注册无 tick)+ 两处更正入档(2026-11-29 15:3x)
+
+**谱系(接续锚)**:主仓 codex/h734-candidate@f7aa7d7b;NMD 观测分支 codex/h734-vsync-obs@e1e58ff(beat/arm/bootarg 行),NativeMetal codex/h734-identity@4c42943(mainid/mainname);设备目录 patch-series@15ee81f(H733 显示基线,零导出);镜像 H734b=991471d0d0496abf(未单独上机,被 v60 轮取代)、**H734bv60=e0cfd13ec23ca1bb**(=H734b+唯一行为键 sheng-vsync=60,h114-gic=1 删除为零行为差,A540/OBS/trust 与 H733 基线逐字节同,zap-base 实测 1018/1024)。构建链锚:Mac 构建树 H597-source-20261123/UniXNU,head -c1525760 H700-boot.img + payload 拼装,pack/deploy=/tmp/h734{b}-pack.py/-deploy.sh。控制台=tools\h733e-console.ps1(FileShare 并发读+480s Open 重试+HB 心跳),解码=tmp\h733a-watch.py。**教训入档:两次'到手即报'失约——无自唤醒能力,承诺改为'被呼叫时立即取数直报'并已两次执行。**
+
+**v60 轮实测(boot 14:40:54,console 3650s 纯观测,rx ~5.2MB/0 CRC 错)**:
+1. **换帧发生了**:首笔 retirement **done=1@列 2552.104**(更正:基线首轮首笔为 **列 2667.238**,此前误报 3513——3513 只是 COM 可见窗内首行);v60 至列 3024 达 done=138(~0.29 帧/s),swap validate 138 条 accepted=1 同步。两轮换帧节奏同量级(事件驱动慢帧),**vsync=60 未改变换帧行为**。
+2. **selector-72 三态定案**:`client sel72 arrive` 行 **0 条**(H723 已有该观测行,非新增盲区)且 client io 序列的选择器分布(3/4/5/6/8/22/28/29/33/57/74/79)无 72 ⇒ **backboardd 从未调用 selector 72(vsync 客户端注册)——是'未调用',不是'调用被拒',也不是'注册后无 tick'**;clients dump n=487 regs=0 独立吻合。
+3. **arms=0 的准确含义(更正采纳)**:armVsync 调用点=startVsync 尾 runAction 与 kickSwapQueue(628)——kickSwapQueue 随 138 次 kick 必然调用过 armVsync,**arms 计数不覆盖'被空调用'路径**,故 arms=0 只与"客户端链表空"一致,不能独立证明 arm 未被调用;定案证据是 (2) 的 sel72=0。
+4. **hz=60 的准确含义(更正采纳)**:vsyncHz 唯一赋值链在 startVsync 成功创建 timer 处(observed(4)),该事件行应出现在列 ~270(attach 前,COM backlog 已被环覆盖)不可见;beat 的 hz=60 间接支持 startVsync 走完,但**按保守口径记录为'参数读取+赋值链间接证据',timer 创建的直接行级证据本轮缺失**——若需钉死,下轮把 bootarg/start 行移到 registerService(更早仍在 backlog 后)或在 attach 后重放。
+5. census 晚窗(2254)updcb=1/0、is_d0=1、main_is_d0=0 与基线一致——**vsync 键对回调注册无影响**。
+
+**判决**:Ruan 案例的 'vsync=60' 单变量在我们代码上**不改变任何下游行为**(客户端根本没注册,心跳无从谈起);首帧瓶颈上游于 vsync:**backboardd 为什么不调 selector 72**——与 updcb 恒空同一族。下一刀=离线审计 backboardd/CAWindowServer 侧调用 selector 72(注册 vsync)的前置条件(何时才订阅显示:powerState、display 可用性判定、CARenderServer 启动路径),纯离线,不上机。
+
+**设备/采集状态(接续点)**:v60 轮 console 15:41:5x 自然结束(无收官帧需求,纯观测轮);设备届时起自发复位/回 TWRP 逻辑与前轮一致;工件 logs\h734v60\device\(live.raw.bin/live.decoded.txt/console.out.txt)与 logs\h734\device\(基线 60min + ring-late 列 3367-4694)全保真。USB 导出线维持暂停(worker VFS 锁专项另账:logs\h733j\device\)。
