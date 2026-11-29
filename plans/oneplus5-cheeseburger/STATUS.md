@@ -31653,3 +31653,8 @@ deep 不成立时只出 chain 行——区分"未达链"与"链达门假"。未�
 **新头号问题(H735d)**:conn 态字 1/1/1 —— QC 视角该显示 **isBlanked=真且 is_ready=假**,而 is_enabled=真。门链更新:车道A(ctor 若挂 server 后调 add_vsync_source 只需 is_enabled=真,已满足!)——**车道A 是否实际调到 add_vsync_source 取决于 ctor 内 [display]->δ0xc8(is_enabled) 的 receiver 是 X 还是 Y**(两处 new_server 后语义)与 ctor 是否晚于 conn 就绪;车道C begin_skylight_update→set_vsync_enabled 需 timer+已挂源;车道B 需 is_ready=真——conn+2 何时清 0 成为主追字段。
 **H735d 观测(设计入档,待实施)**:chain 行加 `[X+0x68]` 名字指针、`[X+0x2a1]` 位5、`[X+0x20]`/`[Y+0x20]` 双列表;impl q00..q07 逐值试 server 判别([q] vptr δ0xc0==IOMFBServer::set_enabled && [q+0x60]∈{X,Y});找到后读 [srv+0x39d]/[srv+0x300]/[srv+0x258]/[srv+0x248];conn 四字逐列(0..3)跟踪 cb2 翻转时刻与 Cover 提交/retirement 对齐。deep 门改"matches=1111 或 server 判别成立"双路。
 **状态**:H735c 采集健康进行(raw/decoded/watch.log `logs\h735c\device\`),beat retire=0 与 v60 同窗(首笔预计列 ~2550,wall ~18:07,若窗口内需对照不动镜像;换 H735d 前先取满 retirement 对照或在下一轮单变量补)。UXC1 下一 req=424639。
+### §492 H735d 备料完成(boot d33585b6 系,四串核+cfg 998 复核)+等待 H735c 首笔 retirement 对照(列 ~2550):换像窗口与判据(2026-11-29 17:5x)
+
+H735d=NM 477db84(codex/h735-gate):server 判别 = impl 前 10 字逐一试 [w]vptr 的 δ0xb8/δ0xc0 双槽签名(set_next_update+set_enabled,IOMFBServer 虚表离线实测)且 `[w+0x60]==已证 iomfb`;命中则出 `h735d-srv` 行([srv+0x39d] 全字节+bit1、[srv+0x300] timer、conn 字 0..3 逐字节+原字),否则仅 `h735d-ctx`(hop/srv2/2a1 位5/name@证明节点 [disp+0x68]/克隆表头)。编译两轮修(未用变量);bundle 177328B CDHash 5d2377c7(链式五串:chain/gate/srv/ctx 在、scout 无);addon 75c519dd,trust e851c2b9,payload fa5b64ae,boot **d3385b65dcc1**(Windows 哈希一致;cfg 单行 998 vsync 有、gic 无;board.toml 复原 0 dirty;kernel/OBS 逐字节复用不变)。
+
+换像窗口:H735c 保持采集至**首笔 retirement 出现**(v60 类慢换帧在 H735c 镜像上的同现性对照,预计列 ~2550、wall ~18:08),然后 UXC1 req 424639 → fastboot boot H735d。判据不变:见 §491"下一判据"。
