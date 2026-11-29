@@ -31557,3 +31557,19 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 
 **下一观测设计(候选,离线先行,未上机)**:最小被动 = 把五条入口做成可判别:OBS 在 bb 内以既有方法钩子族之外,增 (a) `CA::WindowServer::IOMFBServer::set_enabled` 的 ObjC/vtable 调用者识别(G-BIND-1 先离线补:在 QuartzCore 找 -[CAWindowServer setDisplayPowered:/_setupDisplayLink] 等对 set_enabled 的 IMP 引用);(b) `begin_skylight_update`/`set_next_update` 的 C++ 符号 dyld 绑定钩(GOT 级,只计不跳)。二者都需先离线定闸,不在本窗上机。
 **导出线接续锚(压缩复核)**:暂停点=§474(worker VFS 锁专项),工件 logs\h733{h,i,j}\device\,判别镜像谱系与 req 序列见 §482 锚段;恢复时先做 worker 锁序离线审计(uxfPost 槽等待 × vn_rdwr 页故障路径 × msgbuf 锁)。
+
+### §484 H734bv60 持久环回捞+COM/环合并:GATE 字段语义定稿(regs=0、fr=0 全程,双 boot 同型),环 writer 停顿 1730→3900s 另立缺陷(2026-11-29 15:5x,Windows 本地)
+
+**回捞与归属**:设备 16149951 在 TWRP(用户手动),`h103-log-pull.py --slots 247` 产出 `logs\h734v60\ring\ring-window.bin`(32MiB)+`ring-decoded.txt`(883,694B,header boot_id=76668182950,slot_count=247,零写分区)。boot 归属铁证:环内 GATE 行 `boot=22530e3b`(v60 会话),区别于基线 `22482ebc`;且 hz=60 beat、h734-identity 行均在。重叠窗逐行与 COM 一致(sample=6300 GATE 两源同文),合并可信。
+
+**覆盖合并(全事件时间)**:COM 275.759→3727.678s(56,766 行,300s 桶全连续);环两段 1312.6→1729.1 + ~3900→3993.1。并集 275.8→3993.1,**真缺口两处**:0→275.8(启动早期——timer 创建/显示初始化序在 COM 接上之前、环容量(247 槽≈1312s 起)之前,本轮不可回捞,钉死需下轮把 start 行提前到 registerService 或加长早期环);3723→3900(COM 止 3722.9 retirement=421,环尾 3944.8 done=495,中间只可夹逼)。1312 前无环=循环容量,非 writer 故障。
+
+**环 writer 停顿(新缺陷,入另账)**:1730→3900s 环零写入,期间 COM 内核流与 UFS_ALIVE 正常(cmds/winReq 持续增长)。**本镜像不含 USB 导出改动**——与 §474 的"export worker 持锁拖死泵"非同一触发源,说明 SHLOG 写路径自身也有停顿形态。恢复现场线时先离线审 NativeUfsProbe 的 slot 写 worker 调度/锁序,勿与导出线混谈。
+
+**环尾增量(COM 窗外所得)**:done=503@3993.072(presented=frames=503,尾窗速率 ~0.30fps 与窗前同量级);READBACK tl/c/br/q 全 0;SAMPLE nz=0@3992.988(503 换帧仍无非零源采样,复核 §481 慢换帧框架);PANEL_ACTIVITY prog=4646/4646/0 panic=0/0/0 **blank=0/0/0** copy=502/0/1040947200;beat sec=3740 hz=60 arms=0 sent=0 idle=0;sel72/arrive 行 0(双源一致);环止于 3993.103 NATIVE_UFS_ACCEL 行,无 panic/shutdown 带——与用户 ~15:46 手动复位到 TWRP 吻合,不归因于设备自发放电。
+
+**GATE 字段语义定稿(源码核对:a540DisplayGate + native_legacy_client_stats)**:`dpy=clients/calls/fails/selector6调用数/registerNotificationPort计数`、`s345=selector3/4/5调用数`、`val=native_legacy_swap_validation_calls`、`xf=native_legacy_transfer_calls`、**`fr=native_legacy_frame_count`**。v60 轨迹(29 行)+基线(52 行):swap 于 2507→2637 间启动,GATE@3639 val=407 xf=407,**fr=0 全程(双 boot 同型,基线 GATE@3527 val=300 亦 fr=0)**——显示驱动帧计数从未自增,与"无非零源采样/黑屏"同族;**regs=0 全程**(4 个 legacy 显示客户端至 3639s 无一条 registerNotificationPort,census 行 C1-C3 初始窗同值)——selector-72 定案的驱动边界侧独立佐证,并进一步收窄 §483:不注册的是通知端口本身,fails=407 与 val/xf/sel4 同值的归属 selector 未钉死(clients dump 只及初始窗),留作 GATE 后续,不外推。
+
+**晚窗 census 交代(兑现注解问询)**:预期"晚窗首组 493/652/890 同型行"在 v60 对应 GATE 下一发(样本 6960,预计 ~3760s+):COM 止于 3727.7s,环停顿至 3900s 后尾窗(93s)未及触发 ⇒ **该行在复位前从未产生,无行可报**;无自唤醒能力的教训(§482)继续生效,本轮即为被呼叫后即时取数直报。
+
+**接续点**:G-BIND-1(QuartzCore 内找 set_enabled 的 ObjC/vtable 层调用者)与 G-ABI-1(conn+0x258&0x1c00、conn+0x248、conn+0x6bcd 命名)转入本机 Mac 离线审计,结果续 §485;设备留 TWRP 不再启动;UXC1 下一 req=424637;谱系同 §482 锚(codex/h734-candidate,NMD e1e58ff/NM 4c42943)。
