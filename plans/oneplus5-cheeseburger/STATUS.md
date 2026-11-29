@@ -31611,3 +31611,15 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 **H735g 替代路径(合法构建)**:board.toml 一次性编辑 `h114-gic=1 → sheng-vsync=60`(§482 锚:该移除=零行为差;行 998≤1000 过闸),`./unixnu build payload` 正常出镜像,构建后 board.toml 已复原(0 dirty)。相对 v60 的实际变量集:①插件 h735-gate 行(目标变量);②-h114-gic=1(项目已定零差);③cfg 装配方法不同但**生效行等价**。payload 431972f5,boot **4d618b2db80e**(81,217,536B,scp 回 Windows builds\ 后哈希复核一致)。
 
 **上机**:16:37:51 fastboot boot OKAY(16149951 唯一,转换走 recovery→bootloader 既有授权)。采集 PID 45488(COM8,-Seconds 7200),解码 watcher PID 49876(h733a-watch.py,14400s 生命期)。首判据:boot 后 d0 census 拍(参考 v60 首拍 ~483s)出现 h735-gate 行,ise/ste 对照成立(=1)时读 b6bcd/p248/node/back/acc/iom/b39d——把 §486 的"注册门前停点"从静态假设变成实测。
+### §488 QC 静态图收口(接 §486/487,全部一手反汇编+虚表实测):三条注册车道同汇 is_enabled 枢纽;did_set_mode 实调用者=Server::set_display_properties block;Server::finish_skylight_update 的 δ0x190 属 display 表(relay),跨类巧合再纠一处(2026-11-29 16:4x,Mac 离线)
+
+**1. did_set_mode 真调用点(闭合 §483 遗留)**:0x1896b0b58-98(block in `Server::set_display_properties(Render::Object*, void*, void*)`):x21=[ctx+0x20]=server;`[x21]->δ0x190`(Server 系表符号槽 0x1a0=did_set_mode,AccelServer/IOMFBServer 两表同值,实测)blr——**显示属性事件(set_display_properties)是 QC 内对 server 调 did_set_mode 的唯一站点**;其内部门 [server+0x39d]bit1==0(未挂才重挂)由 add/remove_vsync_source 自维护,不构成额外阻断。⇒ did_set_mode 是否执行取决于 bb 是否向 server 发过显示属性事件,H735 起可用 b39d 位状态反推。
+**2. δ0x190 跨类巧合(再纠偏)**:`IOMFBServer::finish_skylight_update`@0x1896b55b0 与 §487 扫描中同偏移站点,receiver=[server+0x60]=display,display 表 δ0x190=**IOMFBDisplay::finish_skylight_update**(relay,AppleInternalDisplay 符号槽 0x1a0 实测)——不是 did_set_mode。凡按裸偏移归槽必须带 receiver 类,本会话已两次踩中(0xc8/0xd0 与 0x190),规则入档。
+**3. 三车道枢纽图(全链已核)**:
+- 车道A `AccelServer ctor`(仅由 `-[CAWindowServer _detectDisplays]`/CAWindowServerVirtualDisplay-init 触发 new_server,δ0x618 实扫)→ 门=display->is_enabled。
+- 车道B `IOMFBServer::set_enabled`(QC 内调用者仍未证实,§486 降级口径)→ display->set_enabled → 门=is_enabled、is_ready。
+- 车道C 每帧 `begin_skylight_update`@0x1896b553c:门=**display->is_enabled**(δ0xc8 实测,0x189510 系列同法)≠0 → set_vsync_enabled(需 [server+0x300] timer 且已注册源)。
+- **is_enabled = [d+0x248](连接句柄)≠0 && [d+0x6bcd]≠0**——三条车道共用同一枢纽;`[d+0x6bcd]` 由 display 层 set_enabled 写入(Ruan 链里它应为 1)。
+- 旁证链:`framebuffer_pixel_format` 的 'AhGR' 返回同样受 [d+0x6658]/[d+0x6bd5] 支配;[d+0x6378] framebuffer 指针兼 is_ready 输入。
+**4. H735g 实测预期(判据表)**:gate 行 ise=1/ste=1(对照成立,行可读);若 b6bcd=0→停点=display 从未被 QC 侧 enable(下一问:谁该调 display 层 set_enabled/powered 路径,与 _detectDisplays 后属性事件族合并查);若 b6bcd=1 而 p248=0→连接句柄未绑定(接 G-ABI-1b/IOMFB framework 侧);若两者均 1 而 sel72 仍 0→回到车道B 死入口/车道C timer 缺失,查 [srv+0x300]。acc/iom 位区分 server 对象族(47ac40c 前已算好两 vptr)。node/back 位给绑定链存在性。
+**5. 采集状态**:16:37:51 启动,16:4x raw 未起(与 v60 attach ~275s 一致或更早属正常);console 45488/watcher 49876 在岗。首拍到手判据即报(被呼叫口径)。
