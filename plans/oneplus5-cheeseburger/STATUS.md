@@ -31675,3 +31675,12 @@ H735d=NM 477db84(codex/h735-gate):server 判别 = impl 前 10 字逐一试 [w]vp
 3. census 线程 617→727 区间静默 + 环 writer ~894 止:同一冻结家族的级联次序(泵先死、census 随、writer 终),与 §474 导出线级联同构,可作该家族跨模块证据。
 **H735f 上机(18:41:39 fastboot boot)**:CDC 18:46:00 枚举后流停列 274(422B)——**与 H735e 完全同位、同型 fault**;两次连撞同一偶发口。H735f 镜像本身就绪且带修复(五串核过、cfg 单行 998、Windows 哈希一致 163ef506dbcc)。设备现卡 H735f 引导态(adb/fastboot 不可达,UXC1 口死)。
 **处置(需用户一次物理操作)**:长按电源 ~10s 关机 → **按住音量下再电源键开机直进 fastboot**(建议顺手换一个 USB 口/线,277 型 fault 与电气层相关性未知,换口零成本排除)。到位后我直接 `fastboot boot H735f-boot.img`,判据不变:chain/gate 首拍 → **h735d-ctx/srv 是否首现**(邻域窗修复验证)+ [srv+0x39d]/[+0x300]/conn 全字 + 2a1 位5。UXC1 下一 req=424642。
+### §496 H735f 修复双重证实(冻结 boot 的环 + 重刷活线,h735d-srv/ctx 首现且两 boot 同构)+注册停点收窄为"enable 调用时刻 [iomfb+0x248] 时序假设"+H735g 设计(ObjC 电源/回调入口计时)+事件等待规则入 HANDOFF(2026-11-29 19:1x)
+
+**用户新规则已入路线 HANDOFF**:禁 Start-Sleep/固定延时;等待一律事件(文件增长、设备/串口变化、进程完成)+超时,超时即查现场按已有证据报告。wait-logline.ps1(FileSystemWatcher.WaitForChanged+超时)已建并两次实战(MATCH-EVENT)。
+**H735f 修复验证**:
+1. 冻结 attempt1(boot=2a399546,COM 列 274 死,环继续写):**h735d-srv 首现** srv=0x145f04240 svp=QC 窗内 b39d=0x01 **bit1=0 tmr=1** connw=0x01010101;ctx: srv2=1 **2a1=0x60**(bit5=1,_detectDisplays 的 `[srv->display+0x2a1]|=0x20` 实码坐实已执行)oname=0x20562a7c0 真 CFString 指针,clist=0;三拍同值,pid 56 稳定无 trap——邻近窗守卫成立。
+2. 重刷 h735f2(**CDC 正常**,19:07 beat@250、19:11 首拍):srv=0x10ff04240(+0x4240 偏移两 boot 完全一致),b39d=0x01 bit1=0 tmr=1 connw=0x01010101,2a1=0x60,oname 真指针;chain/gate 第五 boot 复验 ien=1、cb=1/1/1、b6658/b6bd5=0。列 274 冻结确认为**独立偶发**(两连撞后本轮未复现,未换硬件)。
+**新停点(注册链完整重构)**:b6bcd=1 证明 display 层 set_enabled 已被调过(唯一写入者);但 sel72=0 且 bit1=0 ⇒ 调用当时 `is_enabled=[d+0x248]&&[d+0x6bcd]` 必为假 ⇒ **248 连接句柄在 enable 调用时刻尚未绑定,之后无人重试**(Server::set_enabled 仅 bb 经 ObjC 电源路径可达;QC 内无第二触发)。timer 已存在(tmr=1)排除"从未有 timer"分支。候选入口=**`-[CAWindowServerDisplay powerStateDidChange:]`**(读 impl/disp/0xbb8,bb FBSDisplay 电源变更调用)。
+**H735g 设计(离线定闸)**:沿用 method_setImplementation 钩子族,对 `powerStateDidChange:`、`setBlanked:`、`setUpdateRequestCallback:` 三方法加**进入/离开对**:进入时读 [d+0x248]/[d+0x6bcd]/[srv+0x39d],离开时再读一次;行内含调用计数与列时间,直接判定"enable 发生时 248 的状态"与"updcb setter 是否曾被 bb 调用"。全部读态,链上节点沿用 §490 已证对象(钩子只在 srv2=1 的 boot 生效)。
+**采集态**:h735f2 console 11076/watcher 8256 在岗;下一事件=首笔 retirement(v60 类预计列 ~2550,wall ~19:45),继续事件等待。UXC1 下一 req=424642;H735e/H735f 环工件全保全。
