@@ -31485,3 +31485,12 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 **boot#8（H733h@28215df4618c，11:19 起）**：11:28:21 帧 430015（t=15 才接管，列 514）——watch 首次解出非平凡 UXF：8 记录/1560B（BEGIN+OPEN/DATA 起步），hex 行落地；pump 文本在 514.9 后戛然而止，此后 rx 恒 27144B 达 10 分钟；收官帧与后续探针帧均无回执。11:44 设备仍挂 UniXNU（COM8 在、无 adb）。探针期间还暴露并修掉两个主机侧乌龙：帧 CRC 占位未重算、多控制台互抢串口致 FRAME_SENT 从未发出（已清场）。**判读**：导出突发（连续 bulk-IN 记录）把设备侧发送通路打死——与 boot#1 列 292 枚举后泵死同签名；此前“文本轮不死”只是没喂到真数据。“环写者 379 锁死/关端口 2s 复位”等旧观察继续按相关性记录、不作因果（boot#8 关控制台后 7 分钟未复位，即是反例）。
 
 **下一侦察面（纯离线先审）**：transmit()/EP3 完成路径 transferBusy[3] 复位与再挂递、uxfReady=0 释放点、text+UXF 混流下的双缓冲/完成中断竞态。环若随自发复位（~13:2x）回来，先看 NATIVE_USB_STATUS 的 fault/completions 在 514 后的走向。**验收现状**：非空文件字节+SHA 闭环=未达（已有 OPEN/DATA 起步证据）；统一日志 tracev3 解析=独立未验；H734 仍不合入。工具待修：控制台 Open 重试要计入 Seconds 帽；端口独占由单调度器管理，禁止手工并开。
+
+### §473 真机首次达成非空文件+校验闭环(2/2 完整文件 SHA 相符);冻结点被 boot#8/#9 双份记录钉死在 census 方法转储洪流后的第 9 条 UXF 记录;时间位移对照轮在途(2026-11-29 12:1x-12:4x)
+
+**保全工件**:boot#8(H733h)logs\h733h\device\(raw 27,144B、decoded、reclog 1,592B——注:该 reclog 记录重复 16 条系主机侧重复解流伪影,设备真发 8 条);boot#9(H733i watchdog)logs\h733i\device\(raw 63,047B 最后写 12:13:44、decoded 尾行列 519.72、reclog 8 条、checkpoint、ring1 4,563 行列 30-508)。设备 12:39:45 从总线消失、12:40 已在 TWRP(自发复位第三次,间隔 ~35min 短于前例 90/125min,复位时点本身待查)。
+
+**达成的硬证据(首次)**:会话 430016 的真机记录流=BEGIN→OPEN(logd_helper.0.log 595B)→DATA→CLOSE→OPEN(logd.0.log 553B)→DATA→CLOSE→OPEN(/000000000000000d, 1MiB)→**此后第 9 条(首个 1024B DATA)永不到达**。前两个文件主机侧重算 SHA256 与设备 CLOSE 摘要**逐字节相符**(ac25bc91…、6ee281a0…),已落盘 logs\h733i\device\salvage\。**这就是项目要的首个真机非空文件字节+每文件校验闭环**(两个小文件完整、SHA 相符);1MiB 文件止步于其首个数据记录,不算已验。boot#8(H733h)同型 8 记录冻结(同序列同记录号),证明**冻结是确定性的、非竞态**:boot#8 与 boot#9 停在完全相同的第 8→9 记录边界。
+
+**次序与相关物(环 vs COM 交叉)**:三轮 ring 都在 OBS A540 插件的方法名转储洪流(dump#38x-40x,数百行/秒)刚过即死(boot#3 环 378.7=dump 中;boot#8 环 486.9=dump#384 尾;boot#9 环 508.3=dump#407 后 <4s);泵在其后 11-28s 死;会话恰落在其后 ~10s。boot#4(会话距 dump 洪流 250s+)全程健康 45 分钟。合取假说=**IOLog 洪流→msgbuf/journal 锁交互先杀环写者,export worker 的 vn_rdwr+slot 交付撞进同一窗口在首条大 DATA 处死亡**;watchdog 零输出与泵线程自身被锁一致(非 EP3 悬挂)。判别实验=**时间位移对照轮**(同镜像,会话挪到 dump 洪流 200s 后):若 1MiB+SHA 全通→洪流窗口论成立,字节闭环验收达成,再定合入;若仍死在第 9 条→转向 vn_rdwr 1024B 读路径与 slot 交付的确定性代码缺陷,离线二分。
+**独立记录(按新要求)**:真实统一日志(tracev3)仍未出现——LogArchive 内只有种子的两个文件,logd 仅留下 .0.log 启动文件,归档未发生;tracev3 解析保持未验,与本闭环判定分开记。
