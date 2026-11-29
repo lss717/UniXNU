@@ -31589,3 +31589,16 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 **6. 与真机合取的下一问收敛**:sel72=0 ⇒ ctor 门(槽0xc8 返回值)与 did_set_mode 门([0x39d]bit1)必为假或未达。H735 最小被动观测(离线定闸,未上机):(a) replay_render 两处槽调用的命中计数(证明每帧尝试存在);(b) is_ready 门体返回值采样;(c) [display+0x6bd5] 与 [server+0x39d] 的位值记录(一次性);(d) new_server 调用锚(G-BIND-2 解出槽位后再定);全部读态,不动显示行为。
 
 **接续点**:G-BIND-2(new_server/did_set_mode 虚表槽调用者,继续 QC+bb 反汇编);G-ABI-1b(IOMobileFramebuffer.framework 字段命名);设备留 TWRP,本轮零上机;UXC1 下一 req=424637。
+### §486 槽位基准更正(vptr=表符号+0x10,构造落盘实证)+H735-gate 只读门观测入码:注册门=is_enabled([d+0x248]&&[d+0x6bcd])与 did_set_mode([server+0x39d]bit1);replay_render/update_clones 属克隆支路,主合成 render_for_time 在 H733 已有零命中+覆盖自证(2026-11-29 16:4x,Mac 离线)
+
+**§485 更正(必读)**:AccelServer C1 末尾 `adrp 0x1e691a000; add #0x648; str x8,[x19]`@0x1895c5c74 实证对象 vptr = 虚表符号+0x10。按此重映射所有调用点:
+1. **IOMFBServer::set_enabled 尾段**:`[disp]+0xd0 = display->set_enabled(bool)`(非 is_ready);门1 `[disp]+0xc8 = is_enabled`≠0 → add_vsync_source+add_power_log_timer;门2 `[disp]+0xc0 = is_ready`≠0 → register_libedr_callbacks。0x258&0x1c00/0x248/0x6bcd 三读只控 enable_hotplug_info 支路,不控注册(§485 表述有误,现更正)。
+2. **AccelServer ctor**:add_vsync_source 前置 = `[display]+0xc8 = is_enabled`≠0(0x1895c56dc-6e8)。
+3. **is_enabled@0x189509f94 体**:`[d+0x248]!=0 && [d+0x6bcd]!=0`。**is_ready@0x189510848 体**:`conn=[d+0x290]`,`conn[2]==0 && conn[3]==1`,再对 `[d+0x6378]`(framebuffer)做 ObjC 校验。**framebuffer@0x18959dfc4 = `[d+0x6378]` 裸指针**。
+4. **new_server**:恒定构造 AccelServer(C1 唯一入口),`[d+0x6bd5]` 字节只选名字串(LCD=0x1e693a7c0/TVOut=0x1e693a7e0,串体 0x18972d204/208);ctor 的 AccelServer vptr 判别槽 vptr+0x288 = IOMFBServer::activate_replay@0x1896b55dc(IOMFBServer 基类对象该槽不同,可作类判别)。fbpf 的 'AhGR' 返回受 [d+0x6658]/[d+0x6bd5]/[d+0x278] 与模式表尾链影响,静态不定,交实测。
+5. **replay_render/update_clones 归属更正**:update_clones 遍历 `[display+0x20]` 绑定 server 链表,非克隆支路调 `clone_update`(vptr+0x288,receiver=server->display),克隆支路才走 replay_render(其 [x28]+0xc8=is_enabled 门、[server+0x60]+0xd0=display->set_enabled);`finish_update_`@0x189506bd0 主链=[impl vptr+0x838→AppleDisplay::needs_420_transform]+collect_buffers,update_clones 在链尾作克隆传播。Server::render_for_time@0x18951ef?? 是主合成入口,**H733 时代 OBS 钩 renderForTime 零命中且有 hooked=1 覆盖自证**⇒ 主环未跑,上述克隆/传播链在 v60 中同为零是下游结论,不是新事实。
+6. Server 接口 set_enabled(vptr+0xc0)接收者混合的 δ0xc0 站点无法按类区分(Display 类同偏移=is_ready),§485"QC 内无 Server::set_enabled 调用者"降级为**"未证实有"**;H735-gate 的 srv 类判别(acc/iom vptr 匹配行)将给出对象侧证据。
+
+**H735-gate 行(已入码 NativeMetal codex/h735-gate@47ac40c,纯只读)**:从 d0 `_impl`(0x8,h684 实证)读 `impl/qb/vp`+`ise/ste`(vptr+0xc8/+0xd0 对 QC 运行时基址 B=dladdr(CADisplay 首 IMP dli_fbase)算得的 is_enabled/set_enabled 匹配位——**行内正对照,证明 walk 跑过且基址计算正确**);is_enabled 输入 `p248/b6bcd`;fbpf 输入 `b6658/b6bd5/p278`;is_ready 输入 `conn/cb=2/3 字节/fb([6378])`;绑定 server 链 `node/srv/back([srv+0x60]==impl)/acc/iom(srv vptr 类判别)/b39d(did_set_mode 门)/tmr([server+0x300] set_vsync_enabled 前置)`。0xff=未达读,与"未观测"区分。每 census 拍一行。
+
+**H735g 镜像计划**:kernel 逐字节复用 H734bv60(3a03370b),仅换 OBS(NM 47ac40c);构建前重验 pin、重建 a540 bundle 并核串(教训);设备授权走 现 TWRP→`adb reboot bootloader`→`fastboot boot`。预期首个判别:ise/ste=1/1(对照成立)下 b6bcd/p248 谁为零,注册门前停点即钉死;若 acc=1 则 new_server 已执行(AccelServer 构造存在),把"ctor 未达"改判为"ctor 达而 is_enabled 门拦"。
