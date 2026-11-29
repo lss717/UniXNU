@@ -31498,3 +31498,24 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 ### §474 H733j 控制轮收尾与导出线暂停:430017 仅 BEGIN(52B)送达、无 OPEN;环写者独活至 970+,死点收敛为 export worker 卡死在 VFS 首步并拖死 USB 事件泵;转 H734 主线(2026-11-29 13:0x)
 
 **boot#10(H733i 同镜像,时间位移控制轮,12:44:55 起)**:泵在洪流后区间健康流到列 ~927(rx 1.17MB);13:00:54(列 ~959)帧 430017 被消费、**BEGIN 记录(52B)是唯一送达的 UXF 记录,OPEN 永未出现**(uxf_frames=1);COM 文本同刻冻结,而**环写者继续写到 970.3**(mediaserverd 崩溃循环、IRQ/GIC 快照、'Too many corpses'),~972(13:03-13:04)整机复位回 TWRP——复位前有 launchd 崩溃风暴痕迹,无 panic 串。**四轮冻结形态归并**:文件 0(#5)、2 文件后(#8/#9)、BEGIN 后(#10)——共同点=worker 在交付某记录前的 VFS 步(vnode_lookup/GETATTR/vn_rdwr)卡死,USB 事件泵与 worker 撞在同一个锁上(环写者始终独活,排除整机停调度;watchdog 无输出=泵线程自身被锁而非传输悬挂,与 §473 预判一致)。洪流窗口假说被 #10 证伪;确定性代码缺陷(锁交互)成立。**处置(按委派)**:USB 文件导出开发与真机对照暂停;工件全保真(logs\h733j\device\ raw 1,174,079B/consoleK 日志/ring1 3,854 行列 30-970);下一动作留给后续专项(worker 锁路径离线审计:uio/IOSleep 与 uxf 槽等待的锁序),不阻塞主线。**H734 自 H733 显示基线+观测分支继续**(NMD codex/h734-vsync-obs@e0b59cc、NativeMetal codex/h734-identity@a9dcb44;设备目录 patch-series@15ee81f,不含任何导出代码),tracev3 解析继续独立挂账。
+
+### §476 外部案例对照(Ruan/Dizi 21H461 优先)+ H734b/v60 判别镜像就绪:真机 boot-args 全量提取、三个候选差异逐项核销、唯一行为性差异=sheng-vsync 缺省(2026-11-29 13:4x-14:0x)
+
+**boot#4 轮记录更正(如实)**:先前记'环窗 3548-4694 覆盖 430003/430004 会话列'有误——会话行在列 1371/1381(早于环窗),环内不可得;但其 begin/done 行本就在 s1 decoded(COM)已固定,证据无损。工件保全:live3.raw.bin 4,932,516B/26,699 帧/0 CRC 错/0 缺口。
+
+**一手工件读取(权威链)**:
+- H734 payload 最终 boot-args(mtype 直读 unixnu.toml):含 offline-mobile-graphics-load=1、offline-legacy-gop/phase=4/register/validate/transfer/retire/pm=1、offline-legacy-unit-scale=3、offline-legacy-dot-pitch=163、offline-accelerator=1+_offline-accelerator-plugin=A540Trace、sheng-gpu-power=7、cpus=2、h109-tick=0、h114-gic=1、**无 -v**、**无 sheng-vsync**、**无 zap-base(DarwinBoot 追加,实测 0xabe00000,16-hex 最坏 1026/1024)**;全串 996 字符。
+- Ruan@dizi 21H461(公开记录,已抓取):display args 组合含 vsync=60 + display-scale=3 + CPU 送显(offline-legacy-cpu-present)族,**明确记录 no -v**;多项同时变,原文自注'display and key store boot args'。
+
+**逐项核销(源码读取路径实证,非猜测)**:
+1. `-v`:两边都没有 —— **非差异**;文本控制台退出条件两边同为 boot 阶段默认(-v 存在仅提前 console 开启,不解释合成触发,排除为归因项)。
+2. `display-scale=3`:我方 unit-scale=3 即同一发布机制(探针 729-751 发布 chosen display-scale 并 readback 核验)—— **等价,非差异**。
+3. `offline-legacy-cpu-present=1`:读点 finishTransfer(847),门是 `retire==1 || cpuPresent==1 || force` —— 我方 retire=1 已覆盖同一 OR 分支,**非独立变量**(至多冗余)。
+4. `sheng-vsync`:我方 args **无此键**;读取路径三处(startVsync@219、registerService@566、getRefreshAttributes@606)。startVsync 门=`hz∈(0,240] && primary && bootMapping && !timer`,调用点=start() 尾(280,注册即跑);tick 只在 vsyncWanted(有 selector-72 客户端,+5592 链表头)时 notify+sent,否则 idle——**与我们的断点(更新回调恒空、retirement=0、零换帧)同位**。Ruan 的 vsync=60 在 hz>60 才发布的 refresh-properties 门外(60 不 >60),但在 startVsync 的创建门内——**即"心跳定时器开、refresh 属性不动"恰是 Ruan 成功配置的形态**。**唯一存活的行为性差异 = 缺 sheng-vsync**。
+5. amethyst(先 CPU 送显再 GPU)佐证 CPU 送显≠软件合成,不作为归因依据;小米 8 SE 的'换帧但黑屏/默认 surface 报错/零 GPU offer'与我们'换帧从未开始'的形态**不同段**(我们断在合成触发之前),仅列症状参照。
+
+**判别镜像就绪(单行为变量)**:
+- `H734b`(991471 内核 3a03370b0117,observability 三行:vsync bootarg 状态行、event-0 arm LIVE 行、10s beat 绝对计数行(retire/arms/sent/idle)+identity 行 mainid/mainname 扩展;**行为零新增**,无 vsync 键)——beat/bootarg/arm/mainname 串已验入产物;
+- `H734bv60`(e0cfd13ec23ca1bb):**H734b 基础上仅加 ` sheng-vsync=60`**;因 args 余量 12B<zap-base 需要,同步删 `h114-gic=1`(源码默认即 1,UfsProbe:5122-5124,**零行为差**)腾位;fit 实测 1018/1024 通过(16-hex 最坏为工具 warning 级);A540/OBS/trust 与 H734b 逐项同哈希。
+- 判别读法:v60 轮若 beat 行出现 `hz=60 arms>0` 或 idle>0 ⇒ 定时器与注册链活了;若随后 retire>0/swap validate 行出现/`updcb` census 变非空 ⇒ **更新回调触发依赖 vsync 心跳**假设成立;若 arms/sent 全程为 0 而 bootarg=60 已打印 ⇒ 差异不在键而在 startVsync 门(primary/bootMapping)或客户端注册缺席,继续二分。
+- 第一轮 H734 采集(13:14 起)继续自然跑到 14:14 收尾,随后收官并上 H734bv60。
