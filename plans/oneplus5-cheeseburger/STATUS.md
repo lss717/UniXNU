@@ -31836,3 +31836,26 @@ H735i(镜像三核:i-tail/i-isl/cf 串在、md5 707fb9a2、cfg 998;NM d36ddfb)20
 5. retirement: NATIVE_LEGACY beat retire>0 and/or swap census changes; then lock-screen composite output/visible pixels (display-first-frame final acceptance, separate gate).
 Failure semantics: status!=0 => record kernel return; rows 1-2 but no 3 => registration landed but kickSwapQueue/handoff broken (kernel lane); no 1 => wrapper ABI mismatch (re-check x1/x2 = cb/ctx semantics).
 **artifacts**: logs\h737\device (raw/decoded/checkpoint; two identical censuses; boot id in checkpoint). UXC1 req=424649 executed normal reboot ("executing normal reboot" logged), device left Android. UXC1 next req=424650. No freeze (10th clean exit streak extended).
+
+### §513 H738 ACTIVE COMPARISON - BREAKTHROUGH: direct Enable call lands sel72 in the kernel (status=0), registration head fills, armVsync runs, 60-Hz vsync tick stream flows; the ONE remaining break is userland delivery - notification mach port never registered ([fb+0x6e0]/[0x5a0]=0), our counting sinks see 0 hits; ABI fully verified beforehand (MediaToolbox stub also has ZERO call sites - dead import there too; Enable/Disable/delivery/dispatcher bodies re-read) (2026-11-30 00:2x)
+
+**baseline fix (caught pre-build)**: H737 had been built AFTER the board.toml restore => beat hz=0 (the §489 anomaly resolved: hz=60 in H735n/H736 always came from the boot-arg, never a default). H738 rebuilt with sheng-vsync=60, board restored immediately after deploy; H738 beat confirms hz=60.
+
+**boot H738**: fastboot boot 00:0x, boot.img sha b9fc4f1afc14 (both-side verified), payload cfe013974f55, NM a31ac84, A540 CDHash from build (bundle marker h738-enable asserted in pack), device entered from RECOVERY state (user had parked it in TWRP; identity verified 16149951 before reboot bootloader).
+
+**pre-call ABI audit (offline, this round, per gate)**:
+- Only in-tree importer besides QC/bb = MediaToolbox; its stubs parsed: Enable 0x19844c504, GOT slot 1e7433fb8 - ZERO bl/GOT references in mt.dis (2.2M lines) => dead import. NO caller exists anywhere in the extracted userspace.
+- Wrapper IOMobileFramebufferEnableVSyncNotifications(fb,cb,ctx): cb->[disp+0x5d0], ctx->[disp+0x598], tail w1=5 to [fb+0x8e0]. kern_EnableNotifications: table[5]=_IOMobileFramebufferVsyncNotifyFunc (0x1b63da464) as scalar0; IOConnectCallScalarMethod(conn=[fb+0x14], sel=72, in={tramp,fb,5,0}, ni=4).
+- Delivery: _IOMobileFramebufferVsyncNotifyFunc(disp,?,msg,?) - guards [disp+0xca0], message-drain count on port [disp+0x6e0]; tail-br [disp+0x710] with (disp, ts0, ret([0xa98] transformer), msg+0x20, ctx[0x6d8]). **[disp+0x710] has ZERO stores in the IOMFB binary** (also 0x6d8/0x6e0/0x5a0) - those slots belong to the port-registration layer, never exercised here => without a registerNotificationPort no message can be drained: hit=0 was predicted and observed.
+- Deregistration: Disable wrapper 0x1b63d409c -> [fb+0x8e8] -> kern_DisableNotifications sends sel72 in={0,0,5,0} (id=0 cancels).
+
+**field result (rows)**:
+- `h738-enable st=1 710=1 6d8=0xbeef738 6e0=0x0 5a0=0x0 ca0=1 ins=1 ret=0 hit710=0 hit5d0=0` (census 519) - sink installed only into the provably-empty 0x710; Enable returned **0**.
+- `client io pid=56 tid=732 selector=72 status=0 in=1d388a464,101823e00,5 ni=4` - FIRST sel72 arrival in the whole project; in0 == tramp runtime (0x1b63da464 + slide 0x1d4e0000), in1 == fbobj, in2 == 5 - matches the mapped ABI byte-for-byte. `client seq pid=56 n=17 selector=72 status=0`.
+- `vsync LIVE arm` @518.597 then `tick sent=1`/`late sent=1`; beats: arms=1, sent 139@480s -> 7112@650s (**sustained ~60Hz kernel vsync stream**), idle=0.
+- retire=0 unchanged; panel/scanout rows steady (prog counter advances as before, same phys=9d400000) - **no userland consumption yet, so no compositing/first-frame change**. First census only: registration persists (second census st=1, ins=0 no re-call, counters stable).
+
+**verdict per §512 acceptance list**: item 0 preconditions ok; item 1 (arrive) OK; item 2 (histogram/seq) OK; item 3 (arm/LIVE) OK; item 4 (tick/sent stream) OK; item 5 (delivery to consumer) FAILED at the port layer; retirement unchanged (as expected without delivery).
+**conclusion**: the kernel accepts and starts a real vsync feed the moment anyone registers - nothing upstream is broken; the display-notify gap is purely that NO userspace component (QC/bb/MT) ever registers, and registration requires the notification-port path ([fb+0x6e0] port + IOReturn notifier) that the framework exposes via ... (candidates for H739: (a) call IOMobileFramebufferGetVSyncRunLoopSource(fb, runloop, mode) on the same verified fb - it is the designed starter for the port+source lifecycle; or (b) direct IOConnectNotificationPort via the wrapped slot 175 - kernel already counts these events). Then the sink at 0x710 should start incrementing; after that, the compositing/first-frame lane is re-tested with a live vsync client.
+
+**artifacts**: logs\h738\device (raw/decoded/checkpoint; two censuses; boot id in checkpoint). UXC1 req=424650 executed normal reboot; device left Android. UXC1 next req=424651. 11th consecutive clean exit. NOTE for builds: any round meant to compare vsync behavior MUST carry sheng-vsync=60 in board.toml at payload build time (H737 lesson).
