@@ -31766,3 +31766,11 @@ H735i(镜像三核:i-tail/i-isl/cf 串在、md5 707fb9a2、cfg 998;NM d36ddfb)20
 **链条(一手,全环闭合到配置层)**:ctor c6c19 表达式=(bits10-12≠0)||w9,w9=`ldrb [x8,#0xa90]`(QC __DATA 全局,adrp 0x1ed7ab000);该字节**全 QC 唯一写入点**=@189683a3c(in block of `_CADeviceSupportsBrightnessTransactions`):`x0=CFString @"DeviceSupportsFrameSynchronousBrightness"` → `bl 0x18da80b48`(岛,身份未知)→ `cbz w0,skip` → **w0≠0 才置 1**。次段再查 `0x1e6948a80="SynchronousBrightnessTransactions"` 经 `bl 0x18da7e8f8`(域=另一 GOT 全局)取 byte 到 [sp+0x1f]。
 **实测对齐**:我们 boot c6c19=0 ⇔ 0xa90=0 ⇔ 首查询回 0/块未跑。数据 ramdisk(h700-data.img,725088B)**两键零出现**;QC 无 CAConfig 符号(配置查询经岛落外部库)。
 **H735n(一行)**:运行时解码 0x18da80b48 与 0x18da7e8f8 两岛(h735j_decode 复用,k/type+原 cache vmaddr)→离线反查即知查询落点(CFPreferences 域?IORegistry 属性?mobile assets?)——**修复落点三选一将唯一化**:(a) 配置数据(向 data 盘对应 plist/域补键,零代码);(b) NMD 属性应答;(c) block 外层调用者缺失(bb 亮度路径)。设备现 TWRP,镜像构建后即可换刷(冻结也不碍——行落环)。
+### §509 H735n 收官:能力查询=**MGGetBoolAnswer(DeviceSupportsFrameSynchronousBrightness)**,全镜像群零该键(200+ img 扫描)——sel72 断链根因完全落定;H736 修复二案呈报待批(2026-11-29 22:4x)
+
+**h735n-cap 实测(boot 6e97c6b88e6a,列 542,COM 正常无冻结)**:q1=k1:0x1a020e0a4=**_MGGetBoolAnswer(libMobileGestalt,精确+0x0)**;q2=k1:0x187f2f984=**_CFPreferencesGetAppBooleanValue(CoreFoundation)**。
+**根因链全文(每一跳一手证据)**:AccelServer ctor 的 c6c19=(bits10-12≠0)||[0x1ed7aba90];后者唯一写者=CADeviceSupportsBrightnessTransactions block,条件=**MGGetBoolAnswer("DeviceSupportsFrameSynchronousBrightness")≠0**;本包(MGBasebandData-Gloucester/全 payload/OS volume 群)**该键零出现** ⇒ MG 恒 false ⇒ c6c19=0 ⇒ add_vsync_source 末腿(fb 消息→sel72 EnableNotifications)恒跳过 ⇒ 无 vsync 客户端 ⇒ 无更新调度 ⇒ 首帧黑。GetDisplaySize 应答正确(438,780)、Open trampoline 已装、22/33 零答属常态——**全链无一处实现缺陷,唯缺这一个设备能力位**。旁证:客户端序列行 comm=MobileGestaltHelper 与 MG 依赖吻合。
+**H736 修复两案(呈报待批,不再自行动代码)**:
+(a) **运行时覆盖(推荐,最小面)**:插件在进程内 inline-hook MGGetBoolAnswer(既有 method-patch 基建的函数版),仅对 "DeviceSupportsFrameSynchronousBrightness" 返回 true,其余透传;代价=bb 内其它 MG 消费者同见 true(亮度事务路径,依赖 NMD 的 SPLC 66/67 应答面,风险可控且可观测)。
+(b) **MG 数据面**:向 OS 卷注入含该键的 gestalt 资产——触碰系统卷哈希链,违背最小变更原则,不推荐。
+**工件**:h735n 活线在采(live 至 retirement 窗可选);全部环/镜像保全;谱系待下次提交带上;UXC1 下一 req=424648。
