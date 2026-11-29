@@ -31732,3 +31732,9 @@ h735g2(boot 32b281db07be)19:28:12 起流、CDC 19:32:30 枚举,列 274.33(`setup
 ### §502 H735i(boot bc9d06fa34dd)上机即第 4 次列 274 控制器冻结;判据行注定落环,待一次物理重启进 TWRP 回捞(2026-11-29 20:5x)
 
 H735i(镜像三核:i-tail/i-isl/cf 串在、md5 707fb9a2、cfg 998;NM d36ddfb)20:38:24 fastboot boot,CDC 20:42:42 枚举后即冻(raw=422B,列 ~274),UXC1 req 424644 送达失败(CreateFile access denied)——与 H735e/f-a/g2 同型第 4 次;同家族正常轮 H735h(前一小时)完好,**与镜像内容无关**(177328/177472 bundle 均既有正常既有冻结)。历史同型冻结中插件列 ~497 行均成功入环(H735e 实证 854 行、H735f 环 945 行),H735i 的 h735i-tail(cf=真类型名)与 h735i-isl(is1/is2/is3=岛归属)预期同样落环。已请用户长按电源强重启进 TWRP,回捞即分析;谱系/工件保全,UXC1 下一 req=424645(424644 未达,保留)。
+### §503 H735i 环判据(cf=IOMobileFramebuffer 钉死;isl 归属受 prelinked 容器误导)+H735j 设计:岛 GOT 解码直接输出原 cache vmaddr,离线反查符号表(2026-11-29 21:0x)
+
+**H735i 环(boot=20b480cc,三拍全同,bb 零 trap,beat 至 850,与 COM 冻结轮互补)**:
+- `h735i-tail`:`s=3/1 tsh=1 m258=0 c6c19=0 tc9=1 fb=0x10102b000 fbcls=__NSCFType `**`cf=IOMobileFramebuffer`** —— fb 对象即 **IOMobileFramebuffer 框架自有的不透明 CF 代理类**(CFCopyTypeIDDescription 直读,无猜测);
+- `h735i-isl`:is1/2/3=backboardd+0x915d54e8/…5f0/…83c —— 归属为 prelinked 主程序段跨度吞并假象(iOS17 联合缓存里 backboardd 容器含大量框架码,span 覆盖岛区),**不能据此断言实现位置**;但可断定岛在容器内而非独立 dylib 提取件(0x18DA6 空隙不在任何 ext 单文件范围内,all-segments 清单亦缺该段)。
+**下一步(H735j,小改)**:isl 行改为运行时**解码岛指令本身**(adrp+ldr→GOT 槽 或 adrp+add→直址;校验 br 模板),输出目标指针减全局 slide(qb2−0x189429000)后的 **cache 原始 vmaddr** 三个;离线用 ext/ 各文件段范围+nm -n 反查符号名与反汇编,直接读该函数的 IOConnectCall 选择器号、返回布局与模式字段——与 fixup 22/33 配对即可定最小应答修复点。设备在 TWRP,构建后经既有授权进 fastboot 换刷。
