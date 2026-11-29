@@ -31774,3 +31774,25 @@ H735i(镜像三核:i-tail/i-isl/cf 串在、md5 707fb9a2、cfg 998;NM d36ddfb)20
 (a) **运行时覆盖(推荐,最小面)**:插件在进程内 inline-hook MGGetBoolAnswer(既有 method-patch 基建的函数版),仅对 "DeviceSupportsFrameSynchronousBrightness" 返回 true,其余透传;代价=bb 内其它 MG 消费者同见 true(亮度事务路径,依赖 NMD 的 SPLC 66/67 应答面,风险可控且可观测)。
 (b) **MG 数据面**:向 OS 卷注入含该键的 gestalt 资产——触碰系统卷哈希链,违背最小变更原则,不推荐。
 **工件**:h735n 活线在采(live 至 retirement 窗可选);全部环/镜像保全;谱系待下次提交带上;UXC1 下一 req=424648。
+### §510 H736 runtime-comparison round closed: MG answers 0 live (root cause proven at runtime), backfill persists, but sel72 STILL never arrives - the end-leg is SetBrightnessControlCallback, and EnableVSyncNotifications has ZERO call sites in QC; the sel72-origin model must be re-rooted in the bc/dispatcher (2026-11-29 23:2x)
+
+**boot**: H736-fastboot-boot 22:57, kernel lineage H736-payload 8ded37e8a8ae, boot.img sha 01466cfb922b (Windows hash verified), NM 1132ba3 (build id H736, h736-cap marker in binary), CDHash 58fc69a5194f.
+**UXC1 note**: two earlier hidden -Reboot attempts died at CreateFile error 2 (no frame ever reached the device); the actual 22:5x reboot cause is therefore NOT our command - recorded honestly. req 424648 was spent on the clean close-out below.
+
+**h736-cap rows (census 511/840/1280, all three consistent)**:
+- `orig=0`: _MGGetBoolAnswer("DeviceSupportsFrameSynchronousBrightness") called LIVE with the exact key returns 0 - the static-scan inference is now a runtime fact.
+- `site=yes ins=0x950ff447 -> 0x52800400`: the single QC bl-to-island at 0x189683a2c replaced with mov w0,#32 (truthy; read-back self-proves), vm_protect(COPY->RX) worked in-process. Census 2-3 show site=skip! ins=0x52800400 = patch persists.
+- `a90=0x00 0>1`, `c6c19=0x00 0>1`: dispatch_once had already run long before census 511, so the byte needed census-time compensation; both values persist (h735i-tail d0#1005 c6c19=1).
+- `m258=0x00000100` (full dword): bits10-12 = 0.
+- `isl650=k1:0x1b63d4b48` = **_IOMobileFramebufferSetBrightnessControlCallback** (runtime decode == offline resbatch two-source match).
+
+**ACCEPTANCE RESULT**: (1) raw/effective answer proven; (2) same-display c6c19 = 1 sustained; **(3) sel72 arrival FAILED** - beat retire=0 arms=0 sent=0 through 1327s, no H723 arrive, b6658/b6bd5 still 0. Capability-only backfill does NOT open the end-leg.
+
+**Model correction (one-hand disassembly, this round)**:
+1. The add_vsync_source end-leg is a **brightness-callback registration**, not a vsync enable: f(x0=fb, x1=&_iomfb_bc_up, x2=srv). Its body needs [fb+0x838]/[fb+0x840] (bc library, dlopen'd by _iomfb_bc_load_lib) and finally blrs [0x1ee8a5228] - the bc library is the missing sender candidate.
+2. **_IOMobileFramebufferEnableVSyncNotifications has ZERO consumers inside QC**: its __stubs entry 0x189702744 (GOT slot 1eb678000+0x1b0) has no bl/b call and no text-site GOT reference; Disable/GetVSyncRunLoopSource/SwapWait likewise. The full QC-used IOMFB import surface is the 20-island map (0x18da80470..80800, Open/GetServiceObject/CopyLayer/Swap*/SetBrightnessControlCallback/SetIdleBufferEvent/SetTwilightStrength/EnableHotPlug...).
+3. Inside IOMFB the +0x8e0 dispatcher is installed with TWO variants at Open: Variant A = benchmark_* region 0x1b63d5be8; Variant B = kern_* region 0x1b63d63d0/6450/64d4 (kern_EnableNotifications = sel72 sender). Which variant THIS boot got is not yet observed (census never read fb+0x8e0).
+4. Consequence: §497-509's "end-leg = sel72 origin" needs re-rooting: with c6c19=1 the leg would only register the brightness callback; nothing in QC calls EnableVSyncNotifications, so sel72 in the reference chain must originate from the bc library (or the framework never uses it in this iOS generation and the kernel beat arms-count is wired to the wrong selector - must be re-verified from the beat counter's write sites).
+
+**H737 judgments (queued)**: (a) passive read of fb+0x838/0x840/0x8e0 (+ variant id vs dis) to prove dispatcher variant and bc-library presence; (b) locate the real sender chain that drives beat arms++ in the kernel (arms write sites), instead of assuming QC calls sel72; (c) NMD mode channel (m258 bits10-12) remains a co-requisite for the leg - G-MODE parallel line stays.
+**artifacts**: logs\h736\device (live.raw/decoded/checkpoint, boot id in checkpoint); ring not needed (no freeze, 8th-round streak n✓ h736 also clean). Device left Android after UXC1 424648. UXC1 next req=424649.
