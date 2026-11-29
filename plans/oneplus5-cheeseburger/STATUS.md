@@ -31602,3 +31602,12 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 **H735-gate 行(已入码 NativeMetal codex/h735-gate@47ac40c,纯只读)**:从 d0 `_impl`(0x8,h684 实证)读 `impl/qb/vp`+`ise/ste`(vptr+0xc8/+0xd0 对 QC 运行时基址 B=dladdr(CADisplay 首 IMP dli_fbase)算得的 is_enabled/set_enabled 匹配位——**行内正对照,证明 walk 跑过且基址计算正确**);is_enabled 输入 `p248/b6bcd`;fbpf 输入 `b6658/b6bd5/p278`;is_ready 输入 `conn/cb=2/3 字节/fb([6378])`;绑定 server 链 `node/srv/back([srv+0x60]==impl)/acc/iom(srv vptr 类判别)/b39d(did_set_mode 门)/tmr([server+0x300] set_vsync_enabled 前置)`。0xff=未达读,与"未观测"区分。每 census 拍一行。
 
 **H735g 镜像计划**:kernel 逐字节复用 H734bv60(3a03370b),仅换 OBS(NM 47ac40c);构建前重验 pin、重建 a540 bundle 并核串(教训);设备授权走 现 TWRP→`adb reboot bootloader`→`fastboot boot`。预期首个判别:ise/ste=1/1(对照成立)下 b6bcd/p248 谁为零,注册门前停点即钉死;若 acc=1 则 new_server 已执行(AccelServer 构造存在),把"ctor 未达"改判为"ctor 达而 is_enabled 门拦"。
+### §487 H735g 镜像入轨:构建取证发现 v60 系双拷贝补丁产物,cfg 改走合法构建路径(h114-gic=1 零差移除+sheng-vsync=60,行 998≤1000);boot 4d618b2db80e 已 fastboot 启动,采集/watcher 在岗(2026-11-29 16:3x,Windows+Mac)
+
+**NM 定稿 11aedcc**(codex/h735-gate,含两次编译修正:块内 extern"C" 被拒改文件级声明;dladdr→_dyld 镜像遍历定位 QC 基址;-Werror 全过)。bundle 160816B,CDHash 1ac00a4e841a,五条串核对全中(h735-gate/gate-fmt/back-acc-iom/active-calls/h734-identity)。OBS 7ec934ae、kernel 3a03370b 逐字节复用 v60。
+
+**构建取证(重要,影响既往谱系读法)**:H734bv60-payload 的 cfg 区含 **9 个 [[entry]]**——正常构建应为 3(boot+reset+shutdown)。b→v60 的 2838 字节差 = 在 0x800 步距的第二空槽(0x341e8ef)整行写入 1009 字符 boot-args(994 基础行+sheng-vsync=60),且第一槽保持无 vsync(994):v60 的命令行从未通过 payload.py 的 1000 限制构建,而是**先建 994 版、再二进制填第二槽**;其"第二套"3 条目才是引导实际读的 cfg 副本。该手法对本次盲 diff 完全失败(新 bundle 尺寸使 FAT 布局 +0x400 位移,cfg 槽位不能按绝对偏移复刻),已放弃。
+
+**H735g 替代路径(合法构建)**:board.toml 一次性编辑 `h114-gic=1 → sheng-vsync=60`(§482 锚:该移除=零行为差;行 998≤1000 过闸),`./unixnu build payload` 正常出镜像,构建后 board.toml 已复原(0 dirty)。相对 v60 的实际变量集:①插件 h735-gate 行(目标变量);②-h114-gic=1(项目已定零差);③cfg 装配方法不同但**生效行等价**。payload 431972f5,boot **4d618b2db80e**(81,217,536B,scp 回 Windows builds\ 后哈希复核一致)。
+
+**上机**:16:37:51 fastboot boot OKAY(16149951 唯一,转换走 recovery→bootloader 既有授权)。采集 PID 45488(COM8,-Seconds 7200),解码 watcher PID 49876(h733a-watch.py,14400s 生命期)。首判据:boot 后 d0 census 拍(参考 v60 首拍 ~483s)出现 h735-gate 行,ise/ste 对照成立(=1)时读 b6bcd/p248/node/back/acc/iom/b39d——把 §486 的"注册门前停点"从静态假设变成实测。
