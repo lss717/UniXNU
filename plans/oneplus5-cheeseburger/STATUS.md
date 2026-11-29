@@ -31544,3 +31544,16 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 **判决**:Ruan 案例的 'vsync=60' 单变量在我们代码上**不改变任何下游行为**(客户端根本没注册,心跳无从谈起);首帧瓶颈上游于 vsync:**backboardd 为什么不调 selector 72**——与 updcb 恒空同一族。下一刀=离线审计 backboardd/CAWindowServer 侧调用 selector 72(注册 vsync)的前置条件(何时才订阅显示:powerState、display 可用性判定、CARenderServer 启动路径),纯离线,不上机。
 
 **设备/采集状态(接续点)**:v60 轮 console 15:41:5x 自然结束(无收官帧需求,纯观测轮);设备届时起自发复位/回 TWRP 逻辑与前轮一致;工件 logs\h734v60\device\(live.raw.bin/live.decoded.txt/console.out.txt)与 logs\h734\device\(基线 60min + ring-late 列 3367-4694)全保真。USB 导出线维持暂停(worker VFS 锁专项另账:logs\h733j\device\)。
+
+### §483 selector-72 离线审计定案(QuartzCore 21H461 抽取符号+反汇编):vsync 注册的三条上游入口与门字段,与 updcb 恒空同源收敛;导出线压缩接续点复核(2026-11-29 15:4x)
+
+**证据链(objdump/nm 一手,非推测)**:`_IOMobileFramebufferEnableVSyncNotifications`(=selector 72 的库侧入口,由 IOMobileFramebuffer 框架 T 表确认)在 QuartzCore 的消费路径全图:
+- 直接包装=`CA::WindowServer::IOMFBDisplay::set_timings_enabled(bool)`(经 `IOMFBServer::set_vsync_enabled` 的 +0x39d bit1 分支)与 `add_vsync_source`(尾段 `bl EnableVSync`,GOT 0x1eb63c2f0 装载);
+- `add_vsync_source` 三个调用者:**`AccelServer(IOMFBDisplay*, CFString const*) 构造函数`**、**`IOMFBServer::did_set_mode`**、**`IOMFBServer::set_enabled(true)`**;
+- `set_vsync_enabled` 调用者:**`set_next_update(double, NextUpdateTime)`**、**`begin_skylight_update(Render::Update*)`**、`async_set_vsync_enabled`(dispatch);
+- 门字段:`set_enabled(true)` 读 IOMFB native 连接 [conn+0x258]&0x1c00、[conn+0x248]、[conn+0x6bcd](三者在我们的 ABI 审计头无名——缺口 G-ABI-1);`set_vsync_enabled` 需 [server+0x300](display timer)非空,否则静默出口;`set_enabled` 在 QuartzCore 内部无直接调用者(经 ObjC/vtable 层,缺口 G-BIND-1)。
+
+**与真机数据的合取**:v60 证 selector 72 从未被调(arrive=0)⇒ 上述五条入口(`AccelServer` ctor、`did_set_mode`、`set_enabled`、`set_next_update`、`begin_skylight_update`)在 d0 上**全部未达**。`begin_skylight_update`/`set_next_update` 正是"合成开始为 d0 排更新"的两个动作——**与 H733 census 的 updcb=1/0(d0 的更新回调从未装配)是同一上游的两种表现**;`AccelServer` ctor 未达与"H733 时代 GPU offer 缺席"同族。即:**问题不在 vsync 机制,而在 CAWindowServerDisplay(d0) 从未进入'有更新要驱动'状态**——Ruan 案例的 vsync=60 只是其成功链的*下游可见物*,不是开关。
+
+**下一观测设计(候选,离线先行,未上机)**:最小被动 = 把五条入口做成可判别:OBS 在 bb 内以既有方法钩子族之外,增 (a) `CA::WindowServer::IOMFBServer::set_enabled` 的 ObjC/vtable 调用者识别(G-BIND-1 先离线补:在 QuartzCore 找 -[CAWindowServer setDisplayPowered:/_setupDisplayLink] 等对 set_enabled 的 IMP 引用);(b) `begin_skylight_update`/`set_next_update` 的 C++ 符号 dyld 绑定钩(GOT 级,只计不跳)。二者都需先离线定闸,不在本窗上机。
+**导出线接续锚(压缩复核)**:暂停点=§474(worker VFS 锁专项),工件 logs\h733{h,i,j}\device\,判别镜像谱系与 req 序列见 §482 锚段;恢复时先做 worker 锁序离线审计(uxfPost 槽等待 × vn_rdwr 页故障路径 × msgbuf 锁)。
