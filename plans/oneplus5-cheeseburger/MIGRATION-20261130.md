@@ -26,3 +26,8 @@
 - H747D2 对照轮(收官完整):logs\h747d2\device\live.raw.bin 4,537,621B sha 9FB73ECA0CE684A1…;decoded sha 0165AA72…;checkpoint boot=881693821 seq=23756 crc=0 gaps=13。
 - H747E boot#1 环:logs\h747e\ring\ring-window.bin 1,508,471B(窗口 1906-2970s,SHLOG001 v3,零写回)。
 - H747E boot#1 主机侧:logs\h747e\monitor-events.log(HIT=0,76 行,DEVICE-LEFT-UNIYXNU 07:01:09);PnP 事件 06:14:56 DEVICE_DESCRIPTOR_FAILURE。
+
+## 5. 迁移时刻状态(07:07 冻结)
+- 设备:16149951 本机 USB,**TWRP(recovery)**,环已取走、无待发数据;安全恢复点=保持 TWRP 或 db reboot(回 Android)。用户指令=迁移停机,**H747E 原样重试未执行**,留给新机器(§1.2)。
+- 证据完整性:repo 内 vidence/20261130/ring-window.bin 与本机原件同 sha256 前缀 58239c7f2417e7bd(H747E boot#1 环,1,508,471B);uilds\H747E-boot.img F1AC0093AD83 4A12(=Mac 副本)。
+- 远端 HEAD=1f0f458b(codex/h734-candidate),Windows+Mac 双向同步完成;UXC1 req 计数器:424659 未消耗。
