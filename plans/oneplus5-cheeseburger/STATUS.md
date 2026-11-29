@@ -31701,3 +31701,12 @@ H735d=NM 477db84(codex/h735-gate):server 判别 = impl 前 10 字逐一试 [w]vp
 ### §498 H735g2 引导再撞列 274 控制器僵死(近 6 轮第 3 次,同位在 SET_CONFIGURATION 处;COM 永久失声而内核既往均存活),已存 attempt1 现场,待一次物理断电回 TWRP 做环取证(2026-11-29 19:4x)
 
 h735g2(boot 32b281db07be)19:28:12 起流、CDC 19:32:30 枚举,列 274.33(`setup a1 21`/`SET_CONFIGURATION` 事务带上)后 raw 冻结于 594B;三轮事件探测(beat@450/UXL1 增长/终次 200s)全部无响应,adb 无设备,判定与 H735e/f-attempt1 同型。**该位点插件未运行(H735f 实测链:首个 bb 事件在列 467),与 H735g 新行无关**;历 6 轮:同内核 H735c/H735f2 正常、H735e/H735f/H735g2 冻结——纯设备侧偶发(端口/电气相关性未排除)。内核既往在此类冻结后均活到列 850+,插件首拍/次拍(~477/640)与 power/blank/updcb 早列事件都会落环——**换 TWRP 拉环即可拿到 H735g 全部判据**。attempt1 现场已存 logs\h735g2\frozen-attempt1\。待用户长按电源 ~10s → 音量下+电源进 fastboot(或先到任意态再 recovery 拉环),回线后续 §499。UXC1 下一 req=424643;采集进程已收;h735f2/h735c 全部工件保全。
+### §499 H735g2 环全判据到手(boot=20bcc0f2,列 484-945,writer 又撑过 670s):**QC 侧 enable 链完整走通,末腿被 [iomfb+0x258] 模式位=0 拦死**;power/blank/updcb 三钩安装=1、调用=0;停点收敛为"NMD 给 QC 的模式恒 0"(2026-11-29 19:5x)
+
+**环判据(四拍全同,bb pid56 无 trap)**:
+1. `h735g-tail`: **s398=3 s39c=1 tsh=1 c6c19=0 m258=0x0000 tc9=1**。
+2. `h735d-srv/ctx/chain/gate` 延续:srv/tmr/b39d/connw/ien 与 H735f/f2 三度同构。
+3. `h733-enc` 行含 **power=1 blank=1 updcb=1**(钩子安装自证);**h735g power/blank/updcb 行全列零**——本 boot 全程 bb 未调三方法 ⇒ b6bcd=1 的写入者另有其人(new_server 时序内 IOMFBServer::set_enabled 族被内部走过),且 **bb 从未装配 update-request 回调 setter**——H733 起"updcb 恒 NULL"由"getter 空"升级为"setter 零调用"。
+**链重建(全部一手字节码)**:ctor→add_vsync_source:bit1=0 → 建 timer(tmr/tc9=1)→ 0x110b0 [srv+0x398]=3 → **set_vsync_enabled 全链走通**([srv+0x39c] 首过置 1;bit1=0 支 → set_timings_enabled(1) → initialize_timings 写 **tsh**;AddToRunLoop)→ 回 add@110c0:`c6c19=0 ⇒ 跳过 fb 对象消息腿`(§497 判定此腿=sel72 实际产地)⇒ **sel72=0 是跳过而非失败**。
+**0x258 位段破译**:update_framebuffer_locked@18959767c `ldrh; bfi w8,w0,#13,#19` —— **[d+0x258] bits13.. = f(w0)**,w0=模式值;另一支 `and #0x1fff` 清位重存;函数体前置校验正是 `cmp w8,#0x400 / #0x1000 / cbz` 模式族 ⇒ **m258&0x1c00==0 ⇔ QC 从 framebuffer 侧拿到的模式值恒 0**——CPU 送显虽在 1080x1920 跑,但 QC 模式查询通道(NMD 连接应答)输出 0。fbpf='AhGR' 门、本腿、及 render 源全零同根。
+**下一问(内核侧,H735h 设计方向)**:NMD(offline-legacy-*)对"display type/模式数量/模式位"的应答装配点——离线核 NativeLegacyDisplay/NativeMobileDisplay 中模式枚举与 `IOMobileFramebufferGetDisplayType/SetParameter` 类应答与 QC 消费的对应;真机对照=现有 GATE census dpy/s345 与新补的模式应答计数行(纯只读)。设备现 TWRP;h735g2 环已存 logs\h735g2\ring\。UXC1 下一 req=424643。
