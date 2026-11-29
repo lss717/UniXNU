@@ -31684,3 +31684,17 @@ H735d=NM 477db84(codex/h735-gate):server 判别 = impl 前 10 字逐一试 [w]vp
 **新停点(注册链完整重构)**:b6bcd=1 证明 display 层 set_enabled 已被调过(唯一写入者);但 sel72=0 且 bit1=0 ⇒ 调用当时 `is_enabled=[d+0x248]&&[d+0x6bcd]` 必为假 ⇒ **248 连接句柄在 enable 调用时刻尚未绑定,之后无人重试**(Server::set_enabled 仅 bb 经 ObjC 电源路径可达;QC 内无第二触发)。timer 已存在(tmr=1)排除"从未有 timer"分支。候选入口=**`-[CAWindowServerDisplay powerStateDidChange:]`**(读 impl/disp/0xbb8,bb FBSDisplay 电源变更调用)。
 **H735g 设计(离线定闸)**:沿用 method_setImplementation 钩子族,对 `powerStateDidChange:`、`setBlanked:`、`setUpdateRequestCallback:` 三方法加**进入/离开对**:进入时读 [d+0x248]/[d+0x6bcd]/[srv+0x39d],离开时再读一次;行内含调用计数与列时间,直接判定"enable 发生时 248 的状态"与"updcb setter 是否曾被 bb 调用"。全部读态,链上节点沿用 §490 已证对象(钩子只在 srv2=1 的 boot 生效)。
 **采集态**:h735f2 console 11076/watcher 8256 在岗;下一事件=首笔 retirement(v60 类预计列 ~2550,wall ~19:45),继续事件等待。UXC1 下一 req=424642;H735e/H735f 环工件全保全。
+### §497 重大更正:add_vsync_source 已被证明执行过(tmr=1 唯一写入者=它本身的 CADisplayTimerCreate 路径);停点后移至其创建后的门链 [srv+0x398]/[srv+0x39c]/[d+0x6c19]/[d+0x258]&0x1c00;H735g2(boot 32b281db07be)上机取证(2026-11-29 19:3x)
+
+**证据链(H735f 环+H735f2 活线双源)**:两 boot 的 h735d-srv 行同构 srv=…0x4240、**tmr=1**、b39d=0x01(bit1=0)。离线复核 `str [x19,#0x300]` 在 QC 全段仅两处:一处属 Render::Updater(异类),**唯一 Server 类写入点=add_vsync_source@0x18951104c**(CADisplayTimerCreate 返回后立即存储)⇒ **timer 在场 ⇔ add_vsync_source 已进创建路径并执行到 +0xb0**——§496"三入口全未达/门拦下"的框架作废:**ctor 的 is_enabled 门当时已过**(ctor 在 enable 序列内跑通到 add_vsync_source!)。sel72=0 说明其后某处出链:
+- 创建路径尾:`0x110b0: [srv+0x398] 非零才调 set_vsync_enabled`;`0x110c0: [d+0x6c19] 且 [d+0x258]&0x1c00≠0 才做 fb delegate 挂接`;
+- `set_vsync_enabled@0x18950b794` 自身:`[srv+0x39c]≠0 即整体幂等跳过`;放行路径里 `tbnz [srv+0x39d] bit1 → 0x818 改走 runloop-source 支`,否则 `set_timings_enabled(1)`(→initialize_timings→**Render::Shmem 写入 [d+0x6530]**,该字段唯一存储点)→ `[[server] vtable δ0x180] 结果作参 CADisplayTimerAddToRunLoop`;
+- EnableVSyncNotifications 库调用不在 QC 文本内(经桩岛;§483 GOT 说法所指应为 IOMobileFramebuffer 框架侧)——**内核侧 sel72-arrive 仍是最终真值闸**。
+**b39d=0x01 的 bit0** 语义未钉(写入者含 vsync_callback/libedr),不引申。
+**H735g2 判据表(boot 32b281db07be,首拍 ~列477,wall ~19:36)**:
+1. `h735g-hooks`:power/blank/updcb 三钩安装位;
+2. `h735g power/blank` 行:enable/blank 驱动调用的进入/离开采样(248/6bcd/cb1/fb 前后对照);若 bb 从未调 powerStateDidChange:/setBlanked:,零行+安装位=覆盖自证;
+3. `h735g updcb`:setUpdateRequestCallback: 是否被 bb 调用(块类名直读)——H733 时代"getter 恒 NULL"升级为"setter 有无被调";
+4. `h735g-tail`:s398/s39c/tsh/c6c19/m258/tc9 六值——**tsh=1 ⇔ 链已过 set_timings_enabled;tc9=1 ⇔ 创建路径直证;组合即钉死最后一步**;
+5. `h735d-srv/ctx/chain/gate` 延续对照。
+**谱系/状态**:NM 9a13146(五串核过,tail/s398/tc9/gh/srv;md5 9963b541,CDHash 见 pack 输出);addon 06b7c5fb,trust d4d395ed,payload 0bdef7bc,boot **32b281db07be**(cfg 998 核过,board.toml 0 dirty);h735f2 收官:mediaserverd 噪声 trap×7、bb 零 trap、srv 行与环同构;H735f 冻结 attempt1 环已全量分析(§496)。console 50904/watcher 23520 在岗,事件等待驱动。UXC1 下一 req=424643。
