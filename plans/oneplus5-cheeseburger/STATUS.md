@@ -31729,3 +31729,6 @@ h735g2(boot 32b281db07be)19:28:12 起流、CDC 19:32:30 枚举,列 274.33(`setup
 - `cf=`:CFCopyTypeIDDescription(CFGetTypeID(fb))——真类型名;
 - `island=`:对 QC 镜像内三处调用点的目标做运行时解析:addr = (qc_runtime − 0x189429000) + 0x18da804e8 / 0x18da8083c / 0x18da805f0(插件已知 QC 基址),用 dladdr 打 dli_fname+dli_sname——**直接点名 QC 模式查询走的函数与所属镜像**,把 22/33 配对问题变成一行数据。
 **状态**:设备在 h735h 引导态,COM 健康;实施 H735i 后按授权 UXC1(req 424643)换刷;h735h 工件持续采集中。
+### §502 H735i(boot bc9d06fa34dd)上机即第 4 次列 274 控制器冻结;判据行注定落环,待一次物理重启进 TWRP 回捞(2026-11-29 20:5x)
+
+H735i(镜像三核:i-tail/i-isl/cf 串在、md5 707fb9a2、cfg 998;NM d36ddfb)20:38:24 fastboot boot,CDC 20:42:42 枚举后即冻(raw=422B,列 ~274),UXC1 req 424644 送达失败(CreateFile access denied)——与 H735e/f-a/g2 同型第 4 次;同家族正常轮 H735h(前一小时)完好,**与镜像内容无关**(177328/177472 bundle 均既有正常既有冻结)。历史同型冻结中插件列 ~497 行均成功入环(H735e 实证 854 行、H735f 环 945 行),H735i 的 h735i-tail(cf=真类型名)与 h735i-isl(is1/is2/is3=岛归属)预期同样落环。已请用户长按电源强重启进 TWRP,回捞即分析;谱系/工件保全,UXC1 下一 req=424645(424644 未达,保留)。
