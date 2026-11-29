@@ -31698,3 +31698,6 @@ H735d=NM 477db84(codex/h735-gate):server 判别 = impl 前 10 字逐一试 [w]vp
 4. `h735g-tail`:s398/s39c/tsh/c6c19/m258/tc9 六值——**tsh=1 ⇔ 链已过 set_timings_enabled;tc9=1 ⇔ 创建路径直证;组合即钉死最后一步**;
 5. `h735d-srv/ctx/chain/gate` 延续对照。
 **谱系/状态**:NM 9a13146(五串核过,tail/s398/tc9/gh/srv;md5 9963b541,CDHash 见 pack 输出);addon 06b7c5fb,trust d4d395ed,payload 0bdef7bc,boot **32b281db07be**(cfg 998 核过,board.toml 0 dirty);h735f2 收官:mediaserverd 噪声 trap×7、bb 零 trap、srv 行与环同构;H735f 冻结 attempt1 环已全量分析(§496)。console 50904/watcher 23520 在岗,事件等待驱动。UXC1 下一 req=424643。
+### §498 H735g2 引导再撞列 274 控制器僵死(近 6 轮第 3 次,同位在 SET_CONFIGURATION 处;COM 永久失声而内核既往均存活),已存 attempt1 现场,待一次物理断电回 TWRP 做环取证(2026-11-29 19:4x)
+
+h735g2(boot 32b281db07be)19:28:12 起流、CDC 19:32:30 枚举,列 274.33(`setup a1 21`/`SET_CONFIGURATION` 事务带上)后 raw 冻结于 594B;三轮事件探测(beat@450/UXL1 增长/终次 200s)全部无响应,adb 无设备,判定与 H735e/f-attempt1 同型。**该位点插件未运行(H735f 实测链:首个 bb 事件在列 467),与 H735g 新行无关**;历 6 轮:同内核 H735c/H735f2 正常、H735e/H735f/H735g2 冻结——纯设备侧偶发(端口/电气相关性未排除)。内核既往在此类冻结后均活到列 850+,插件首拍/次拍(~477/640)与 power/blank/updcb 早列事件都会落环——**换 TWRP 拉环即可拿到 H735g 全部判据**。attempt1 现场已存 logs\h735g2\frozen-attempt1\。待用户长按电源 ~10s → 音量下+电源进 fastboot(或先到任意态再 recovery 拉环),回线后续 §499。UXC1 下一 req=424643;采集进程已收;h735f2/h735c 全部工件保全。
