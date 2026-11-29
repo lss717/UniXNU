@@ -31519,3 +31519,13 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 - `H734bv60`(e0cfd13ec23ca1bb):**H734b 基础上仅加 ` sheng-vsync=60`**;因 args 余量 12B<zap-base 需要,同步删 `h114-gic=1`(源码默认即 1,UfsProbe:5122-5124,**零行为差**)腾位;fit 实测 1018/1024 通过(16-hex 最坏为工具 warning 级);A540/OBS/trust 与 H734b 逐项同哈希。
 - 判别读法:v60 轮若 beat 行出现 `hz=60 arms>0` 或 idle>0 ⇒ 定时器与注册链活了;若随后 retire>0/swap validate 行出现/`updcb` census 变非空 ⇒ **更新回调触发依赖 vsync 心跳**假设成立;若 arms/sent 全程为 0 而 bootarg=60 已打印 ⇒ 差异不在键而在 startVsync 门(primary/bootMapping)或客户端注册缺席,继续二分。
 - 第一轮 H734 采集(13:14 起)继续自然跑到 14:14 收尾,随后收官并上 H734bv60。
+
+### §481 轮史更正与基线换帧事实:H734 首轮(60 分钟)其实一直在慢速换帧(retirement 302@3536→762@4682,ring 佐证,~0.4/s 事件驱动),updcb 全窗口恒 0;H734b/v60 在 14:40 前从未真机过,v60 第二轮 14:40:54 才是首个带 beat/bootarg/arm 观测线的判别轮(2026-11-29 14:3x-14:4x)
+
+**轮史更正(如实)**:此前把 13:14-14:13 的 60 分钟采集轮误标为"v60 boot#2/首轮 census 0 行"等——该轮实为 **H734 首轮**(镜像=H733 显示基线+a9dcb44 identity 扩展,**不含** e1e58ff 观测行、**不含** sheng-vsync)。H734b(991471d0d0496abf)与 H734bv60(e0cfd13ec23ca1bb)两镜像在 14:40 前从未上机(Windows builds 当时无文件)。设备 14:13 console 自然结束后继续跑到 ~14:3x 自发复位入 TWRP;环已取(logs\h734\device\ring-late,列 3367-4694)。
+
+**新基线事实(首轮 60 分钟全量,COM 8.8MB decoded + ring 双源)**:
+1. **换帧一直在发生**:COM `retirement observed done=300/301/302`@3513.7-3536.6;ring 续到 `done=762`@4682.7(3367→4694 窗内 296 条 retirement 行);**速率 ~0.4 帧/s**(324→762/1104s),非 60Hz 心跳节奏——事件驱动式慢换帧;`swap validate accepted=1 ... r=5 n=20/20/0 sb s=20@2719061` 同步持续。
+2. **updcb 全程空**:census 晚窗 1902/2269/2724 行仍 `updcb=1/0`(blank=1/0、comp=1/1 不变);identity 行 is_d0=1 持续。**"更新回调注册位存在但恒空 + 慢速换帧共存"取代"零换帧"成为新基线形态**;首帧问题收敛为"回调从未注册进 vsync 驱动路径,合成靠零散事件慢推"。
+3. 判别标准随之修正:**v60 若仅"也见换帧"不构成改善**;需看 beat 行 hz=60 下 arms/sent 是否转非零、retirement 节奏是否从 ~0.4/s 跳到 ~60/s、updcb 是否注册、Cover 事件与源像素对齐。
+**v60 判别轮(进行中)**:14:40:54 `fastboot boot H734bv60`(哈希 e0cfd13e… 双侧核对、fit 实测 1018/1024、A540/OBS/trust 与 b 逐字节同);console 3650s 只读+实时解码;首个带 `vsync bootarg/arm LIVE/10s beat` 观测线与 sheng-vsync=60 行为键的真机轮。cdc ~14:45 attach 后按 beat 行报首批实据,不等整窗。
