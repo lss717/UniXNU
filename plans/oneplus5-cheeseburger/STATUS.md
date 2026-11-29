@@ -31573,3 +31573,19 @@ ative_legacy_retirement_observed 内 if(completed%600==0) 才打 vsync 计数与
 **晚窗 census 交代(兑现注解问询)**:预期"晚窗首组 493/652/890 同型行"在 v60 对应 GATE 下一发(样本 6960,预计 ~3760s+):COM 止于 3727.7s,环停顿至 3900s 后尾窗(93s)未及触发 ⇒ **该行在复位前从未产生,无行可报**;无自唤醒能力的教训(§482)继续生效,本轮即为被呼叫后即时取数直报。
 
 **接续点**:G-BIND-1(QuartzCore 内找 set_enabled 的 ObjC/vtable 层调用者)与 G-ABI-1(conn+0x258&0x1c00、conn+0x248、conn+0x6bcd 命名)转入本机 Mac 离线审计,结果续 §485;设备留 TWRP 不再启动;UXC1 下一 req=424637;谱系同 §482 锚(codex/h734-candidate,NMD e1e58ff/NM 4c42943)。
+### §485 G-BIND-1 离线收口(QuartzCore 21H461 全反汇编+槽位扫描):Server::set_enabled 是 QC 内死入口;每帧活路径在 display 层(replay_render→slot0xd0);活 vsync 注册入口只剩 AccelServer ctor 与 did_set_mode 两个门后分支(2026-11-29 16:1x,Mac 离线)
+
+**方法与工件**:/tmp/qc-h734.dis(llvm-objdump 全量 782,656 行,一手,非 §483 子集);所有结论均可用文中地址复核。
+
+**1. add_vsync_source 上游=恰好三处(复核 §483 无误)**:bl 点 0x18951080c(IOMFBServer::set_enabled)、0x1895c56f0(AccelServer ctor)、0x1896b5ea0(did_set_mode),全文件无第四处。
+
+**2. G-BIND-1 判决——IOMFBServer::set_enabled(bool)@0x189510768 在 QC 内是死入口**:无直接 bl;QC 全文件 `#0xd0` 间接调用共 16 处逐一列出核查(渲染器/纹理类 vtable 的同偏移槽除外),其中 Server 接口槽 0xd0 的调用者只有 VirtualServer::set_enabled(0x1895bc4d4,转发 inner server,而 VirtualServer::set_enabled 自身也无 QC 内 bl/slot 调用者)。⇒ **Server 层 set_enabled 需要 QC 图像外的调用者(bb 编译进内部的 CAWindowServer 逻辑),本轮静态不可达;H734 成功路径的 vsync 注册不可能由它触发**。
+
+**3. 每帧活路径(§483 收窄的具体坐标)**:IOMFBDisplay::finish_update_(0x189506c74 调用点)/VirtualDisplay::finish_update_ → Display::update_clones@0x189506f64 → Server::replay_render@0x1896b295c(唯一 bl 在 update_clones+0xf0)。**replay_render 每笔 update 先调 [display 参数]->vtable 槽 0xc8(门),非零才调 [server+0x60]->vtable 槽 0xd0 = display 层 set_enabled(true)**(0x1896b2a80/2a94-2aa8)。即:503 笔换帧若都走 finish_update→replay_render,display 层 set_enabled 每帧都在被尝试——**"入口执行了但被门拦下"从此有了具体槽位**;死的是 Server 层接口和它身后的 add_vsync_source。
+**4. 两个活门(静态判定,H735 观测点)**:
+- **AccelServer ctor**:唯一创建点 AppleDisplay::new_server@0x18959e1d8(对象大小恒定 952B,名字串按 **byte [display+0x6bd5]** 在 0x1e693a7c0/0x1e693a7e0 二选一——不是"有没有 AccelServer",是同一个类换名字)。ctor 内 bl add_vsync_source 前置 = **[display]->vtable 槽 0xc8 调用返回非零**(0x1895c56d8-6e8),该门体极可能是 IOMFBDisplay::is_ready@0x189510848(读 [display+0x290] 的 +2==0&&+3 判定,推断,标注);且 new_server 自身无 QC 内 bl 调用者=虚表槽入口(**G-BIND-2 挂账**:WindowServer 开屏路径经 Display 虚表调 new_server 的槽位与调用者)。
+- **did_set_mode**:门 = **[server+0x39d] bit1==0**(0x1896b5e84 tbz),否则只做 remove_vsync_source 返回;bit1 语义未知(**G-ABI-1b 挂账**);did_set_mode 亦无 QC 内 bl 调用者(虚表桥,模式设置回调方向)。
+**5. G-ABI-1 修正——三"门字段"归属 IOMFBDisplay 内嵌连接区**:set_enabled(IOMFBServer) 体内 0x258&0x1c00/0x248/0x6bcd 三读全在 [server+0x60] 基址上(IOMFBDisplay::set_enabled 同函数内另见 +0x6598 内嵌 conn 基、+0x635/0x63a/0x640 状态字节、ctor 写 derived byte +0x6c19)——**它们是 display/连接层字段,不是 server 状态**;0x6bcd==1 时 set_enabled 早退(不通知 server、不注册),这正是 §483"入口可能执行后被门拦下"的候选实现,但注意该路径受 Server 层死入口限制(见 2)。命名需 IOMobileFramebuffer.framework 反汇编对照(挂 G-ABI-1b)。
+**6. 与真机合取的下一问收敛**:sel72=0 ⇒ ctor 门(槽0xc8 返回值)与 did_set_mode 门([0x39d]bit1)必为假或未达。H735 最小被动观测(离线定闸,未上机):(a) replay_render 两处槽调用的命中计数(证明每帧尝试存在);(b) is_ready 门体返回值采样;(c) [display+0x6bd5] 与 [server+0x39d] 的位值记录(一次性);(d) new_server 调用锚(G-BIND-2 解出槽位后再定);全部读态,不动显示行为。
+
+**接续点**:G-BIND-2(new_server/did_set_mode 虚表槽调用者,继续 QC+bb 反汇编);G-ABI-1b(IOMobileFramebuffer.framework 字段命名);设备留 TWRP,本轮零上机;UXC1 下一 req=424637。
