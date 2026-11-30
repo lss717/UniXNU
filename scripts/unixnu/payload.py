@@ -15,6 +15,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from . import padgate
 from .util import Error, expand, log, run, sha256_file, tool
 
 EPOCH = 315532800   # 1980-01-01, the first FAT timestamp; keeps the volume reproducible
@@ -183,12 +184,27 @@ def build(ctx, kernel=None):
     content = sum(p.stat().st_size for p in stage.rglob('*') if p.is_file())
     if content > size * 1024 * 1024 * 0.95:
         raise Error(f'the payload files take {content >> 20} MiB; raise size_mib (now {size}) in board.toml [payload]')
-    write_volume(stage, image, spec.get('volume', 'UNIXNU')[:11], size)
+    label = spec.get('volume', 'UNIXNU')[:11]
+    # Kernel load-offset safety gate (STATUS 563-571): pin the kernel.macho
+    # FAT residue off 0x0 before anything can boot from this volume.
+    target = padgate.parse_target(os.environ.get('UNIXNU_PAD_TARGET'))
+    manual = int(os.environ.get('UNIXNU_PAD_BYTES', '0'))
+    pad_bytes = residue = None
+    if target is not None:
+        padgate.write_pad(payloads, manual)
+        write_volume(stage, image, label, size)
+        pad_bytes, residue = padgate.ensure_residue(
+            image, payloads, target, lambda: write_volume(stage, image, label, size))
+    else:
+        padgate.write_pad(payloads, manual)
+        write_volume(stage, image, label, size)
     data_report = {'kernel_sha256': sha256_file(kernel), 'payload_kernel_sha256': sha256_file(payloads / 'kernel.macho'),
                    'adt_sha256': sha256_file(payloads / 'kernel.macho.adt'), 'kernel_args': line,
                    'trust_cache_sha256': sha256_file(trust) if trust else None, 'gpu_addon_sha256': sha256_file(addon) if addon else None,
                    'data_ramdisk_sha256': sha256_file(data) if data else None, 'skip_setup': bool(getattr(args, 'skip_setup', False)), 'panic_screen': bool(spec.get('panic_screen')),
-                   'payload_sha256': sha256_file(image), 'payload_bytes': image.stat().st_size, 'hardware_tested': False}
+                   'payload_sha256': sha256_file(image), 'payload_bytes': image.stat().st_size, 'hardware_tested': False,
+                   'pad_bytes': pad_bytes, 'kernel_offset_residue': hex(residue) if residue is not None else None,
+                   'pad_target': hex(target) if target is not None else 'off'}
     report.write_text(json.dumps(data_report, indent=2) + '\n')
     shutil.rmtree(stage)
     log(f'payload: {image} ({image.stat().st_size >> 20} MiB)')
