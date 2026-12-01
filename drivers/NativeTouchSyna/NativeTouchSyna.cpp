@@ -225,9 +225,9 @@ void NativeTouchSyna::stop(IOService *provider){
 // Boot integration: called from the legacy display probe once the display path
 // has settled; also publishes the NativeHidInput digitizer device (touch-only
 // personality) through the same metaclass window, following the dizi pattern.
-extern "C" void native_hid_static_init(void) __asm__("__GLOBAL__sub_I_NativeHidInput.cpp");
+extern "C" void native_hid_static_init(void) __asm__("__GLOBAL__sub_I_NativeHidInput.cpp") __attribute__((weak));
 extern "C" void native_touch_syna_static_init(void) __asm__("__GLOBAL__sub_I_NativeTouchSyna.cpp");
-extern "C" IOService *native_hid_touch_allocate(void);
+extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak));
 extern "C" void native_touch_syna_probe(void){
     unsigned v=0;
     if(!PE_parse_boot_argn("cheeseburger-touch",&v,sizeof v)||v!=1){return;}
@@ -237,12 +237,15 @@ extern "C" void native_touch_syna_probe(void){
     IOLog("NATIVE_TOUCH_SYN: iohid load=%d\n",hidLoad);
     void *handle=OSMetaClass::preModLoad(g_kernel_kmod_info.name);
     if(!handle){IOLog("NATIVE_TOUCH_SYN: preModLoad failed\n");return;}
-    native_hid_static_init();native_touch_syna_static_init();
+    native_touch_syna_static_init();
+    const bool haveHid=(&native_hid_static_init)!=nullptr && (&native_hid_touch_allocate)!=nullptr;
+    if(haveHid)native_hid_static_init();
     OSMetaClass::postModLoad(handle);
     IOService *resource=IOService::getResourceService();
     if(!resource){IOLog("NATIVE_TOUCH_SYN: no resource service\n");return;}
-    IOService *hid=native_hid_touch_allocate();
-    if(hid&&hid->init()){
+    IOLog("NATIVE_TOUCH_SYN: hid objects %s\n",haveHid?"present":"absent (HID stage skipped)");
+    IOService *hid=haveHid?native_hid_touch_allocate():nullptr;
+    if(haveHid&&hid&&hid->init()){
         if(hid->attach(resource))hid->start(resource);
         else {IOLog("NATIVE_TOUCH_SYN: hid attach failed\n");hid->release();}
     } else if(hid) IOLog("NATIVE_TOUCH_SYN: hid init failed\n");
