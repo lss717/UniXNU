@@ -32553,3 +32553,20 @@ H769 artifact (packed 12:36, boot img 222ba8fe00e081d7bf499576b3c2b77be64f077395
 - If (d)/(e): subsequent single-factor round = layout-pinned content-off variant (zero the touch code bytes within H768 layout) or vice versa.
 
 Touch rounds backlog (recorded, NOT active): mainline Linux RMI4 for the same hardware (JamiKettunen/linux-mainline-oneplus5) = cross-check for power/reset/IRQ/contact sequence vs NativeTouchSyna; postmarketOS MR908 S3320 axis-range case = later distinguish contact-report vs UI-response. UXC1 counter: next=424676 unused/reusable (H768 went to EDL un-acked). Device left as-is (off/EDL-expired); no operations until it returns on USB.
+
+## 600 (2026-12-01): H769 marker round REPRODUCES the ~20s death (EDL 12:41:59) - bars did not change behavior; pre-__start vs post-__start awaits user eye-witness; content-off/layout-pinned surgery next
+
+H769 boot #1 (first time on device; hash-preflight 222ba8fe00e0 equal Mac/Windows; TWRP 12:40:52 confirmed after adb reconnect offline):
+- Timeline: reboot bootloader 12:41:21 -> fastboot device 12:41:26 -> BOOT-ISSUED 12:41:26, Sending/Booting OKAY, fastboot exit 12:41:38 -> **EDL VID_05C6&PID_900E 12:41:59** (21s post-OKAY; H768 19s, H764 ~20s - same signature, ~30s class-A window). COM8 never appeared; no ring writes expected (pre-h103). events.log + boot-note archived (logs/h769/). Device left in EDL; all device operations STOPPED per protocol. ABL's EDL screen overwrote the framebuffer, so bar observation depended on the 12:41:38..59 window - user was prompted pre-boot to watch bottom-right 24px squares (blue/magenta) and any panic text; their eye-witness answer decides the branch below.
+
+Interpretation matrix (updated with the reproduction):
+- If the user SAW blue (and/or magenta) even briefly -> kernel __start ran (bars drawn) => death is AFTER kernel entry: something in early kernel init is sensitive to H768's CONTENT (inert-until-called code/vtables in shifted sections) or to the internal address shift consumed by an early path (e.g., kc64/IOKit boot reading shifted ranges). Panic text on screen would have named it directly.
+- If NOTHING appeared (screen stayed ABL/fastboot -> EDL art) -> death BEFORE __start: DarwinBoot itself rejects/hangs on this image (parse/window/segment-copy response to the +4096 internal shift), i.e. loader-side, content never executed.
+- Either way, H767 vs H768/H769 now cleanly isolates the delta to the H764-content kernel image itself (not the archive link step per se): markers in padding neither caused nor cured it, and the padding-fill experiment proved the layout-pinned image is stably dead (2/2 H768/H769, plus H764) vs H765/H767 2/2 alive.
+
+NEXT (offline-first, both surgical, layout-pinned family):
+- H770-surgery-A (content-off): H768 bytes with the touch TU code range (0xfffffff0079e375c..0xfffffff0079e4c38 -> file offsets in __TEXT_EXEC) and its globals zeroed/neutralized, segment table UNTOUCHED (no relink). Dies -> layout/address-shift kills (loader or address-sensitive boot path); boots -> code bytes themselves matter (re-examine what could execute pre-318s).
+- H770-surgery-B (layout-off, content-pinned, if A inconclusive): same bytes but headers+PLK file data moved back to H765 offsets (-4096), i.e. undo internal shift without removing content; record residual unavoidable diffs (symbol/linkedit content).
+- Independent of the branch: user's screen observation still decides pre/post __start and may make one of A/B unnecessary.
+- DarwinBoot 'DB: jumped' DiagDraw line (needs the EDK rebuild chain from H591-fixed-uefi) queued as a follow-up discriminator if bars evidence stays ambiguous.
+UXC1 next=424676 unused (H769 un-acked, device in EDL). Device: EDL at 12:41:59, needs user power-button release; return-watch restarted if stopped.
