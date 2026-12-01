@@ -32722,3 +32722,15 @@ Kernel build CANNOT start without byte-exact a540_zap.mdt + .elf. Per rule "miss
 1) user supplies original Hydrogen OSS 5.0.6 OTA (or the old a540 cache); 2) authorize downloading ~1.9 GB-era archive.org OnePlus5Oxygen_23_OTA_069 (2020-10 vendor - likely 2020 lineage, low match odds) or locate 5.0.6-era fastboot ROM; 3) authorize retargeting the two pins to current-device blobs (changes kernel bytes vs G-lineage - decision reserved).
 
 Device: 16149951 TWRP (recovery), UXC1 next=424677. Next once blob resolved: kernel -> prelink -> addon/trust/ADT/Data-seed -> payload (padgate 0xc00) -> boot.img -> readback gates -> single fastboot boot.
+
+## 610 (2026-12-01): H775 payload green (kernel a66cb3c3 roundtrip + padgate 0xc00 + bootargs 986B OK); EDK2 host-toolchain recipe found in STATUS history, Mac attempt live
+
+Payload lane COMPLETE (fresh inputs only):
+- addon: build-h436-springboard-bundle.py launchd.plist+SpringBoard+lsd from the IPSW OS mount (/Volumes/DawnUpdate21H461...OS) -> 12 entries 421,320 B sha c43e6b4e. Source drift registered: script's marker check demanded "build=H700" but main's observer emits "build=H718f" - verified equivalent functional string, host-local sed applied (repo fix queued; NOT committed).
+- trust: original-static-system.bundle reproduced EXACTLY 7416ca4f via build-original-system-trust.py (static module da88460e unwrapped from StaticTrustCache IM4P with ipsw.im4p_payload; local full IPSW at UniXNU/refer, sha c84ad24b 4.7 GiB). Owner module: 6 sorted cdhashes (trace 36298ebd, observer 4a09ac5f, springboard_patched 6d667a02, lsd chain f60e94dc/2448b2b9/a51d331f) -> h775-trust.bin 4b6d4f0f.
+- data seed: preboot overlay staged (prepare-preboot-overlay.py) + prepare-owner-data-fixture skeleton 1GiB packed (uuid DB36FCCD) + launchservices-readiness -> h775-data.dbr 512,112 B b83c649c.
+- payload: unixnu build payload OK; readback kernel.macho sha == a66cb3c3 (roundtrip equal), addon/trust roundtrips equal; padgate pinned residue 0xc00 (attempt 2, pad 1024); check-bootargs-fit 986/1024 OK.
+
+EDK2 lane (macOS per documented recipe): Apple clang 17 is the compiler; llvm-20 (macports) provides llvm-ar/-objcopy (NO clang binary - subport missing); lld-20.1.8 at ~/.local/lld-20/bin. Failed attempts logged: PATH-first-only (tools_def builds CC as $CLANG38_BIN/clang absolute -> "No such file"), rootfs generator needs Linux (PATH_MAX/st_atim) -> use --skip-rootfs-gen. RUNNING: CLANG38_BIN=/Users/lss/.local/bin (clang+llvm tools aggregated via symlinks) + COMPILER_PATH lld-20, log /private/tmp/h775-edk2k.log. On green: workspace/uefi-cheeseburger.img.gz-dtb -> make-bootimg -> boot gates -> single fastboot boot.
+Windows workspace correction (user): fresh-repack-20261201 is the working root; future STATUS commits land on origin/main there directly (h611-clean tree now only historic).
+Local WSL Ubuntu-24.04 exists (clang18+lld18 installed, toolchain-capable) but user deleted my clone dirs there - standby alternative only if macOS attempt fails again; y9000x fully offline.
