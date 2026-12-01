@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 extern "C" const char native_probe_min_tag[] = "NATIVE_PROBE_MIN_H773";
-extern "C" volatile uint64_t native_probe_min_counter;
+extern "C" volatile uint64_t native_probe_min_counter = 0;
 
 extern "C" uint64_t native_probe_min_probe(void) {
     native_probe_min_counter += 1;
