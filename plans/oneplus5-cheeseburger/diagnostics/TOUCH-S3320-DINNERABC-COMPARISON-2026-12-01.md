@@ -37,3 +37,14 @@
 ## 四、与当前轮的边界
 
 本轮（§615/§616）只回答两件事：首帧后覆盖层退役、`cpus=4`。触摸改动在 §616 的 A/B 出结论、设备归属交回后，作为独立轮实施：先离线（改动 1/2/3/6 的最小实现 + 主机测试），再一次上机分段取证。不搬 DinnerABC 的板配置、地址常量或整套驱动源码；仅按同一思路改造我们已有的 `drivers/NativeTouchSyna` + `drivers/NativeHidInput` 通路。
+
+## 附：本轮源码核对补充（改动 1 的具体落点）
+
+当前 main 仍是"显示路径带触摸"的形态，核对结果：
+- `drivers/NativeMobileDisplay/LegacyDisplayProbe.cpp` L876-879：注释说明因 `-undefined error` 拒绝 weak-undefined 引用，于是在显示 TU 内给 `native_touch_syna_probe()` 一个 **weak 默认空实现**；L902 在 `native_legacy_display_probe()` 内部直接调用它。
+- `native_legacy_display_probe()` 自身由 XNU 补丁 `patches/xnu/offline-component-load-probes.patch` L82-83、L188-189 在 IOKit 组件加载点调用。
+
+结论：触摸的"武装时机"目前被显示探针的执行条件绑定（含 `native_legacy_stage` 单次闩、IOMobileGraphicsFamily 家族加载失败即 return 的早退分支）。§601 的 H764/H768 死因分析也已经证明那条调用链上有真实执行。改造 1 因此必须做到：
+1. 从 `LegacyDisplayProbe.cpp` 删除 L902 的调用与 L876-879 的 weak 默认定义（显示路径不再引用触摸符号）。
+2. 在 XNU 侧的组件加载补丁里，用同一个加载序列在 **IOHIDFamily 就绪之后** 调 `native_touch_syna_probe()`；由于本树内核链接不接受 weak-undefined，把 weak 默认空实现放在该补丁自己的 C 文件里（`__attribute__((weak)) void native_touch_syna_probe(void) {}`），NativeTouchSyna 链接时用强定义覆盖 —— 与 a1f73a0 已验证的"weak 默认定义可用、weak-undefined 不可用"完全一致。
+3. 补丁只增加一个弱符号与一次调用，属最小布局扰动；上机前仍按改造 6 逐项比对段表/`__PRELINK_INFO`/slack，若 `__LINKEDIT` 增量把 `info_va` 推走则先做零级联处理再上机。
