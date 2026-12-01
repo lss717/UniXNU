@@ -230,11 +230,11 @@ void NativeTouchSyna::stop(IOService *provider){
 extern "C" void native_hid_static_init(void) __asm__("__GLOBAL__sub_I_NativeHidInput.cpp") __attribute__((weak));
 extern "C" void native_touch_syna_static_init(void) __asm__("__GLOBAL__sub_I_NativeTouchSyna.cpp");
 extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak));
+extern "C" int OSKextLoadKextWithIdentifier(const char *);
 extern "C" void native_touch_syna_probe(void){
     unsigned v=0;
     if(!PE_parse_boot_argn("cheeseburger-touch",&v,sizeof v)||v!=1){return;}
     if(gTouch)return;
-    extern "C" int OSKextLoadKextWithIdentifier(const char *);
     int hidLoad=OSKextLoadKextWithIdentifier("com.apple.iokit.IOHIDFamily");
     IOLog("NATIVE_TOUCH_SYN: iohid load=%d\n",hidLoad);
     void *handle=OSMetaClass::preModLoad(g_kernel_kmod_info.name);
