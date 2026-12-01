@@ -16,7 +16,8 @@ def run(cmd,**kw):return subprocess.check_output([str(x) for x in cmd],timeout=1
 def require(value,why):
     if not value:raise SystemExit(why)
 
-_KD=Path(os.environ.get('HID_KERNEL_DIR',str(ROOT.parent/'kernel'))) if (ROOT.parent/'kernel/kernel.macho').is_file() else ROOT/'out/cheeseburger/kernel'\ncarrier=Path(os.environ.get('HID_CARRIER',_KD/'kernel.macho'))
+_KD=Path(os.environ.get('HID_KERNEL_DIR',str(ROOT.parent/'kernel'))) if (ROOT.parent/'kernel/kernel.macho').is_file() else ROOT/'out/cheeseburger/kernel'
+carrier=Path(os.environ.get('HID_CARRIER',_KD/'kernel.macho'))
 meta=json.loads(Path(os.environ.get('HID_CARRIER_JSON',_KD/'kernel.json')).read_text())
 require(carrier.is_file(),'carrier kernel.macho missing (build prelink first)')
 b=carrier.read_bytes();m=macho(b)
