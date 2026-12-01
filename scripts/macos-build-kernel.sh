@@ -156,6 +156,7 @@ export XNU_NATIVE_UFS=0
 export XNU_NATIVE_UFS_PROBE=1
 export XNU_NATIVE_USB_PROBE=1
 export XNU_NATIVE_KEYSTORE=1
+export XNU_NATIVE_TOUCH=1
 export XNU_OWNER_ROOT_AUDIT=0
 export XNU_VERIFIED_ROOT_PROBE=0
 export XNU_OWNER_ROOT_TRUST=0
@@ -268,6 +269,16 @@ if [ ! -f "$DISPLAY_ARCHIVE" ] || \
   SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)" \
     OP5_KERNELCACHE="$SOURCE_ROOT/out/ipsw/21H461/kernelcache.decompressed" \
     "$PYTHON" scripts/build-op5-legacy-display.py
+fi
+if [ "${XNU_NATIVE_TOUCH:-0}" = 1 ]; then
+  # H764: S3320 touch bring-up archives (NativeHidInput qualification + NativeTouchSyna)
+  if [ ! -f "$TREE/build/native-touch-syna/libNativeTouchSyna.late.a" ] || \
+     [ -n "$(find -L "$SOURCE_ROOT/drivers/NativeTouchSyna" "$SOURCE_ROOT/drivers/NativeHidInput" -type f -newer "$TREE/build/native-touch-syna/libNativeTouchSyna.late.a" -print -quit 2>/dev/null)" ]; then
+    echo "building the touch archives"
+    SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)" \
+      OP5_KERNELCACHE="$SOURCE_ROOT/out/ipsw/21H461/kernelcache.decompressed" \
+      "$PYTHON" scripts/build-op5-touch.py
+  fi
 fi
 
 # The SDK's availability.pl is gone in Xcode 26.2; the fakeroot build in
