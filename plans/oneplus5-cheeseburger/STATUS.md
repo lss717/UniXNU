@@ -32458,3 +32458,32 @@ WHAT CHANGED H763->H764: (a) NMD db4d072+2654158 = three-line weak call in the p
 BOOTS SO FAR: H762 OK (died only when we closed it, 3882 s healthy), H763 OK (this very boot: enumerated 10:03:25, 7x .03 fixups 319.9-322.3, beat normal; still up as the control), H764 EDL.
 BISECTION: H765 building (e611a120: tree with XNU_NATIVE_TOUCH=0 = H763 kernel contents + NMD hook, NO touch archive, relinked) - if H765 also EDLs, the trigger is the relink/layout of ANY kernel growth (touch content innocent) -> countermeasure = size/segment padding experiments vs the working 9d10c9d7 layout; if H765 boots, H764's touch archive content is implicated (weak definitions landing in a sensitive section?) -> diff nm/size maps h763 vs h764 kernel.macho (saved /tmp/kernel-h764.macho) and relocate.
 NEXT-STEP ORDER: H765 built -> UXC1-close H763 (424675) -> fastboot boot H765 -> decide. H764 kernel archived for analysis; device kept in-loop only via authorized transitions.
+
+## 595 (2026-12-01 late morning): H763 ring attribution + H765 first-boot PASS + H764 kernel audit + H767 inert-size decisive build
+
+H763 RING (pulled 10:33:26 from TWRP, h763/device/h763-ring.bin, boot_id 9370859854, slots_written 42->52):
+- Attribution PROVEN: ring `[ 484.396939]: NATIVE_LEGACY: beat sec=440` == identical stamp/line in H763 COM decoded (also chronod 45015-wakes line 460.148507 char-identical). Ring window = H763 boot kernel 39.1..488.02s.
+- Ring writer WEDGED at ~488.02s while kernel kept logging to COM until 566.899s (IOPMrootDomain open, watchdog_seen=1020, UFS flight=1 age_ms=44). COM then died silently at 10:11:05 wall; Android up ~10:14:10 (/proc/uptime 1047 @10:31:45). No NATIVE_PANIC/resurrection in either channel.
+- Verdict: H763 exit = same silent-reset family as H747E/H733d lines (not a new panic class). Exact trigger at ~567s remains unobservable because the ring stopped first. beat stayed t=1 a=0 w=0 hz=60 (never reached frame window ~2534s).
+- UXC1 424675 close-out attempt failed with COM error 2 at 10:25:34 (device already gone) -> request id 424675 stays reusable; uxc1-424675.txt empty.
+
+H765 FIRST BOOT (fastboot boot 10:36:31 OKAY 10:36:43; img 0c6db59bf52d, kernel 0aaf71bfc5e8 = H763-lineage tree WITHOUT touch archives, NMD weak defaults; delay=60):
+- Enumeration 10:38:00 (VID_1209 OP5CDCH408, COM8). text-fixups applied 329.70..329.96+ (7 seen incl .03 sel57/sel22 unsupported->0 client fixups), beat normal.
+- ALIVE past kernel 1021s (10:53:26 wall, raw 1.36MB growing) = exceeds H763 566s death point; SBPORT/SBFRAME samples firing at 330s.
+- BISECTION RESULT: H764 (with -force_load touch+HID archives) = dead <=30s -> EDL; H765 (identical pipeline minus archives) = fully alive. => early killer is SPECIFIC to the linked archives, NOT "any relink" and NOT the FAT kernel start offset (identical cluster 1205 / abs 3,392,512 in all of 763/764/765).
+
+H764 KERNEL AUDIT (/tmp/kernel-h764.macho vs /tmp/kernel-h765.macho):
+- Size 52,817,920 vs 52,813,824 = EXACTLY +1 page (0x325E000 -> 0x325F000). Segments up to __BOOTDATA byte-identical in vmaddr/vmsize/fileoff/filesize; from __PRELINK_TEXT onward every fileoff shifts +4096 and __PRELINK_INFO vmaddr +0x4000. No new __PRELINK_INFO kext entries (plist CFBundleIdentifier list identical).
+- Added symbols only 40: NativeTouchSyna class set (start/stop/tick/poll/xfer/bringUp + MetaClass + gTouch/gTouchSink + _native_touch_* globals) and from the HID bundle just __GLOBAL__sub_I_NativeHidInput.cpp + _native_hid_touch_allocate. No __ZTV/__ZTI/__ZTS11IOHIDDevice collision (absent in both kernels); no duplicate-named base-kernel redefinitions found.
+- Both .late.o went through objcopy __mod_init_func removal + constructor globalization => nothing in the added code should run <=30s (NMD weak call is the 318s window; addon.img identical 62e7404d between 764/765).
+- kernel.macho has NO LC_CODE_SIGNATURE (25 LCs) => appended trailing bytes are parse-inert.
+- Whole-archive-link policy note: build-xnu-4k-baseline.sh L710 force-loads libNativeHidInput.late.a whenever the FILE EXISTS (TOUCH_SKIP_HID is NOT consulted at link time) -> H764 shipped the kernel-extraction bindings archive too.
+
+PAYLOAD SIZE TABLE (22 archived H7xx payloads parsed offline): every boot that survived >=30s had kernelcache size 52,797,440 or 52,813,824. H764 (52,817,920) is the FIRST and ONLY image above 52,813,824 -> dead. Consistent with a FAT file-size QUANTUM trigger in the early reader (same family as P1 start-offset 0x0->0xc00 flip), mechanism unproven.
+
+H767 DECISIVE EXPERIMENT (built 10:57, offline, zero source changes):
+- kernel = H765 bytes EXACTLY + 4096 inert zero tail => size 52,817,920 matches H764 bit-for-bit in geometry: same cluster chain start (cl 1205, payload abs 1866752/boot abs 3,392,512), padgate re-pinned residue 0xc00, unixnu.toml shifts to cl 52785 exactly as H764.
+- gpuaddon/trust/data round-trip identical to H765 (62e7404d/97691351/0ef3db84). bootargs-fit OK. kernel.macho roundtrip sha 5f3331a0c8c9 (prefix==H765 True, tail 4096 zeros). boot.img sha256 ab35ff4ef41870140d35ea01b5172498f4d619e773d69c350ffd0080bdc10743 (Mac and Windows builds\H767-boot.img verified equal).
+- PREDICTED READING (decided before boot): H767 dies <=~30s -> FAT kernelcache SIZE quantum is the killer, touch/HID content innocent -> next: size-discipline padding in builder + attack loader split path (aligned-branch anomaly family); H767 boots -> size innocent -> content killer -> H766 bisect touch-only vs +HID (gate L710 behind a real flag), HID self-binding archive prime suspect.
+
+OPS: collector h733e-console (COM8, 3600s from 10:36:44) + watcher (h765/events.log) + decoder running; watcher to 11:46. After H765 window/stall: UXC1 close (reuse 424675), pull ring from TWRP, then fastboot boot H767 from TWRP (single device 16149951 verified; only fastboot boot authorized; EDL => stop).
