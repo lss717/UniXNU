@@ -230,9 +230,14 @@ void NativeTouchSyna::stop(IOService *provider){
 // Boot integration: called from the legacy display probe once the display path
 // has settled; also publishes the NativeHidInput digitizer device (touch-only
 // personality) through the same metaclass window, following the dizi pattern.
-extern "C" void native_hid_static_init(void) __asm__("__GLOBAL__sub_I_NativeHidInput.cpp") __attribute__((weak_import));
+/* The kernel link is -undefined error: optional HID symbols are WEAK DEFINITIONS here.
+ * When the qualified NativeHidInput archive is linked, its strong definitions win;
+ * otherwise these fall back to "no HID stage". */
+extern "C" void native_hid_static_init(void) __asm__("__GLOBAL__sub_I_NativeHidInput.cpp") __attribute__((weak));
+void native_hid_static_init(void){}
 extern "C" void native_touch_syna_static_init(void) __asm__("__GLOBAL__sub_I_NativeTouchSyna.cpp");
-extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak_import));
+extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak));
+IOService *native_hid_touch_allocate(void){return nullptr;}
 extern "C" int OSKextLoadKextWithIdentifier(const char *);
 extern "C" void native_touch_syna_probe(void){
     unsigned v=0;
@@ -243,14 +248,13 @@ extern "C" void native_touch_syna_probe(void){
     void *handle=OSMetaClass::preModLoad(g_kernel_kmod_info.name);
     if(!handle){IOLog("NATIVE_TOUCH_SYN: preModLoad failed\n");return;}
     native_touch_syna_static_init();
-    const bool haveHid=(&native_hid_static_init)!=nullptr && (&native_hid_touch_allocate)!=nullptr;
-    if(haveHid)native_hid_static_init();
+    native_hid_static_init();
     OSMetaClass::postModLoad(handle);
     IOService *resource=IOService::getResourceService();
     if(!resource){IOLog("NATIVE_TOUCH_SYN: no resource service\n");return;}
-    IOLog("NATIVE_TOUCH_SYN: hid objects %s\n",haveHid?"present":"absent (HID stage skipped)");
-    IOService *hid=haveHid?native_hid_touch_allocate():nullptr;
-    if(haveHid&&hid&&hid->init()){
+    IOService *hid=native_hid_touch_allocate();
+    IOLog("NATIVE_TOUCH_SYN: hid allocate=%s\n",hid?"ok":"absent (HID archive not linked)");
+    if(hid&&hid->init()){
         if(hid->attach(resource))hid->start(resource);
         else {IOLog("NATIVE_TOUCH_SYN: hid attach failed\n");hid->release();}
     } else if(hid) IOLog("NATIVE_TOUCH_SYN: hid init failed\n");
