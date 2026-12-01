@@ -1,0 +1,20 @@
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -567,6 +567,8 @@
+ }
+ #endif
+ 
++__attribute__((weak)) void native_touch_syna_probe(void) { }
++
+ void
+ bsd_init(void)
+ {
+@@ -783,2 +785,8 @@
+ 	native_iogpu_load_probe();
++	/* H782: S3320 touch bring-up hook (STATUS 617/626): armed from bsd_init
++	 * instead of the legacy display probe, so the timing no longer depends on
++	 * display staging or its early returns. The function itself no-ops without
++	 * cheeseburger-touch=1, and the weak default above keeps touch-free builds
++	 * linking. */
++	native_touch_syna_probe();
+ #if defined(XNU_ADRENO_FIRMWARE_PROBE) && XNU_ADRENO_FIRMWARE_PROBE

@@ -33,6 +33,7 @@ non-apple-iommu-bootstrap.patch
 non-apple-pmap-field.patch
 null-root-media.patch
 offline-component-load-probes.patch
+touch-init-hook.patch
 offline-legacy-start.patch
 offline-native-gpu-broker.patch
 offline-owner-boot-manifest.patch
