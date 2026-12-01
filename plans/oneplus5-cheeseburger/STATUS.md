@@ -32674,3 +32674,27 @@ H773R (img 68476f639f7c, kernel cc1ddfe9a633, explicit env XNU_NATIVE_TOUCH=0 XN
   (a) H774-delta-only: non-touch TU engineered to add ~6-8KB symtab/strings (e.g. 300 dummy extern functions) forcing the SAME file+VM cascade as the touch builds, zero touch content. Survives => cascade innocent => killer inside the touch-archive image content (and since H771 severed the only external call yet still died, a second content-dependent mechanism exists); Dies => cascade itself fatal => attack emit_prelink (pre-pin __LINKEDIT vmsize end so info_va never moves; fileshift tolerated iff (a) proves it).
   (b) Then killer#2 dissection on the surviving axis (the 34.9s apfs-page-with-alien-contents panic remains unexplained by pure content theory; suspect list queued).
 Ops: device parked TWRP. UXC1 next=424677. Build hygiene: macos-build-kernel.sh L159 defaults XNU_NATIVE_TOUCH=1 - flipping to 0-by-default recommended for parent decision (affects all threads' no-env builds).
+
+## 608 (2026-12-01): H775 fresh-from-remote clean rebuild launched - feeds done, EDK2 building, A540 ZAP mdt/elf raw-input gap BLOCKING kernel
+
+User mandate: rebuild every input from source/pinned versions (no legacy artifacts, no /tmp reuse); boot-test immediately after packaging passes; main branch only.
+
+Repos/commits verified both hosts:
+- UniXNU main ad993f9d (touch default OFF: macos-build-kernel.sh L159 XNU_NATIVE_TOUCH=0), 21/21 submodules == gitlinks.
+- UniXNU-cheeseburger main ece44e3 (make-bootimg.py present - earlier "missing" report corrected).
+- Windows fresh clone E:\WindowsData\Project\ios\main-route\fresh-repack-20261201\{UniXNU2,UniXNU-cheeseburger}; tar+scp to Mac /Users/lss/h775-src-20261201 (sha256 equal both ends: 21.3MB bae1cb08..., 2.6MB 58b22b6b...); HEAD + submodule pointers verified post-extract (CRLF status noise only).
+- Mac incident register: 16:20 and 17:35 home wipes deleted /Users/lss/fresh-repack-20261201 and ~/UniXNU inputs; h775-kernel.status DONE-0 there was the OLD voided attempt (wrong tree). Survival-check rule: verify dir liveness before long steps.
+
+unixnu fetch: FETCH2-DONE-0 - all feeds at pins (xnu d8b80295118ef25..., libplatform, libdispatch, AvailabilityVersions, mu_basecore cfb93724a+5, corecrypto, libpthread, IOStorageFamily); unixnu.lock written. Lesson: single fetch instance (shallow.lock race).
+
+EDK2: lss717/edk2-msm8998 @ da889248 fixed baseline, 3 top submodules pinned-clean (edk2 e7aac7fc, edk2-platforms 35a84b18, simple-init 29e0628). `build.sh --device cheeseburger --release RELEASE` launched ~18:2x on Mac, log /private/tmp/h775-edk2.log, status /private/tmp/h775-edk2.status (nested submodule clone in progress). Goal: source-built gz-dtb replacing H591 blob.
+
+BLOCKER - A540 ZAP raw inputs missing (gen-a540-firmware.py strict pins):
+- provenance: STATUS 2026-11-08 "原厂 ROM 提取" from cheeseburger_rom/OnePlus5Hydrogen_23_OTA_065_all_2012030353_f743fd2428a00.zip (Hydrogen OSS 5.0.6, vendor 2018-12) rebuilt vendor.new.dat -> vendor.img; original cache lived on since-replaced Linux host - all copies destroyed in Mac wipes.
+- device-pull (vendor, incremental 2009080001 = 2020-09 stock): pfp/pm4/gpmu/b00/b02 MATCH pins (cc4f2b1c/a02c9be1/57d7653c/5302ecf8/99793376); mdt 2d17e0b2 != 530c0a89 (same 6684 B), b01 1d71345f and elf 94a07fe4 != pins (elf == b00+b01+b02 concat, proven).
+- searched & negative: Windows C:/D:/E: file search, Mac survivors, ai host, y9000x (now Windows, no UniXNU), device modem partition (no a540), archive.org/LineageOS/TheMuppets msm8998 dumps (taimen/xiaomi/nubia/oneplus-common: all b01/mdt variants differ from pin), firmware-mainline-oneplus5, DinnerABC repo (no blobs), D: search none.
+
+Kernel build CANNOT start without byte-exact a540_zap.mdt + .elf. Per rule "missing required raw input => report, no fallback", options presented to user:
+1) user supplies original Hydrogen OSS 5.0.6 OTA (or the old a540 cache); 2) authorize downloading ~1.9 GB-era archive.org OnePlus5Oxygen_23_OTA_069 (2020-10 vendor - likely 2020 lineage, low match odds) or locate 5.0.6-era fastboot ROM; 3) authorize retargeting the two pins to current-device blobs (changes kernel bytes vs G-lineage - decision reserved).
+
+Device: 16149951 TWRP (recovery), UXC1 next=424677. Next once blob resolved: kernel -> prelink -> addon/trust/ADT/Data-seed -> payload (padgate 0xc00) -> boot.img -> readback gates -> single fastboot boot.
