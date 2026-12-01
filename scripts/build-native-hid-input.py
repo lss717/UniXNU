@@ -23,7 +23,7 @@ require(carrier.is_file(),'carrier kernel.macho missing (build prelink first)')
 b=carrier.read_bytes();m=macho(b)
 names={n:a for a,ns in exports(b,m).items() for n in ns}
 # kext vtables are LOCAL symbols: extend the map from the carrier LC_SYMTAB
-for _c,_cmd in m['commands']:
+for _c,_cmd,_x in m['commands']:
     if _c==0x02:
         _so,_ns,_st,_ss=struct.unpack_from('<4I',b,_cmd+8)
         for _i in range(_ns):
