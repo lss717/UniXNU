@@ -22,6 +22,20 @@ meta=json.loads(Path(os.environ.get('HID_CARRIER_JSON',_KD/'kernel.json')).read_
 require(carrier.is_file(),'carrier kernel.macho missing (build prelink first)')
 b=carrier.read_bytes();m=macho(b)
 names={n:a for a,ns in exports(b,m).items() for n in ns}
+# kext vtables are LOCAL symbols: extend the map from the carrier LC_SYMTAB
+for _c,_cmd in m['commands']:
+    if _c==0x02:
+        _so,_ns,_st,_ss=struct.unpack_from('<4I',b,_cmd+8)
+        for _i in range(_ns):
+            _sx,_nt,_df,_sec,_d=struct.unpack_from('<IBBHQ',b,_so+_i*16)
+            if _sec==0 or _sx>=_ss: continue
+            _e=_st+_sx
+            while b[_e]!=0: _e+=1
+            while b[_e]!=0: _e+=1
+            _nm=b[_st+_sx:_e].decode('utf-8','replace')
+            _va,=struct.unpack_from('<Q',b,_so+_i*16+8)
+            names.setdefault(_nm,_va)
+        break
 e={ (x['module'],x['segment']):x for x in meta['extents'] }
 KEY='com.apple.iokit.IOHIDFamily'
 ext=e.get((KEY,'__TEXT_EXEC'))
