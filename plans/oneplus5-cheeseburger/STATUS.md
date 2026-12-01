@@ -32487,3 +32487,23 @@ H767 DECISIVE EXPERIMENT (built 10:57, offline, zero source changes):
 - PREDICTED READING (decided before boot): H767 dies <=~30s -> FAT kernelcache SIZE quantum is the killer, touch/HID content innocent -> next: size-discipline padding in builder + attack loader split path (aligned-branch anomaly family); H767 boots -> size innocent -> content killer -> H766 bisect touch-only vs +HID (gate L710 behind a real flag), HID self-binding archive prime suspect.
 
 OPS: collector h733e-console (COM8, 3600s from 10:36:44) + watcher (h765/events.log) + decoder running; watcher to 11:46. After H765 window/stall: UXC1 close (reuse 424675), pull ring from TWRP, then fastboot boot H767 from TWRP (single device 16149951 verified; only fastboot boot authorized; EDL => stop).
+
+## 596 (2026-12-01 noon): H765 close-out + ring; H767 inert-tail PASS -> FAT size/layout innocent, H764 killer is archive CONTENT; H768 next (touch-only, no HID archive)
+
+H765 CLOSE-OUT (per parent order, frame window not waited):
+- UXC1 req=424675 REUSED and delivered: ack op=reboot @kernel 1840.413, reboot armed acked=1, executing normal reboot. Last observed beat sec=1750@1798.522603 retire=0 (t=1 a=0 w=0 hz=60), raw 2,474,203B, console HB rx=2,407,346 wall 11:06:08. Android back 11:07:51; TWRP 11:08:46 (adb reboot recovery, standing authorization).
+- H765 ring (h765/device/h765-ring.bin): boot attribution PROVEN via identical stamp+text `[ 1798.522603] beat sec=1750` in COM raw. Window kernel 1414..1837s, slots_written 52->591, no PANIC/resurrection keywords; ring writer current up to 3s before the reboot command (no wedge this boot). H765 also survived >1021s on COM earlier (crossed H763's 566s death point) -> H763 exit remains non-reproducible single data point in the silent-reset family.
+
+H767 DECISIVE BOOT (fastboot boot issued 11:09:33 OKAY 11:09:45; img ab35ff4ef418 verified equal Mac/Windows):
+- Kernel = H765 bytes EXACTLY + 4096 inert zero tail (verified prefix==H765 True / tail zeros True / sha 5f3331a0c8c9), FAT geometry identical to dead H764 (kernel cl 1205, toml cl 52785, residue 0xc00 pinned; addon/trust/data same as H765).
+- RESULT: normal enumeration 11:11:01 (VID_1209 OP5CDCH408, 88s, delay=60 window), text-fixups applied (MATCH-FINAL by 11:16), beat sec=370@409.487 retire=0 hz=60, raw 441KB and streaming. NO EDL, no class-A.
+- VERDICT: FAT kernelcache SIZE (+4096), toml cluster shift, and payload geometry are INNOCENT. H764's <=30s death is driven by the LINKED CONTENT of the added archives, not by the size quantum or the P1-style start-offset family.
+- Boundary kept per parent: H767 did NOT reproduce H764's INTERNAL Mach-O layout shift (__PRELINK_INFO vmaddr +0x4000, __const/linkedit growth). Internal layout and specific archives still require separate tests.
+
+OFFLINE MECHANISM AUDITS on H764 kernel (all NEGATIVE for easy culprits):
+- __mod_init_func sizes IDENTICAL in H764/H765/H767 (0x318 __DATA_CONST + 0x8 __LASTDATA_CONST) -> no constructor leaked into H764.
+- Section SET identical (61 sections, name/segment diff empty); segment vmsizes identical; only fileoffs shift +4096 from __PRELINK_TEXT and __PRELINK_INFO vmaddr +0x4000.
+- No __PRELINK_INFO kext list change; no IOHIDDevice vtable/RTTI symbols; 40 added symbols all inert-until-called (touch class set + __GLOBAL__sub_I_NativeHidInput.cpp + _native_hid_touch_allocate).
+- Link policy bug CONFIRMED: build-xnu-4k-baseline.sh L710 force-loads libNativeHidInput.late.a whenever the FILE EXISTS (TOUCH_SKIP_HID only gates publication elsewhere). H764 shipped the kernel-extraction HID bindings archive unintentionally.
+
+NEXT H768 (single factor): rebuild XNU_NATIVE_TOUCH=1 with build/native-hid-input/libNativeHidInput.late.a MOVED OUT (touch-only link, same NMD weak default tree). Reading pre-declared: H768 boots -> HID extraction archive = killer (its kernel-derived bindings/absolute references break early boot) -> drop it, re-qualify later; H768 dies <=30s -> touch archive content itself = killer -> bisect its internals (class vs globals vs map tables) and check the Mach-O internal-shift channel (force same section offsets via padding elsewhere). Device left on H767 for now (harmless H765-lineage display baseline); collector runs to wall 11:34; if it survives, frame window (~2534s, wall ~11:52) is bonus data only.
