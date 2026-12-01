@@ -43,7 +43,7 @@ extern "C" void native_touch_set_sink(TouchSink, void *);
 
 // QUPv2 HS SE registers (i2c-msm-v2.h)
 enum : unsigned { QUP_CONFIG=0x00,QUP_STATE=0x04,QUP_IO_MODES=0x08,QUP_SW_RESET=0x0C,
-    QUP_OPERATIONAL=0x18,QUP_ERROR_FLAGS=0x1C,QUP_OPERATIONAL_MASK=0x28,QUP_HW_VERSION=0x30,
+    QUP_OPERATIONAL=0x18,QUP_ERROR_FLAGS=0x1C,QUP_ERROR_FLAGS_EN=0x20,QUP_OPERATIONAL_MASK=0x28,QUP_HW_VERSION=0x30,
     QUP_MX_OUTPUT_COUNT=0x100,QUP_OUT_FIFO=0x110,QUP_MX_INPUT_COUNT=0x200,
     QUP_MX_READ_COUNT=0x208,QUP_IN_FIFO=0x210,I2C_M_CLK=0x400,I2C_M_CONFIG=0x408,I2C_M_STATUS=0x410 };
 enum : uint32_t { TAG_START=0x81,TAG_WRITE=0x82,TAG_WRITE_STOP=0x83,TAG_READ_STOP=0x87 };
@@ -115,7 +115,7 @@ bool NativeTouchSyna::xfer(const uint8_t *tx,unsigned txLen,uint8_t *rx,unsigned
     if(ok&&rx){
         for(unsigned i=0;i<rxLen;i+=4){uint32_t w=seR(QUP_IN_FIFO);
             for(unsigned j=0;j<4&&i+j<rxLen;++j)rx[i+j]=uint8_t(w>>(8*j));}}
-    if(!ok&&!nack){if(failStreak<4)dump("timeout");}
+    if(!ok&&!nack){if(failStreak<4){dump("timeout");IOLog("NATIVE_TOUCH_SYN: last err=%08x sts=%08x\n",err,sts);}}
     seW(QUP_ERROR_FLAGS,seR(QUP_ERROR_FLAGS));
     if(nack){++failStreak;return false;}
     if(!ok){++failStreak;return false;}
@@ -165,13 +165,12 @@ int NativeTouchSyna::bringUp(){
 
 void NativeTouchSyna::poll(){
     if(!muxFound)return;
-    uint8_t sel[2]={0xFF,0x00};
     if(!pageSelect(0)){if(failStreak>200)muxFound=0;return;}
     uint8_t att[2]={0,0};
     if(!readReg(static_cast<uint8_t>(f12Attn),att,2))return;
     unsigned n=0;for(unsigned i=0;i<16;++i)if((i<8?(att[0]>>i):(att[1]>>(i-8)))&1u)++n;
     if(!n){
-        if(lastCount){native_touch_count=0;++native_touch_seq;touchFrames++;
+        if(lastCount){native_touch_count=0;native_touch_seq=native_touch_seq+1;touchFrames=touchFrames+1;
             touchSinkNotify();}
         lastCount=0;
         if(touchFrames&&touchFrames%64==0)IOLog("NATIVE_TOUCH_SYN: released seq=%u\n",native_touch_seq);
@@ -185,7 +184,7 @@ void NativeTouchSyna::poll(){
         unsigned x=(unsigned(r[2]&0xf)<<8)|r[1];unsigned y=(unsigned(r[4]&0xf)<<8)|r[3];
         if(cnt<12){native_touch_xs[cnt]=int(x);native_touch_ys[cnt]=int(y);native_touch_ids[cnt]=int(status>>5);}
         ++cnt;}
-    native_touch_count=cnt;++native_touch_seq;++attFrames;
+    native_touch_count=cnt;native_touch_seq=native_touch_seq+1;attFrames=attFrames+1;
     if(attFrames<=8||attFrames%128==0)
         IOLog("NATIVE_TOUCH_SYN: attn seq=%u n=%u x0=%d y0=%d status0=%02x\n",
             native_touch_seq,cnt,native_touch_xs[0],native_touch_ys[0],buf[1]);
@@ -199,14 +198,17 @@ void NativeTouchSyna::tick(OSObject *,IOTimerEventSource *){
 
 bool NativeTouchSyna::start(IOService *provider){
     if(!IOService::start(provider))return false;
-    IOMemoryDescriptor *d=IOMemoryDescriptor::withPhysicalAddress(0xc179000ULL,0x1000,kIODirectionInOut);
-    seMap=d?d->map(IOAnyCache_kIOMapDefault):nullptr;if(!seMap){IOLog("NATIVE_TOUCH_SYN: SE map failed\n");return false;}
-    se=reinterpret_cast<volatile uint32_t *>(seMap->getAddress());
-    {auto t=IOMemoryDescriptor::withPhysicalAddress(0x03400000ULL,0x300000,kIODirectionInOut);
-        tlmmMap=t?t->map(IOAnyCache_kIOMapDefault):nullptr;if(!tlmmMap){IOLog("NATIVE_TOUCH_SYN: TLMM map failed\n");return false;}
+    {IODeviceMemory *mem=IODeviceMemory::withRange(0xc179000ULL,0x1000);
+        if(mem){seMap=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
+        if(!seMap){IOLog("NATIVE_TOUCH_SYN: SE map failed\n");return false;}
+        se=reinterpret_cast<volatile uint32_t *>(seMap->getAddress());}
+    {IODeviceMemory *mem=IODeviceMemory::withRange(0x03400000ULL,0x300000);
+        if(mem){tlmmMap=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
+        if(!tlmmMap){IOLog("NATIVE_TOUCH_SYN: TLMM map failed\n");return false;}
         tlmm=reinterpret_cast<volatile uint32_t *>(tlmmMap->getAddress());}
-    {auto g=IOMemoryDescriptor::withPhysicalAddress(0x00100000ULL,0x40000,kIODirectionInOut);
-        gccMap=g?g->map(IOAnyCache_kIOMapDefault):nullptr;if(!gccMap){IOLog("NATIVE_TOUCH_SYN: GCC map failed\n");return false;}
+    {IODeviceMemory *mem=IODeviceMemory::withRange(0x00100000ULL,0x40000);
+        if(mem){gccMap=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
+        if(!gccMap){IOLog("NATIVE_TOUCH_SYN: GCC map failed\n");return false;}
         gcc=reinterpret_cast<volatile uint32_t *>(gccMap->getAddress());}
     IOLog("NATIVE_TOUCH_SYN: windows mapped se=%p\n",(void *)se);
     int rc=bringUp();
