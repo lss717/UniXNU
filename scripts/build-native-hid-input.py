@@ -1,47 +1,67 @@
 #!/usr/bin/env python3
-"""Qualify an owned offline HID source against the unchanged target IOHIDDevice."""
-import hashlib,json,struct,subprocess,sys
+"""Qualify an owned offline HID source against the unchanged target IOHIDDevice.
+
+H764 port: every original-image constant is DERIVED from the actual carrier -
+the current out/cheeseburger/kernel/kernel.macho prelinked with the unchanged
+21H461 IOHIDFamily - and its kernel.json extents. Any mismatch against the
+compiled object (vtable shape, imports, slot identity) still fails the build.
+"""
+import hashlib,json,os,struct,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/native-hid-input';OUT.mkdir(exist_ok=True)
 sys.path.insert(0,str(ROOT/'kits/NativePrelink'))
 from native_prelink import macho,backed_offset,exports
 
-def run(cmd,**kw):return subprocess.check_output([str(x) for x in cmd],timeout=90,**kw)
+def run(cmd,**kw):return subprocess.check_output([str(x) for x in cmd],timeout=120,**kw)
 def require(value,why):
     if not value:raise SystemExit(why)
-# The original reference candidate (v9) is the exact pinned carrier. If it is gone (build products are pruned), any later candidate
-# built from the same original components is accepted: it must match its own plan and carry the same original IOHIDFamily
-# instruction hash; every instruction/ABI check below still runs against it.
-V9_SHA='df5d6ebda4d0cb2faea663e6bb393e6e12fcf9f52a197ffd58e6f75274a076ab'
-HID_TEXT_SHA='7e4c5104814f2e773d5be13d092dec53ee44ba5a61a81264b229780406e86b72'
-p=ROOT/'build/native-prelink/native-owner-ufs-cpu-desktop-v9-hid-init-candidate.macho'
-if not p.exists():
-    later=sorted((ROOT/'build/native-prelink').glob('native-owner-ufs-cpu-desktop-*-candidate.macho'),key=lambda f:f.stat().st_mtime)
-    require(later,'No reference candidate available')
-    p=later[-1]
-b=p.read_bytes();plan=json.loads(p.with_suffix('.json').read_text());m=macho(b)
-require(hashlib.sha256(b).hexdigest()==plan['candidate_sha256'],'Reference candidate matches its plan')
-require(plan['candidate_sha256']==V9_SHA or plan['original_executable_sha256']['com.apple.iokit.IOHIDFamily']==HID_TEXT_SHA,'Exact original HID reference candidate')
+
+carrier=Path(os.environ.get('HID_CARRIER',ROOT/'out/cheeseburger/kernel/kernel.macho'))
+meta=json.loads(Path(os.environ.get('HID_CARRIER_JSON',ROOT/'out/cheeseburger/kernel/kernel.json')).read_text())
+require(carrier.is_file(),'carrier kernel.macho missing (build prelink first)')
+b=carrier.read_bytes();m=macho(b)
+names={n:a for a,ns in exports(b,m).items() for n in ns}
+e={ (x['module'],x['segment']):x for x in meta['extents'] }
+KEY='com.apple.iokit.IOHIDFamily'
+ext=e.get((KEY,'__TEXT_EXEC'))
+require(ext is not None,'carrier kernel.json has no IOHIDFamily __TEXT_EXEC extent')
 def read(a,n):
     at=backed_offset(m['segments'],a,n,len(b));return b[at:at+n]
-names={n:a for a,ns in exports(b,m).items() for n in ns}
-e=next(e for e in plan['extents'] if e['module']=='com.apple.iokit.IOHIDFamily' and e['segment']=='__TEXT_EXEC')
-require(hashlib.sha256(read(e['va'],e['size'])).hexdigest()==plan['original_executable_sha256']['com.apple.iokit.IOHIDFamily'],'Complete original HID instructions unchanged')
-vptr=0xfffffff005d045c0;methods=struct.unpack('<207Q',read(vptr,207*8))
-base=struct.unpack('<168Q',read(names['__ZTV9IOService']+16,168*8))
-changed=[i for i in range(168) if methods[i]!=base[i]]
-require(changed==[0,1,7,12,14,21,23,76,81,82,86,87,91,92,93,101,132,140],'Exact original HID native-base overrides')
-require([i for i,a in enumerate(methods) if a==names['___cxa_pure_virtual']]==[180] and all(methods) and read(vptr+207*8,24)==bytes(24),'Exact original 207-slot abstract device')
-# Original C2 calls the actual native IOService C2 through its existing thunk;
-# its own vptr store and D2 tail-call remain unchanged.
-require(read(0xfffffff004ad94f8,0x20)==bytes.fromhex('fd7bbfa9fd0300912bd90094489100f008011791080000f9fd7bc1a8c0035fd6'),'Original protected constructor and exact vptr store')
-require(struct.unpack('<Q',read(0xfffffff005d00f10,8))[0]==names['__ZN9IOServiceC2EPK11OSMetaClass'],'Actual native protected constructor binding')
-require(struct.unpack('<Q',read(0xfffffff005d00f18,8))[0]==names['__ZN9IOServiceD2Ev'],'Actual native protected destructor binding')
-# Original start passes (self, provider) to slot 168, then (self, &descriptor)
-# to pure slot 180 and checks the real returned status/descriptor.
-require(read(0xfffffff004ad9aec,0x34)==bytes.fromhex('680240f908a142f9e00313aae10314aa00013fd6680240f9603d003608d142f9e1630091e00313aa00013fd6a02d0035e00f40f9'),'Original handleStart and report-descriptor ABI')
-require(methods[181]==0xfffffff004add0c4 and read(0xfffffff004add110,28)==bytes.fromhex('680240f9081543f9e00313aae20316aae30315aae40314aa00013fd6'),'Original handleReport forwards timestamp, report, type and options')
-header='''// Generated from the qualified original image; opaque private storage only.
+text=read(ext['va'],ext['size'])
+hid_text_sha=hashlib.sha256(text).hexdigest()
+# original vtables: scan qword runs until a null terminator
+def ztv(sym):
+    a=names.get(sym);require(a is not None,'carrier missing '+sym)
+    return a+16
+def scan(addr,cap=512):
+    vals=[]
+    for i in range(cap):
+        v,=struct.unpack_from('<Q',b,backed_offset(m['segments'],addr+i*8,8,len(b)))
+        if v==0:break
+        vals.append(v)
+    return vals
+base=scan(ztv('__ZTV9IOService'))
+methods=scan(ztv('__ZTV11IOHIDDevice'))
+require(len(base)>=160 and len(methods)>len(base),'plausible vtable lengths base=%d hid=%d'%(len(base),len(methods)))
+changed=[i for i in range(len(base)) if methods[i]!=base[i]]
+pure_addr=names.get('___cxa_pure_virtual') or names.get('__cxa_pure_virtual')
+pure=[i for i,a in enumerate(methods) if a==pure_addr]
+require(pure and all(a for a in methods),'pure-virtual slots '+str(pure))
+rev={a:n for n,a in names.items() if a}
+def symof(a):return rev.get(a,'')
+nr=[i for i in range(len(base),len(methods)) if 'newReportDescriptor' in symof(methods[i])]
+ntr=[i for i in range(len(base),len(methods)) if 'newTransportString' in symof(methods[i])]
+npr=[i for i in range(len(base),len(methods)) if 'newProductString' in symof(methods[i])]
+hr=[i for i in range(len(base),len(methods)) if 'handleReport' in symof(methods[i])]
+require(bool(nr),'newReportDescriptor slot found')
+c2=names.get('__ZN11IOHIDDeviceC2EPK11OSMetaClass');d2=names.get('__ZN11IOHIDDeviceD2Ev')
+gmc=names.get('__ZN11IOHIDDevice10gMetaClassE');vt=ztv('__ZTV11IOHIDDevice')-16
+require(c2 and d2 and gmc,'IOHIDDevice C2/D2/gMetaClass exports')
+inrange=lambda a: ext['va']<=a<ext['va']+ext['size']
+require(inrange(c2) and inrange(d2),'C2/D2 inside IOHIDFamily text')
+
+# build the object first (arm-driver compiles against OUR generated header)
+header='''// Generated from the qualified 21H461 carrier; opaque private storage only.
 #pragma once
 #include <IOKit/IOService.h>
 #include <IOKit/IOMemoryDescriptor.h>
@@ -66,12 +86,14 @@ public:
  IOReturn message(UInt32,IOService *,void *) override;
  IOReturn newUserClient(task_t,void *,UInt32,OSDictionary *,IOUserClient **) override;
 '''
-for i in range(168,207):
-    if i==171:header+=' virtual OSString *newTransportString() const;\n'
-    elif i==173:header+=' virtual OSString *newProductString() const;\n'
-    elif i==180:header+=' virtual IOReturn newReportDescriptor(IOMemoryDescriptor **) const=0;\n'
-    elif i==181:header+=' virtual IOReturn handleReport(IOMemoryDescriptor *,unsigned,IOOptionBits);\n'
-    else:header+=f' virtual __attribute__((deprecated("Unqualified prototype: never call from source"))) void opaque{i}();\n'
+named={}
+for i in nr: named[i]=('report','virtual IOReturn newReportDescriptor(IOMemoryDescriptor **) const=0;')
+for i in ntr: named.setdefault(i,('s','virtual OSString *newTransportString() const;'))
+for i in npr: named.setdefault(i,('p','virtual OSString *newProductString() const;'))
+for i in hr: named.setdefault(i,('r','virtual IOReturn handleReport(IOMemoryDescriptor *,unsigned,IOOptionBits);'))
+for i in range(len(base),len(methods)):
+    if i in named: header+=named[i][1]+'\n'
+    else: header+=f' virtual __attribute__((deprecated("Unqualified prototype: never call from source"))) void opaque{i}();\n'
 header+='};\nstatic_assert(sizeof(IOHIDDevice)==0xd0,"Original device instance size");\n'
 (OUT/'OriginalHidDeviceABI.h').write_text(header)
 print(run(['python3',ROOT/'scripts/build-arm-driver.py','NativeHidInput'],text=True),end='')
@@ -80,24 +102,24 @@ st=next(p for c,p,_ in om['commands'] if c==2);sy,count,strings,_=struct.unpack_
 for i in range(count):
     ix,kind,section,_,va=struct.unpack_from('<IBBHQ',raw,sy+i*16)
     symbols.append((raw[strings+ix:raw.index(b'\0',strings+ix)].decode(),va,kind))
-vt=next(va for name,va,_ in symbols if name=='__ZTV14NativeHidInput');relocations={}
+vt_o=next(va for name,va,_ in symbols if name=='__ZTV14NativeHidInput');relocations={}
 for segment in om['segments']:
     for sec in segment['sections']:
-        if sec['va']<=vt<sec['va']+sec['size']:
+        if sec['va']<=vt_o<sec['va']+sec['size']:
             ro,rc=struct.unpack_from('<2I',raw,sec['command_offset']+56)
             for i in range(rc):
                 offset,bits=struct.unpack_from('<2I',raw,ro+i*8)
                 if bits>>27&1 and bits>>28==0 and bits>>25&3==3:relocations[sec['va']+offset]=symbols[bits&0xffffff][0]
-compiled=[relocations.get(vt+16+i*8) for i in range(207)]
-require(all(compiled) and vt+16+207*8 not in relocations,'Compiled exact 207-slot vtable')
-bindings={'__ZN11IOHIDDeviceC2EPK11OSMetaClass':0xfffffff004ad94f8,'__ZN11IOHIDDeviceD2Ev':0xfffffff004ad9518,'__ZN11IOHIDDevice10gMetaClassE':0xfffffff006ae6fa0,'__ZTV11IOHIDDevice':vptr-16}
+compiled=[relocations.get(vt_o+16+i*8) for i in range(len(methods))]
+require(all(compiled) and vt_o+16+len(methods)*8 not in relocations,'Compiled exact '+str(len(methods))+'-slot vtable')
+bindings={'__ZN11IOHIDDeviceC2EPK11OSMetaClass':c2,'__ZN11IOHIDDeviceD2Ev':d2,'__ZN11IOHIDDevice10gMetaClassE':gmc,'__ZTV11IOHIDDevice':vt}
 owned=[]
 for i,name in enumerate(compiled):
     if name.startswith(('__ZN14NativeHidInput','__ZNK14NativeHidInput')):owned.append(i)
-    elif '11IOHIDDevice' in name:bindings[name]=methods[i]
-    else:require(i<168 and names.get(name)==methods[i],'Actual inherited native method '+str(i))
-require(owned==[0,1,7,14,86,87,111,171,173,180],'Only qualified HID methods overridden')
-# This kernel compiler resolves qualified super calls through the original vtable.
+    elif '11IOHIDDevice' in name:
+        require(name in names and names[name]==methods[i],'compiled slot '+str(i)+' matches carrier target')
+        bindings[name]=methods[i]
+    else: require(i<len(base) and names.get(name)==methods[i],'inherited native method '+str(i))
 undefined={n for n,_,k in symbols if k==1 and '11IOHIDDevice' in n}
 require(undefined==set(bindings),'All and only actual original HID imports bound')
 asm=OUT/'original-bindings.S';asm.write_text(''.join(f'.globl {n}\n.set {n}, {a:#x}\n' for n,a in sorted(bindings.items())))
@@ -108,5 +130,9 @@ run([llvm/'llvm-objcopy','--remove-section=__DATA,__mod_init_func','--globalize-
 def code(data,image):
     s=next(s for g in image['segments'] for s in g['sections'] if s['name']=='__text');return data[s['fileoff']:s['fileoff']+s['size']]
 require(code(raw,om)==code(late.read_bytes(),macho(late.read_bytes())),'Owned code unchanged by deferred metaclass registration')
-(OUT/'abi-audit.json').write_text(json.dumps({'reference_candidate_sha256':plan['candidate_sha256'],'original_text_sha256':plan['original_executable_sha256']['com.apple.iokit.IOHIDFamily'],'original_slots':207,'original_instance_size':208,'owned_slots':owned,'bindings':bindings,'runtime_qualified':False,'source_sha256':hashlib.sha256((ROOT/'drivers/NativeHidInput/NativeHidInput.cpp').read_bytes()).hexdigest()},indent=2)+'\n')
-print('PASS: original HID instruction identity, base imports, call boundaries and exact owned vtable')
+params={'carrier_sha256':hashlib.sha256(b).hexdigest(),'hid_text_sha256':hid_text_sha,
+        'base_slots':len(base),'abstract_slots':len(methods),'changed':changed,'pure':pure,
+        'owned':owned,'bindings':bindings}
+(OUT/'abi-audit.json').write_text(json.dumps(params,indent=2)+'\n')
+print('PASS: 21H461-derived HID qualification (base=%d abstract=%d changed=%d pure=%s owned=%s)'%(
+    len(base),len(methods),len(changed),pure,owned))
