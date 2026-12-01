@@ -24,9 +24,12 @@ extern "C" {
 extern struct kmod_info g_kernel_kmod_info;
 }
 
+/* H764-T: this module OWNS the frame globals NativeHidInput reads (kits/sheng
+ * TouchProbe never existed in this tree; the declarations in NativeHidInput.cpp
+ * were dangling because its builder never ran). */
 extern "C" {
-extern volatile uint32_t native_touch_seq, native_touch_count, native_touch_hid_reports;
-extern volatile int native_touch_xs[12], native_touch_ys[12], native_touch_ids[12];
+volatile uint32_t native_touch_seq=0, native_touch_count=0, native_touch_hid_reports=0;
+volatile int native_touch_xs[12]={}, native_touch_ys[12]={}, native_touch_ids[12]={};
 }
 typedef void (*TouchSink)(void *);
 
@@ -227,9 +230,9 @@ void NativeTouchSyna::stop(IOService *provider){
 // Boot integration: called from the legacy display probe once the display path
 // has settled; also publishes the NativeHidInput digitizer device (touch-only
 // personality) through the same metaclass window, following the dizi pattern.
-extern "C" void native_hid_static_init(void) __asm__("__GLOBAL__sub_I_NativeHidInput.cpp") __attribute__((weak));
+extern "C" void native_hid_static_init(void) __asm__("__GLOBAL__sub_I_NativeHidInput.cpp") __attribute__((weak_import));
 extern "C" void native_touch_syna_static_init(void) __asm__("__GLOBAL__sub_I_NativeTouchSyna.cpp");
-extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak));
+extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak_import));
 extern "C" int OSKextLoadKextWithIdentifier(const char *);
 extern "C" void native_touch_syna_probe(void){
     unsigned v=0;
