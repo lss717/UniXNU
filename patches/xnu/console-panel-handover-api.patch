@@ -1,0 +1,14 @@
+--- a/osfmk/console/video_console.c
++++ b/osfmk/console/video_console.c
+@@ -3416,3 +3416,11 @@
+ }
+ 
+ #endif /* defined(XNU_TARGET_OS_OSX) */
++
++__private_extern__ void
++native_console_panel_handover(void)
++{
++	vc_panel_handed_over = TRUE;
++	video_console_panel_counts[12] = 1;
++	gc_enable(FALSE);
++}
