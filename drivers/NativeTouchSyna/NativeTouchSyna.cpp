@@ -108,58 +108,43 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
     if(!nt&&!nr)return false;
     const bool tracePageZero = nt == 2 && nr == 0 && tx[0] == 0xff && tx[1] == 0;
     if(qupInit())return false;
-    const uint32_t initStatus = tracePageZero ? seR(I2C_M_STATUS) : 0;
     if(txLen>outFifo||nr>254)return false;
     bool rxBlk=rxLen>inFifo;
     seW(QUP_IO_MODES,QP_IO_REPACK|(rxBlk?QP_IO_IN_BLK:0));
     seW(QUP_MX_OUTPUT_COUNT,0);seW(QUP_MX_DATA_WR_COUNT,0);seW(QUP_MX_INPUT_COUNT,0);seW(QUP_MX_READ_COUNT,0);
-    uint8_t wa=uint8_t(0x40u|(kSlave<<1)),ra=uint8_t(wa|1);
+    const uint8_t wa = kSlave << 1, ra = wa | 1;
     int e=0;
     if(nt){
-        seW(QUP_MX_DATA_WR_COUNT,tracePageZero ? 0 : txLen);seW(QUP_MX_READ_COUNT,0);
-        const uint32_t txConfig = QP_CONFIG | ((nr || tracePageZero) ? 0 : QP_NO_INPUT);
-        seW(QUP_CONFIG,txConfig);
-        const uint32_t configReadback = tracePageZero ? seR(QUP_CONFIG) : 0;
-        const uint32_t configuredStatus = tracePageZero ? seR(I2C_M_STATUS) : 0;
-        uint32_t clockBeforeRun = 0, clockReadback = 0;
-        if (tracePageZero) {
-            clockBeforeRun = seR(I2C_M_CLK);
-            seW(I2C_M_CLK,clockCtl);
-            clockReadback = seR(I2C_M_CLK);
-        }
-        const uint32_t preRunStatus = tracePageZero ? seR(I2C_M_STATUS) : 0;
-        const uint32_t preRunSda = tracePageZero ? pin[0][4] & 1u : 0;
-        const uint32_t preRunScl = tracePageZero ? pin[1][4] & 1u : 0;
+        seW(QUP_MX_DATA_WR_COUNT,txLen);seW(QUP_MX_READ_COUNT,0);
+        seW(QUP_CONFIG,QP_CONFIG|(nr?0:QP_NO_INPUT));
         if((e=qupSetState(1)))return false;
-        const uint32_t initialRunStatus = tracePageZero ? seR(I2C_M_STATUS) : 0;
-        const uint32_t runSda = tracePageZero ? pin[0][4] & 1u : 0;
-        const uint32_t runScl = tracePageZero ? pin[1][4] & 1u : 0;
         seW(I2C_M_CLK,clockCtl);
-        const uint32_t clockStatus = tracePageZero ? seR(I2C_M_STATUS) : 0;
         if((e=qupSetState(3)))return false;
-        uint8_t h[4]={TAG_START,wa,uint8_t(nr?0x82u:TAG_WRITE_STOP),uint8_t(nt)};
         if (tracePageZero) {
-            const uint32_t pausedClock = seR(I2C_M_CLK);
-            const uint32_t pausedState = seR(QUP_STATE);
-            const uint32_t pausedStatus = seR(I2C_M_STATUS);
-            IOLog("NATIVE_TOUCH_SYN: H814 zero TX init=%08x config=%08x run=%08x clock=%08x pause=%08x clk=%08x state=%08x preclk=%08x readback=%08x\n",
-                initStatus, configuredStatus, initialRunStatus, clockStatus,
-                pausedStatus, pausedClock, pausedState, clockBeforeRun, clockReadback);
-            IOLog("NATIVE_TOUCH_SYN: H816 bus config=%08x readback=%08x pre=%08x sda=%u scl=%u run=%08x sda=%u scl=%u\n",
-                txConfig, configReadback, preRunStatus, preRunSda, preRunScl, initialRunStatus, runSda, runScl);
-            qupSetState(0);
-            return false;
+            const uint32_t before = seR(I2C_M_STATUS);
+            if (before & QP_STATUS_MASK) {
+                seW(I2C_M_STATUS, before & QP_STATUS_MASK);
+            }
+            const uint32_t after = seR(I2C_M_STATUS);
+            IOLog("NATIVE_TOUCH_SYN: H817 page arm state=%08x clk=%08x count=%u sts=%08x->%08x sda=%u scl=%u\n",
+                seR(QUP_STATE), seR(I2C_M_CLK), seR(QUP_MX_DATA_WR_COUNT),
+                before, after, pin[0][4] & 1u, pin[1][4] & 1u);
+            if ((after & (QP_STATUS_MASK | QP_STATUS_BUSY)) || seR(I2C_M_CLK) != clockCtl ||
+                seR(QUP_MX_DATA_WR_COUNT) != txLen || (seR(QUP_ERROR_FLAGS) & 0x7cu)) {
+                return false;
+            }
         }
+        uint8_t h[4]={TAG_START,wa,uint8_t(nr?0x82u:TAG_WRITE_STOP),uint8_t(nt)};
         qupPush(h,4);qupPush(tx,nt);
         if((e=qupSetState(1)))return false;
-        e=-8;
+        bool txDone = false;
         for(unsigned ms=0;ms<50;++ms){
             if(qupErrors())return false;
             uint32_t op=seR(QUP_OPERATIONAL);
             if(op&QP_OP_OUT_SVC)seW(QUP_OPERATIONAL,QP_OP_OUT_SVC);
-            if(op&QP_OP_OUT_DONE){seW(QUP_OPERATIONAL,QP_OP_OUT_DONE);e=0;break;}
+            if(op&QP_OP_OUT_DONE){seW(QUP_OPERATIONAL,QP_OP_OUT_DONE);txDone=true;break;}
             busyUs(1000);}
-        if(e){dump("QUP TX completion timeout");return false;}
+        if(!txDone){dump("QUP TX completion timeout");return false;}
         if(nr&&(e=qupSetState(3)))return false;
     }
     if(nr){
@@ -279,11 +264,16 @@ int NativeTouchSyna::bringUp(){
                     IOLog("NATIVE_TOUCH_SYN: S3320 page zero begin\n");
                     if (!pageSelect(0)) {
                         dump("S3320 page zero failed");
+                        const int reset = qupSetState(0);
+                        IOLog("NATIVE_TOUCH_SYN: H817 page recovery rc=%d\n", reset);
                         return -5;
                     }
+                    IOLog("NATIVE_TOUCH_SYN: H817 page write completed\n");
+                    const uint8_t reg = 0xe9;
                     uint8_t pdt[4] = {};
-                    if (!readReg(0x0d, pdt, sizeof pdt)) {
+                    if (!qupTransfer(&reg, 1, pdt, sizeof pdt)) {
                         dump("S3320 page zero ACK, PDT read failed");
+                        qupSetState(0);
                         return -5;
                     }
                     IOLog("NATIVE_TOUCH_SYN: S3320 PDT ACK data=%02x%02x%02x%02x\n",
