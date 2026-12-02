@@ -265,6 +265,15 @@ bool NativeTouchSyna::arm(){
         if(!pinMap[i]){IOLog("NATIVE_TOUCH_SYN: pin %u map failed\n",gp[i]);return false;}
         pin[i]=reinterpret_cast<volatile uint32_t *>(pinMap[i]->getAddress());}
     IOLog("NATIVE_TOUCH_SYN: windows mapped se=%p\n",(void *)se);
+    // H791b: arm() may run BEFORE start(), when the object has no workloop yet -
+    // getWorkLoop() would be null and the deferred bringUp timer would never fire
+    // (observed: H791 reached kernel 231 s with no bringUp transcript at all).
+    // Create and install our own workloop here; start() keeps it (IOService::start
+    // only creates one when none exists) and both timers then have a real loop.
+    if(!getWorkLoop()){
+        IOWorkLoop *wl0=IOWorkLoop::workLoop();
+        if(!wl0){IOLog("NATIVE_TOUCH_SYN: workloop create failed\n");return false;}
+        setWorkLoop(wl0);wl0->release();}
     // H791: defer bringUp to t=60 s. The bsd_init hook runs at ~12 s, before the
     // CDC console (~26 s) and before the h103 ring writer (~27 s) exist, so every
     // stage line was screen-only evidence. At 60 s both channels are up and the
