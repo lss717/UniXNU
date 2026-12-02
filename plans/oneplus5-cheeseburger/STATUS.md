@@ -32980,3 +32980,21 @@ H792 (bringUp timer 78 s, boot 1b50eef1, kernel 9c80a74c): BOOT-ISSUED 18:09:47,
   bringUp rc=-5
 Kernel healthy throughout, no EDL, no pump fault (this draw). Diagnosis of the NACK: rcgr=00000000 means the BLSP1_QUP5 I2C_APPS RCG has SRC_CFG=0 - no parent clocked - so the I2C block has AHB access (register reads work) but no functional I2C_SCLK: SCL never toggles, every slave NACKs. The Linux clock framework would pick XO at clk_prepare; our hand-rolled enable must do the same.
 H793 (built next): CMD_RCGR 0x21020 = (1<<28)|1 (XO + UPDATE), poll 0x21028 src_ready==1, log rcgr/status, THEN the branch RMWs. If the sensor still NACKs with a clocked RCG, the next suspects are the pm8998 L6/L28 rails (vendor DTS assumption 'rails up' may not hold after our boot path) and the fs/ht divider (clockCtl=0x35D is DinnerABC's proven value, keep). Ops: UXC1 next=424685 (424684 attempted while pump dead - NOT consumed, counter unchanged). Commits: 77f955b (ownWl), 61ef21f (78 s), this 635 + H793 edit.
+
+## 636 (2026-12-02): H800 原镜像复测进入 900E，TWRP 持久环已保存
+
+H800r：19:37:36 发放，19:37:48 fastboot 正常返回，19:39:00 枚举 COM8，19:39:24 COM8 消失并出现 900E。该轮无 CDC raw。用户手动恢复后，本机确认唯一 16149951 在 recovery，只读回捞至 display-first-frame/logs/h800r/ring-twrp.{bin,txt}，未写设备分区。
+
+环的 boot_id=1971212671，尾部为内核 102.637350 s 的 GIC 记录；91.864107 s 的 USB 快照为 fault=0、completions=5，98.751482 s 显示 cpus=4、avail=1、seen=0x1。时间与 H800r 的枚举序列相容，尚无该轮独有标记完成归属，不能将环尾当作故障时刻。未取到触摸扫描结果或 900E 前 panic 正文。H800 扫描包含外设寄存器写入，不再原样启动。设备保留 TWRP。
+
+## 637 (2026-12-02): H800 屏幕取证复测再次进入 900E
+
+按用户请求临时启动原哈希 86dda8c1 一次。日志目录 display-first-frame/logs/h800-screen-20261202-200913。20:09:18 发放、20:09:31 fastboot 返回 0、20:10:42 CDC 出现、20:11:03 CDC 消失、20:11:06 出现 900E 并停止设备操作。屏幕最后日志待用户提供。源码 4bac7c9 的 scanOtherSEs 仍会复位并写入多个候选 QUP 控制器，当前证据不能确定本轮触发点。
+
+## 638 (2026-12-02): H800 复测末屏取证
+
+照片最后可见 NATIVE_IRQ timer=26453、t19=26453、ipi=0，前面可见 dyld shared cache .45 打开及签名注册成功。末屏未见触摸阶段、scan 或 panic 行，无从定位具体复位点。此前 USB 快照 started=1 connected=1 active=0 fault=0 completions=0；该快照不代表后续状态。另有 NATIVE_UFS_LOG_FAIL errors=32 reason=4，类似 reason=4 在上轮环的 40–46 秒已出现，不能仅凭共现归因。照片末屏的 IRQ 计数有别于 H800r 已保存环，不能把两轮记录拼成同一启动。主机当前仍枚举 VID_05C6 PID_900E，ADB 空；保持现场。
+
+## 639 (2026-12-02): H800 屏幕复测的持久环归属确认，准备关闭跨控制器扫描的对照
+
+TWRP 唯一设备 16149951，已只读回捞至 display-first-frame/logs/h800-screen-20261202-200913/ring-twrp.{bin,txt}。boot_id=1920293025，和末屏一致的锚为 [97.931744] slot=7 seq=7 errors=32 delta=16970 blocks=5 reason=4；持久环尾到 98.965221 s，末屏进度更晚。未取到触摸扫描执行记录或 panic。对照只移除 bringUp 失败后的 scanOtherSEs 调用，保留目标控制器初始化、定时和结果日志。构建及真机结果待验，手机保留在 TWRP。

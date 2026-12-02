@@ -370,7 +370,7 @@ void NativeTouchSyna::armFired(OSObject *,IOTimerEventSource *t){
     int rc=d->bringUp();
     d->setProperty("touchAlive",rc==0?1u:0u);
     IOLog("NATIVE_TOUCH_SYN: bringUp rc=%d\n",rc);
-    if(rc!=0)d->scanOtherSEs();
+    // During this comparison, leave other QUP controllers untouched.
     if(rc==0){IOWorkLoop *wl=d->getWorkLoop();if(!wl)wl=d->ownWl;
         d->timer=IOTimerEventSource::timerEventSource(d,&NativeTouchSyna::tick);
         if(wl&&d->timer&&wl->addEventSource(d->timer)==kIOReturnSuccess)d->timer->setTimeoutMS(200);
