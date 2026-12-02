@@ -33170,3 +33170,9 @@ NativeLegacyProbeSupport.cpp 已有与本机地址匹配的 PM8005 S1 observer �
 ## 669 (2026-12-03): 运行 DT 确认触摸供电由 RPM ldoa 资源管理
 
 TWRP 只读运行 DT 已确认 qcom,rpm-smd 下资源类型 ldoa、ID 6 和 28，与 OnePlus cheeseburger.dtsi 的 vcc_i2c_1v8-supply → pm8998_l6、vdd_2v8-supply → pm8998_l28 相符。原始 DT 摘录 logs/h820/twrp-rpm-touch-reference.txt。资源 ID 不是 SPMI USID/PPID；现有 PM8005 读正对照也不能证明这两路的地址和权限。TWRP 的软件 enabled/设定值与物理电压、电流分开记。未发 PMIC 事务，保持 TWRP。下一实机对照应优先以同板已确认的 GPIO89 reset 输入变化作为 TLMM 路径正对照，同时记录 GPIO87/88 的原始 CFG/IN 和 QUP 内部线状态；未验证引脚状态前不追加主动恢复或发送。
+
+## 670 (2026-12-03): H821 GPIO89 输入正对照通过
+
+Mac main 53466c0 两阶段及 prelink 通过，内核 c1c489cf1d060a2d64bbc31bad2978c9e598b84b95f5e237b19209fc22e00fd6；镜像 3049165f288971646448372b727e3d3721f07660e7981f8524fa5fd09b3daf96。尺寸、段表、FAT 落点与 H820 一致，内核外字节相同。02:33:26 临时启动，02:34:50 COM8。102.653494 s before/102.692860 s low/102.792501 s high：GPIO89 latch/in 0/0→0/0→1/1；cfg89 1→2c3→2c3；GPIO87/88 cfg/in 全程 0，QUP 0x0c000000。仅做一次现有复位时序，GPIO87/88 未驱动，QUP 未进 RUN。GPIO89 的读口响应通过，不能外推 GPIO87/88 的供电或物理线路状态。下一步对照正常驱动的 GPIO87/88 pad 供电与路由配置，优先取同板运行时正对照。
+
+02:35:40 COM8 UXC1 424718 ACK，正常重启并进 TWRP。首拉中断、重试成功；同轮环 boot_id=2646360748，与三条复位采样逐时戳一致。设备留 TWRP。
