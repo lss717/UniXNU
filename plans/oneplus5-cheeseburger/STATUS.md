@@ -33176,3 +33176,7 @@ TWRP 只读运行 DT 已确认 qcom,rpm-smd 下资源类型 ldoa、ID 6 和 28�
 Mac main 53466c0 两阶段及 prelink 通过，内核 c1c489cf1d060a2d64bbc31bad2978c9e598b84b95f5e237b19209fc22e00fd6；镜像 3049165f288971646448372b727e3d3721f07660e7981f8524fa5fd09b3daf96。尺寸、段表、FAT 落点与 H820 一致，内核外字节相同。02:33:26 临时启动，02:34:50 COM8。102.653494 s before/102.692860 s low/102.792501 s high：GPIO89 latch/in 0/0→0/0→1/1；cfg89 1→2c3→2c3；GPIO87/88 cfg/in 全程 0，QUP 0x0c000000。仅做一次现有复位时序，GPIO87/88 未驱动，QUP 未进 RUN。GPIO89 的读口响应通过，不能外推 GPIO87/88 的供电或物理线路状态。下一步对照正常驱动的 GPIO87/88 pad 供电与路由配置，优先取同板运行时正对照。
 
 02:35:40 COM8 UXC1 424718 ACK，正常重启并进 TWRP。首拉中断、重试成功；同轮环 boot_id=2646360748，与三条复位采样逐时戳一致。设备留 TWRP。
+
+## 671 (2026-12-03): TWRP 运行设备树确认 GPIO87/88 配置，暂无电平正对照
+
+本机 16149951 TWRP。I2C@c179000 pinctrl-0/1/2 对应 active 0x1fc、sleep 0x1fd、bitbang 0x1fe。active 和 sleep 都是 gpio87/88、blsp_i2c5、2 mA、bias-disable；bitbang 为同两脚 GPIO、2 mA、bias-pull-up。设备树描述配置目标，未读回硬件状态。TWRP 已绑定 5-0020 S3320 并有 IRQ，但无可用 pinctrl debugfs、已导出的 GPIO87/88 或 /dev/mem；不变更接口权限或配置。DinnerABC 参考含独立读样和上拉观测代码，当前已有工件无对应的 GPIO87/88 原始读值，不能用代码替代正对照。原始运行 DT 记录 logs/h821/twrp-pinctrl-reference.txt。设备留 TWRP，本轮未上机。下一步缺的是已知工作状态下两脚电平，或能独立证明 UniXNU 供电状态的证据；不以同板 mux 匹配代替。
