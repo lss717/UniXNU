@@ -33062,3 +33062,9 @@ Mac main f03b716 两阶段构建与 prelink 成功。内核 f2ab3c3358ec8a8a3cbc
 Mac main 8daffd0 两阶段构建与 prelink 成功。内核 167f69a05d562a471c8cf13cf58914b9e68c0b729169f3ae1a01780b6e6adb56，尺寸、段表、FAT 落点与 H807 一致，内核外字节逐字节相同。H808-boot.img SHA256 a00807d595c8fd94cfe6301c1529238073123d385d7520c1c2858b043f9f085d。
 
 22:58:57 临时启动，23:00:21 COM8。102.580345 s 两路时钟验证通过后开始读，102.611042 s QUP HW_VERSION=0x20070000。143 连续 CRC 正常帧，尾部 134.908489 s，无 900E。23:01:40 COM8 UXC1 424705 收到 ACK 并正常重启，后进 TWRP；只读环 boot_id=3072523001 与版本行逐时戳一致，设备留 TWRP。该轮覆盖寄存器可达性，未做 TLMM、复位或 I2C 事务；下一轮验证目标控制器与 S3320 的实际应答，先核对 pinmux/reset 的前置条件，保持 HID 关闭。
+
+## 652 (2026-12-02): H809 实际发起 S3320 页选择，未取得应答证明
+
+Mac main be9383e 两阶段构建和 prelink 完成。内核 79ceb64c5a366078a8982227cf8b1837378d7c2b768b5f9aae9233beb3ede825，尺寸、段表、FAT 落点与 H808 一致，内核外字节一致；镜像 SHA256 703da4081df3c987be73f5ee514aff7928245a89664b4f679550df4da4cae2ca。
+
+23:12:37 临时启动，23:14:01 COM8。102.621467 s QUP=20070000，102.752479 s reset=1 sda=1 scl=1，102.784442 s 发起 page zero，102.815803 s 失败 cfg=287 state=1d io=c0a5 op=90 err=0 sts=132100，未读到 PDT。暂不将失败定性为传感器 NACK；需按实际 QUP 传输分支核对 status 位、tag/FIFO、完成和超时条件，对照同机型实现。144 连续 CRC 正常帧，尾 135.529427 s，无 900E。23:15:15 UXC1 424706 ACK 并正常重启到 Android，随后进 TWRP；只读环 boot_id=3028671138 与 page zero 行逐时戳一致，设备留 TWRP。
