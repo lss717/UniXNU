@@ -33030,3 +33030,7 @@ H802 持久环只读保存至 logs/h802/ring-twrp.{bin,txt}，boot_id=3128620963
 H803 经 COM8 UXC1 req=424700 ACK 正常重启，Android 回线后转 TWRP 并只读保全同轮环。H804 main ff5ed1b，Mac 两阶段及 prelink 成功。内核 f0570a14999f90b312eda73ab52c14fc353000c4d22728608bdd84c3428110b6，尺寸和段表等同 H803，FAT 0x193c00，内核外字节逐字节相同。镜像 SHA256 150706a8380c1f39e20e8e3d246fe1b3744210a4b1ac8f0d5d0858e127fe1eda。
 
 21:43:57 fastboot boot，21:44:10 成功返回，21:45:21 COM8 枚举。102.596269 s 记录 0x2100c brstat=80000000；369 连续 CRC 正常帧，末尾 163.010243 s，21:46:35 收尾无 900E。读操作已完成，但不据该值单独证明时钟已开或寄存器语义。按旧代码判据 bit31=1 属 halted，暂不恢复 QUP 读，先核对 0x2100c 的位语义与时钟归属。保留 H804。
+
+## 646 (2026-12-02): 更正 H804 的 GCC 寄存器归属
+
+本地 MSM8998 Linux 时钟表 logs/refs/gcc-msm8998.c:598–620、1448–1457、1605–1615：0x2100c 是 BLSP1 QUP5 SPI 的 CMD_RCGR。QUP5 I2C apps 分支的 enable/halt 寄存器都是 0x21008（enable bit0）；I2C 源 CMD_RCGR 为 0x21020，BLSP1 AHB 状态为 0x17004。H804 证实 0x2100c 可读，其 bit31 不用于判断 I2C 分支；H803/H804 的 0x21008、0x17004 快照才是相关分支状态证据。下一轮在访问 QUP 之前按正确寄存器核对门控。此轮仅做离线核对。

@@ -173,52 +173,25 @@ int NativeTouchSyna::bringUp(){
     // Explicit zero skips all MMIO; explicit one selects full bring-up.
     int runBringUp = 2;
     PE_parse_boot_argn("cheeseburger-touch-bringup", &runBringUp, sizeof runBringUp);
-    if (runBringUp == 2) {
-        IOLog("NATIVE_TOUCH_SYN: GCC-only checkpoint begin\n");
-        const uint32_t branch = gcc[0x21008 / 4];
-        const uint32_t ahb = gcc[0x52004 / 4];
-        const uint32_t status = gcc[0x17004 / 4];
-        const uint32_t rcgr = gcc[0x21024 / 4];
-        IOLog("NATIVE_TOUCH_SYN: GCC-only checkpoint done br=%08x ahb=%08x st=%08x rcgr=%08x\n",
-            branch, ahb, status, rcgr);
-        IOLog("NATIVE_TOUCH_SYN: GCC 0x2100c read begin\n");
-        const uint32_t branchStatus = gcc[0x2100c / 4];
-        IOLog("NATIVE_TOUCH_SYN: GCC 0x2100c read done brstat=%08x\n", branchStatus);
-        return -1;
-    }
-    if (runBringUp != 1) {
+    if (runBringUp != 1 && runBringUp != 2) {
         IOLog("NATIVE_TOUCH_SYN: bringUp skipped by boot configuration\n");
         return -1;
     }
-    // BLSP1_AHB (0x52004 BIT(17)) and BLSP1_QUP5 I2C branch (0x21008 BIT(0))
-    // are enabled read-modify-write, exactly like the proven recipe; the RCG
-    // itself is left alone (firmware already parents it on XO).
-    IOLog("NATIVE_TOUCH_SYN: stage=2 pre br=%08x ahb=%08x st=%08x rcgr=%08x\n",
-        gcc[0x21008/4],gcc[0x52004/4],gcc[0x17004/4],gcc[0x21024/4]);
-    // H793: H792's transcript proved SE reads fine but the sensor NACKs with
-    // rcgr=00000000 - the RCG has NO parent selected (the firmware never touched
-    // BLSP1_QUP5), so I2C_SCLK has no clock and no SCL ever leaves the pad.
-    // Do what the common clock framework does at clk_prepare: parent the RCG on
-    // XO (src=1) with UPDATE, wait for src_ready, THEN enable the branches.
-    // H794: on this RCG generation the SRC field is CMD bits [10:8].
-    // H796: mainline gcc_parent_map_1 maps P_XO to SRC code 0 (GPLL0 is 1) -
-    // H795's 1<<8 selected an unsourced PLL, which is why UPDATE stuck with
-    // status=0. XO is code 0: the update is just the bit, src field stays 0.
-    // H800: H799 died at +37 s - the scan read SE registers with the branch
-    // OFF. Root cause of that: the halt bit lives in the STATUS register
-    // (0x2100c), NOT in the CBCR (0x21008); H798's pre-branch read of 0x21008
-    // (br=80000000) was CFG_REG garbage, and its "enable" RMW wrote bit0 back
-    // over an ALREADY-ENABLED branch - clearing it and de-clocking the SE.
-    // H800 therefore performs NO clock/branch writes at all (the proven-safe
-    // H797 state: SE reads fine, branch stays as the firmware left it) and
-    // only then runs the passive SE scan.
-    IOLog("NATIVE_TOUCH_SYN: stage=2 no-write cfg=%08x status=%08x br=%08x brstat=%08x\n",
-        gcc[0x21024/4],gcc[0x21028/4],gcc[0x21008/4],gcc[0x2100c/4]);
-    unsigned i=0;for(;i<20;++i){if((gcc[0x2100c/4]&0x80000000u)==0)break;busyUs(1000);}
-    if(i>=20){IOLog("NATIVE_TOUCH_SYN: stage=2 branch status halted (no writes done)\n");}
-    uint32_t hw=seR(QUP_HW_VERSION);
-    IOLog("NATIVE_TOUCH_SYN: SE hw=%08x br=%08x ahb=%08x\n",hw,gcc[0x21008/4],gcc[0x52004/4]);
-    if(hw==0u||hw==0xffffffffu){IOLog("NATIVE_TOUCH_SYN: stage=2 fail (SE reads dead)\n");return -2;}
+    // MSM8998 GCC: QUP5 I2C CBCR at 0x21008; BLSP1 AHB status at 0x17004.
+    constexpr uint32_t clockOff = 1u << 31;
+    const uint32_t branch = gcc[0x21008 / 4];
+    const uint32_t ahb = gcc[0x17004 / 4];
+    IOLog("NATIVE_TOUCH_SYN: QUP clock gate i2c=%08x ahb=%08x\n", branch, ahb);
+    if ((branch & 1u) == 0 || ((branch | ahb) & clockOff) != 0) {
+        IOLog("NATIVE_TOUCH_SYN: QUP read skipped by clock gate\n");
+        return -2;
+    }
+    IOLog("NATIVE_TOUCH_SYN: QUP HW_VERSION read begin\n");
+    const uint32_t hw = seR(QUP_HW_VERSION);
+    IOLog("NATIVE_TOUCH_SYN: QUP HW_VERSION read done hw=%08x\n", hw);
+    if (runBringUp == 2 || hw == 0 || hw == 0xffffffffu) {
+        return -2;
+    }
     // pins 87/88 -> mux 3 (blsp_i2c5)
     for(unsigned p=0;p<2;++p)pin[p][0]=(pin[p][0]&~(0x3cu|0x200u))|(3u<<2);
     // RESET 89: drive low, release with pull, wait for the line (proven sequence)
