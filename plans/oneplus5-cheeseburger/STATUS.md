@@ -33192,3 +33192,9 @@ OnePlus i2c-msm-v2.c 的 i2c_bitbang 是恢复态，GPIO 仅驱低，通过切�
 本地 UniXNU2 / UniXNU-cheeseburger 的驱动和板配置未查到 ldoa:6/28 的 RPM/SMD 投票；构建服务器 EDK2 主仓 da88924 的已检索 C/H/DTS/DTSI 同样无匹配。该结果不覆盖闭源 ABL、RPM 本体或预编译固件，也不能排除预启动遗留投票。当前未确认 UniXNU 下 RPM 传输、有效 vote 或实际供电。H821 的 GPIO89 正对照不证明 GPIO87/88 的 IO 域或 pad 所有权。
 
 DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文档该轮触摸仍待验；不能将其入口外推到后续成功轮，成功工件的前置电源状态未知。现有 TWRP sysfs 能确认 Linux 下的软件 enable/电压设置，不能证明 UniXNU 首次 RUN 的物理电压。最直接的对照是在确认板级测点后，用高阻表或示波器分别记录同机 TWRP 与 H821（或等效只读取证镜像）下 L6/L28 输出及 SDA/SCL 静态/启动时序，以日志和复位阶段为锚。没有确认测点前不探测未知引脚。设备仍留 TWRP。
+
+## 674 (2026-12-03): 已检查 RPM/SMD 查询和参考成功记录
+
+主线 Linux qcom_smd-regulator.c 的 is_enabled/get_voltage 直接返回驱动缓存；smd-rpm.c 实现资源写请求和 ACK，有超时，但未提供 rail 状态读取。此结果限定于已核实现，不能证明私有 RPM 固件绝无查询。DinnerABC 当前 porting.toml 汇总用户确认触摸可用，未关联成功镜像的 L6/L28 投票记录；已查其触摸参考与两个板级 PMGR 实现，未见 ldoa:6/28 初始化，仓内 sagit RPM 参考文件不能证明 cheeseburger 使用。成功轮是否继承供电仍无证据。
+
+当前无可靠软件查询或板级测点资料，不重复上机，不写 PMIC。若作硬件对照，需同主板版本的原理图/boardview 或由维修人员确认的 L6/L28 输出、SDA/SCL 与地测点，使用高阻仪表，以同机 TWRP 为正对照并覆盖 UniXNU GPIO89 释放前后。没有已确认测点不安排用户盲测。设备留 TWRP。
