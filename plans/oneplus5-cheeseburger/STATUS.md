@@ -33018,3 +33018,5 @@ Mac main b083f65，TREE/C1/Q1/C2/Q2 退出成功。最终内核 6f97d5b188a78738
 ## 643 (2026-12-02): H803 仅恢复目标控制器的 GCC 状态读取
 
 H802 后本机看到 COM8，ADB 空。H803 默认只读取 bringUp 最初的四个 GCC 状态字，打印 begin/done，随即返回；不访问 QUP SE、TLMM，不复位、不做 I²C 事务。显式参数 0 保留 H802 的全跳过，1 恢复完整 bringUp。若 begin 后又进入 900E 而无 done，只能把四项读取列为候选；若 done 后继续启动，则下一对照才考虑已确认时钟运行的 QUP 访问。沿用 H802 载荷，回读比较段表、尺寸、FAT 落点后才能上机。
+
+H803 工件：Mac ac287c9 的 TREE/C1/Q1/C2/Q2 全部成功。内核 SHA256 ac608b392da72f90b5132539642a1f59a26d5bc352a3c1132866dd9b2b6591b7，52,793,344 B。与 H802 比较，唯一段表差异为 __LINKEDIT filesize 0x71aa40→0x71aab0（+0x70），仍在 vmsize 0x71c000 内，文件区间无重叠，VM 与文件起点不变。FAT 0x193c00（mod4096=0xc00），镜像内核外字节逐字节相同。H803-boot.img 81,270,784 B，SHA256 5c49e3eb3c88bdf887f4bb82e05d55cc9cb47f27dc7b7f7423a8d38d893e70c8，已回读。设备仍枚举 COM8，ADB 无设备，本轮未切换镜像。
