@@ -181,6 +181,9 @@ int NativeTouchSyna::bringUp(){
         const uint32_t rcgr = gcc[0x21024 / 4];
         IOLog("NATIVE_TOUCH_SYN: GCC-only checkpoint done br=%08x ahb=%08x st=%08x rcgr=%08x\n",
             branch, ahb, status, rcgr);
+        IOLog("NATIVE_TOUCH_SYN: GCC 0x2100c read begin\n");
+        const uint32_t branchStatus = gcc[0x2100c / 4];
+        IOLog("NATIVE_TOUCH_SYN: GCC 0x2100c read done brstat=%08x\n", branchStatus);
         return -1;
     }
     if (runBringUp != 1) {
