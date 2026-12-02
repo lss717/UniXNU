@@ -128,13 +128,21 @@ bool NativeTouchSyna::xfer(const uint8_t *tx,unsigned txLen,uint8_t *rx,unsigned
 }
 
 int NativeTouchSyna::bringUp(){
-    IOLog("NATIVE_TOUCH_SYN: SE hw=%08x\n",seR(QUP_HW_VERSION));
-    // GCC clocks for BLSP2 QUP5 I2C (CMD_RCGR 0x2E020 cfg=1 CXO; CBCR 0x2E008; AHB 0x25004)
-    gcc[0x2E020/4]=(1u<<28)|(1u<<8);
-    for(int i=0;i<200;i++){if(((gcc[0x2E028/4]>>8)&0xfu)==1)break;busyUs(10);}
-    gcc[0x2E008/4]=(1u<<31)|(1u<<4);
-    gcc[0x25004/4]=(1u<<31)|(1u<<4);
-    IOLog("NATIVE_TOUCH_SYN: gcc core=%08x ahb=%08x\n",gcc[0x2E008/4],gcc[0x25004/4]);
+    // H789: clocks BEFORE any SE access. The old order read QUP_HW_VERSION while the
+    // QUP5 clock branch was still gated - an unclocked BLSP register access can hang
+    // the bus, which fits the silent ~15 s pre-ring pre-USB deaths of H782b/H788.
+    // The shared BLSP2 AHB CCGRP (0x25004) becomes READ-ONLY for us (DinnerABC
+    // fail-closed policy): force-gating it could break every other BLSP2 consumer.
+    uint32_t cbcr0=gcc[0x2E008/4],ahb0=gcc[0x25004/4];
+    IOLog("NATIVE_TOUCH_SYN: stage=2 pre cbcr=%08x ahb=%08x\n",cbcr0,ahb0);
+    if((cbcr0&(1u<<4))==0&&(cbcr0&(1u<<31))==0){
+        gcc[0x2E020/4]=(1u<<28)|(1u<<8);            // CMD_RCGR: CXO + UPDATE (QUP5 only)
+        for(int i=0;i<200;i++){if(((gcc[0x2E028/4]>>8)&0xfu)==1)break;busyUs(10);}
+        gcc[0x2E008/4]=(1u<<31)|(1u<<4);            // CBCR: FORCE + ENABLE (QUP5 branch only)
+    }
+    uint32_t hw=seR(QUP_HW_VERSION);
+    IOLog("NATIVE_TOUCH_SYN: SE hw=%08x cbcr=%08x\n",hw,gcc[0x2E008/4]);
+    if(hw==0u||hw==0xffffffffu){IOLog("NATIVE_TOUCH_SYN: stage=2 fail (SE reads dead)\n");return -2;}
     // SE reset and TAG2 mini-core configuration (mirrors i2c_msm_qup_init)
     seW(QUP_SW_RESET,1);for(int i=0;i<200&&seR(QUP_SW_RESET);++i)busyUs(2);
     seW(QUP_CONFIG,0x207u);
