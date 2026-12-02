@@ -33160,3 +33160,9 @@ Mac main e1d1af0 两阶段及 prelink 成功。内核 dee93c244b8970ca3a0df988bf
 本机 16149951 在 TWRP，普通 Android 未运行。只读 sysfs：pm8998_l6 enabled 1808000uV，pm8998_l28 enabled 3008000uV，均 num_users=1；I2C 5-0020 已绑定 synaptics,s3320，dmesg 2.070682 s 注册 input5，GPIO125 IRQ 已累计 3 次。未采本轮用户触点，debugfs 的 pinctrl/regulator/clk 入口均不存在，未挂载或改配置。旧现场 pinmux 记录标明 GPIO87/88=blsp_i2c5，GPIO89/125=GPIO；参考 OnePlus S3320 驱动通过 regulator_enable 开启 AVDD 和 I/O 供电。原始记录 logs/h820/twrp-touch-reference.txt。
 
 这些仅证 TWRP 的软件状态，不能外推 UniXNU 或测得电压。下一对照只读核对 UniXNU 同轮 L6/L28 使能状态，前提是先确认 PM8998 SPMI 访问路径与通道归属。设备留 TWRP。
+
+## 668 (2026-12-03): PM8998 对照的 SPMI 与 RPM 归属
+
+TWRP 运行设备树 qcom,spmi@800f000：core=0x0800f000 size=0x1000，chnls=0x08400000 size=0x01000000，obsrvr=0x09400000 size=0x01000000，intr=0x0a400000 size=0x220000，cnfg=0x0800a000 size=0x3000，EE=0。PM8998 的 USID 节点为 0/1，PM8005 为 4/5。L6/L28 sysfs of_node 明确挂在 qcom,rpm-smd/rpm-regulator-ldoa6、ldoa28；TWRP 的 enabled 和 microvolts 是 regulator 软件视图，不是原始 PMIC 状态读数。证据在 logs/h820/twrp-spmi-reference.txt。
+
+NativeLegacyProbeSupport.cpp 已有与本机地址匹配的 PM8005 S1 observer 读路径，既有正对照为 USID5、外设 0x14、type 0x1c/subtype 0x0a。复用时须逐外设解析 PPID→APID 并确认 owner 和边界，避免现有全局窗口缓存错配。尚未核实 PM8998 L6/L28 各自的 USID/PPID 及该 subtype 的状态与设定值定义，暂不发 PMIC 事务。全程未改设备供电与配置。
