@@ -33098,3 +33098,7 @@ Mac main b98fb40 两阶段及 prelink 通过，最终内核 57b03a735f57304c9fa6
 Mac main d86f739 首次 Git 拉取中断，HTTP/1.1 重试成功，TREE/C1/Q1/C2/Q2 全通过。内核 ca69345d94cb30fa3908cef2c490a65d54bf2b1352fc09a368e8956b3456364b；H813-boot.img SHA256 cd0228aa7ef857527b7de4596200daf451eba7b4d6fc3baebc573a2c7cb49e95，段表、尺寸与 FAT 落点等同 H812，内核外字节一致。
 
 00:26:27 临时启动，00:27:51 COM8。现场 H813 zero TX init=0c000000 config=0c000000 run=001121c4 clock=001121c4 pause=001121c4 clk=0000035d state=0000001f。只保持 TX 计数零并在 PAUSE 后返回 RESET，未装 FIFO；首次 RUN 仍产生 c4。非零计数不是产生该错误的必要条件，下一步核对初始 RUN 前 I2C_M_CLK 实际值与可写状态，以及空总线的状态来源。采集 33306 B 并有后续日志。收尾一次 UXC1 尝试未确认发出或 ACK，终止卡住的主机进程；COM8 仍枚举，ADB/Fastboot 无设备，未见 900E。持久环待 TWRP。
+
+## 658 (2026-12-03): H813 持久环及 H814 分频对照
+
+唯一设备在 TWRP。H813 环 boot_id=7786264099，与在线零 TX 行精确匹配；196.232309 s 另有 USB ep3 invalid completion。H814 保留零计数及不装 FIFO，只增加首次 RUN 前对 I2C_M_CLK 的读取、同一分频值预写与回读。主线 Linux QUP v2 在 RUN 后写分频，未证明 RESET 状态写入生效，因此回读及 RUN 快照均需实测。
