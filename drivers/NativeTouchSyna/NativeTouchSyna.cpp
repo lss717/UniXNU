@@ -117,7 +117,9 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
     int e=0;
     if(nt){
         seW(QUP_MX_DATA_WR_COUNT,tracePageZero ? 0 : txLen);seW(QUP_MX_READ_COUNT,0);
-        seW(QUP_CONFIG,QP_CONFIG|(nr?0:QP_NO_INPUT));
+        const uint32_t txConfig = QP_CONFIG | ((nr || tracePageZero) ? 0 : QP_NO_INPUT);
+        seW(QUP_CONFIG,txConfig);
+        const uint32_t configReadback = tracePageZero ? seR(QUP_CONFIG) : 0;
         const uint32_t configuredStatus = tracePageZero ? seR(I2C_M_STATUS) : 0;
         uint32_t clockBeforeRun = 0, clockReadback = 0;
         if (tracePageZero) {
@@ -143,8 +145,8 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
             IOLog("NATIVE_TOUCH_SYN: H814 zero TX init=%08x config=%08x run=%08x clock=%08x pause=%08x clk=%08x state=%08x preclk=%08x readback=%08x\n",
                 initStatus, configuredStatus, initialRunStatus, clockStatus,
                 pausedStatus, pausedClock, pausedState, clockBeforeRun, clockReadback);
-            IOLog("NATIVE_TOUCH_SYN: H815 bus pre=%08x sda=%u scl=%u run=%08x sda=%u scl=%u\n",
-                preRunStatus, preRunSda, preRunScl, initialRunStatus, runSda, runScl);
+            IOLog("NATIVE_TOUCH_SYN: H816 bus config=%08x readback=%08x pre=%08x sda=%u scl=%u run=%08x sda=%u scl=%u\n",
+                txConfig, configReadback, preRunStatus, preRunSda, preRunScl, initialRunStatus, runSda, runScl);
             qupSetState(0);
             return false;
         }
