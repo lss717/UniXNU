@@ -169,10 +169,10 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
 }
 
 int NativeTouchSyna::bringUp(){
-    // Mode 3 isolates the BLSP1 AHB vote before any QUP access.
-    int runBringUp = 3;
+    // Modes 3 and 4 isolate clock enables before any QUP access.
+    int runBringUp = 4;
     PE_parse_boot_argn("cheeseburger-touch-bringup", &runBringUp, sizeof runBringUp);
-    if (runBringUp == 3) {
+    if (runBringUp == 3 || runBringUp == 4) {
         constexpr unsigned voteOffset = 0x52004 / 4;
         constexpr unsigned statusOffset = 0x17004 / 4;
         constexpr uint32_t voteBit = 1u << 17;
@@ -195,6 +195,23 @@ int NativeTouchSyna::bringUp(){
         } while ((status & clockOff) && now - start < rate / 50);
         IOLog("NATIVE_TOUCH_SYN: AHB vote done vote=%08x status=%08x halted=%u\n",
             gcc[voteOffset], status, (status & clockOff) != 0 ? 1u : 0u);
+        if (runBringUp == 4 && (status & clockOff) == 0) {
+            constexpr unsigned i2cOffset = 0x21008 / 4;
+            constexpr uint32_t enable = 1u;
+            const uint32_t i2cBefore = gcc[i2cOffset];
+            IOLog("NATIVE_TOUCH_SYN: I2C branch begin cbcr=%08x\n", i2cBefore);
+            if ((i2cBefore & enable) == 0) {
+                gcc[i2cOffset] = i2cBefore | enable;
+                __asm__ volatile("dsb sy" ::: "memory");
+            }
+            __asm__ volatile("mrs %0, cntpct_el0" : "=r"(start));
+            do {
+                status = gcc[i2cOffset];
+                __asm__ volatile("isb\n\tmrs %0, cntpct_el0" : "=r"(now));
+            } while ((status & clockOff) && now - start < rate / 50);
+            IOLog("NATIVE_TOUCH_SYN: I2C branch done cbcr=%08x halted=%u\n",
+                status, (status & clockOff) != 0 ? 1u : 0u);
+        }
         return -1;
     }
     if (runBringUp != 1 && runBringUp != 2) {
