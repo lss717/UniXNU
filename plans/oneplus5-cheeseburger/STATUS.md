@@ -33108,3 +33108,9 @@ Mac main d86f739 首次 Git 拉取中断，HTTP/1.1 重试成功，TREE/C1/Q1/C2
 Mac f51adf9 两阶段及 prelink 成功。H814 镜像 SHA256 b3aa0b2ea932229e1e2288d976dcfb563d3ed313d59227c2e2135a300bc650df，尺寸、段表、FAT 位置与 H813 一致。首次 RUN 前 I2C_M_CLK 从 0 写入并回读 0x35d；零 TX、未装 FIFO，init/config=0x0c000000，首次 RUN 后、写时钟后和 PAUSE 均为 0x001121c4。提前编程能回读，但未消除错误。下一对照优先记录同一首次 RUN 前后 QUP 总线状态与 TLMM 输入采样，不据分频回读推实际 SCL 波形。
 
 01:07:28 COM8 UXC1 424711，内核 1540.813549 s ACK，1540.834835 s 执行重启。Android 后进 TWRP，首拉中断，重试成功，boot_id: 29585352228，与串口重启行逐时戳吻合；早期结果取自在线 raw。留 TWRP。
+
+## 660 (2026-12-03): H815 首次 RUN 前后 SDA/SCL 点采样均为高
+
+Mac 13f76b9 两阶段及 prelink 通过；内核 6fcd3f7d175f78b0ee45981267ef551ff81a47b6d19068a77a83073356fbd476，H815 镜像 9f4900e87ec993d9bc08f7bd0cebe3dae286df254b7bbed429bc7d565ca8df97，尺寸、FAT 落点和段表与 H814 一致，内核外字节相同。01:18:21 临时启动，01:19:45 COM8；102.952172 s H815 bus pre=0c000000 sda=1 scl=1 run=001121c4 sda=1 scl=1。首次 RUN 后 QUP 状态 bit8 置位，两个 TLMM 采样点均为高；不能排除采样间瞬态，也不能据此证明线路上发过 START。保留零 TX 和未装 FIFO，采集 33040 B。
+
+01:20:36 COM8 UXC1 424712，139.403186 s ACK，139.462659 s 执行正常重启。TWRP 首拉因重枚举中断，重试成功，boot_id=2622395980 与在线 H815 bus 行吻合。留 TWRP。接下来的离线对照应优先核对 QUP init 的寄存器序列（尤其 MASTER_GEN 和 CONFIG），避免仅凭两个点采样假定物理总线空闲或追加多项硬件改动。
