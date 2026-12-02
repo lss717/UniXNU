@@ -173,6 +173,14 @@ int NativeTouchSyna::bringUp(){
     // itself is left alone (firmware already parents it on XO).
     IOLog("NATIVE_TOUCH_SYN: stage=2 pre br=%08x ahb=%08x st=%08x rcgr=%08x\n",
         gcc[0x21008/4],gcc[0x52004/4],gcc[0x17004/4],gcc[0x21024/4]);
+    // H793: H792's transcript proved SE reads fine but the sensor NACKs with
+    // rcgr=00000000 - the RCG has NO parent selected (the firmware never touched
+    // BLSP1_QUP5), so I2C_SCLK has no clock and no SCL ever leaves the pad.
+    // Do what the common clock framework does at clk_prepare: parent the RCG on
+    // XO (src=1) with UPDATE, wait for src_ready, THEN enable the branches.
+    gcc[0x21020/4]=(1u<<28)|1u;
+    for(unsigned i=0;i<400;i++){if(((gcc[0x21028/4]>>8)&0xfu)==1)break;busyUs(10);}
+    IOLog("NATIVE_TOUCH_SYN: stage=2 rcgr=%08x status=%08x\n",gcc[0x21020/4],gcc[0x21028/4]);
     gcc[0x52004/4]=gcc[0x52004/4]|(1u<<17);
     gcc[0x21008/4]=gcc[0x21008/4]|1u;
     unsigned i=0;for(;i<20;++i){if(((gcc[0x21008/4]|gcc[0x17004/4])&0x80000000u)==0)break;busyUs(1000);}
