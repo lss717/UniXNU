@@ -33056,3 +33056,9 @@ Mac main 7203b81 两阶段构建与 prelink 成功；内核 e6695c7eb0e4184dfc2b
 Mac main f03b716 两阶段构建与 prelink 成功。内核 f2ab3c3358ec8a8a3cbc4e6decb076e5c335f6e19e7a6e3f5fa2051135b1ffe4，尺寸、段表、FAT 落点与 H806 一致，内核外字节逐字节一致。H807-boot.img SHA256 e6ceff9fb90bf65e8fd4a5157c1032cc2baeb15d309e4ed9e0734b5e54b4ade7。
 
 22:45:05 临时启动，22:46:29 枚举 COM8。AHB 投票通过后，102.426661 s I2C CBCR=80000000，设置 0x21008 bit0 后 102.458138 s CBCR=00000001、halted=0。148 连续 CRC 正常帧，尾部 134.757873 s。22:47:43 UXC1 424704 正常重启，162.161519 s ACK，随后回 TWRP。只读环 boot_id=3064052505，与现场 I2C 行逐时戳吻合。设备留 TWRP。后续按同轮 AHB/I2C 门控均开放为前置，只读取 QUP HW_VERSION，保持 TLMM、复位、I2C 事务关闭。
+
+## 651 (2026-12-02): H808 两路时钟开启后成功读取 QUP HW_VERSION
+
+Mac main 8daffd0 两阶段构建与 prelink 成功。内核 167f69a05d562a471c8cf13cf58914b9e68c0b729169f3ae1a01780b6e6adb56，尺寸、段表、FAT 落点与 H807 一致，内核外字节逐字节相同。H808-boot.img SHA256 a00807d595c8fd94cfe6301c1529238073123d385d7520c1c2858b043f9f085d。
+
+22:58:57 临时启动，23:00:21 COM8。102.580345 s 两路时钟验证通过后开始读，102.611042 s QUP HW_VERSION=0x20070000。143 连续 CRC 正常帧，尾部 134.908489 s，无 900E。23:01:40 COM8 UXC1 424705 收到 ACK 并正常重启，后进 TWRP；只读环 boot_id=3072523001 与版本行逐时戳一致，设备留 TWRP。该轮覆盖寄存器可达性，未做 TLMM、复位或 I2C 事务；下一轮验证目标控制器与 S3320 的实际应答，先核对 pinmux/reset 的前置条件，保持 HID 关闭。
