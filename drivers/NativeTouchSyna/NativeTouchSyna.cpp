@@ -169,6 +169,13 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
 }
 
 int NativeTouchSyna::bringUp(){
+    // Keep both the timer and inline fallback off the hardware in this control.
+    int runBringUp = 0;
+    if (!PE_parse_boot_argn("cheeseburger-touch-bringup", &runBringUp, sizeof runBringUp) ||
+        runBringUp != 1) {
+        IOLog("NATIVE_TOUCH_SYN: bringUp skipped by boot configuration\n");
+        return -1;
+    }
     // BLSP1_AHB (0x52004 BIT(17)) and BLSP1_QUP5 I2C branch (0x21008 BIT(0))
     // are enabled read-modify-write, exactly like the proven recipe; the RCG
     // itself is left alone (firmware already parents it on XO).
