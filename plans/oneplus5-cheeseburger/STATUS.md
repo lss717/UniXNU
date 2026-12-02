@@ -33040,3 +33040,7 @@ H803 经 COM8 UXC1 req=424700 ACK 正常重启，Android 回线后转 TWRP 并�
 H804 22:01:33 COM8 UXC1 req=424701 收到 ACK 并正常重启。Android 回线后进入 TWRP，只读回捞 logs/h804/ring-twrp-retry.bin，USB 统计 369 completions/70740 bytes 与 H804 采集一致。H805 main 80bdfec 在 Mac 完成 TREE/C1/Q1/C2/Q2，内核 SHA256 59404adc1a5fd55fa0ff30674587defeda87aff02bdb44ff155f90085e35ad51。尺寸和段表等同 H804，FAT 0x193c00，内核外字节逐字节相同。镜像 SHA256 e287d0e72de48f419e608af5d207aa38f9e8f7f1abba1144ef590f991a8459ba。
 
 22:07:09 临时启动，22:07:22 fastboot 成功，22:08:33 COM8。内核 102.430408 s：i2c=80000000 ahb=8000c220，102.464778 s 按正确门控跳过 QUP。151 连续 UXL1 帧，CRC 错误 0，尾部 131.080992 s；22:09:16 收尾 COM8 在线，无 900E。此轮无时钟写入或 QUP 读取，未验证触摸。下一变量为 BLSP1 AHB 时钟状态，需离线核对 voted clock 的所有权、状态和使能后再做对照。
+
+## 648 (2026-12-02): H805 经 COM8 正常收尾
+
+22:17:25 经 COM8 发出 UXC1 424702，内核 620.890840 s ACK，620.928561 s 执行正常重启。Android 回线后转 TWRP，唯一设备 16149951 recovery。首次拉取在 10% 中断，TWRP 重新枚举后只读重试成功，原件 logs/h805/ring-twrp-retry.bin，解码 logs/h805/ring-twrp.txt。boot_id: 11605325436，USB 151 completions / 33919 bytes 与该轮在线原始数据一致。设备保留 TWRP。

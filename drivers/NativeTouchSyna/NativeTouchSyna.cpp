@@ -169,10 +169,34 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
 }
 
 int NativeTouchSyna::bringUp(){
-    // Default to the GCC-only checkpoint for this diagnostic build.
-    // Explicit zero skips all MMIO; explicit one selects full bring-up.
-    int runBringUp = 2;
+    // Mode 3 isolates the BLSP1 AHB vote before any QUP access.
+    int runBringUp = 3;
     PE_parse_boot_argn("cheeseburger-touch-bringup", &runBringUp, sizeof runBringUp);
+    if (runBringUp == 3) {
+        constexpr unsigned voteOffset = 0x52004 / 4;
+        constexpr unsigned statusOffset = 0x17004 / 4;
+        constexpr uint32_t voteBit = 1u << 17;
+        constexpr uint32_t clockOff = 1u << 31;
+        const uint32_t before = gcc[voteOffset];
+        const uint32_t statusBefore = gcc[statusOffset];
+        IOLog("NATIVE_TOUCH_SYN: AHB vote begin vote=%08x status=%08x\n",
+            before, statusBefore);
+        if ((before & voteBit) == 0) {
+            gcc[voteOffset] = before | voteBit;
+            __asm__ volatile("dsb sy" ::: "memory");
+        }
+        uint64_t start, now, rate;
+        __asm__ volatile("mrs %0, cntpct_el0" : "=r"(start));
+        __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(rate));
+        uint32_t status;
+        do {
+            status = gcc[statusOffset];
+            __asm__ volatile("isb\n\tmrs %0, cntpct_el0" : "=r"(now));
+        } while ((status & clockOff) && now - start < rate / 50);
+        IOLog("NATIVE_TOUCH_SYN: AHB vote done vote=%08x status=%08x halted=%u\n",
+            gcc[voteOffset], status, (status & clockOff) != 0 ? 1u : 0u);
+        return -1;
+    }
     if (runBringUp != 1 && runBringUp != 2) {
         IOLog("NATIVE_TOUCH_SYN: bringUp skipped by boot configuration\n");
         return -1;
