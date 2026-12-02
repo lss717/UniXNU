@@ -273,7 +273,8 @@ bool NativeTouchSyna::arm(){
     if(!getWorkLoop()){
         IOWorkLoop *wl0=IOWorkLoop::workLoop();
         if(!wl0){IOLog("NATIVE_TOUCH_SYN: workloop create failed\n");return false;}
-        setWorkLoop(wl0);wl0->release();}
+        setWorkLoop(wl0);wl0->release();
+        if(!getWorkLoop()){IOLog("NATIVE_TOUCH_SYN: workloop install failed\n");return false;}}
     // H791: defer bringUp to t=60 s. The bsd_init hook runs at ~12 s, before the
     // CDC console (~26 s) and before the h103 ring writer (~27 s) exist, so every
     // stage line was screen-only evidence. At 60 s both channels are up and the
