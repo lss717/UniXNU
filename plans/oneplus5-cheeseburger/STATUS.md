@@ -33120,3 +33120,9 @@ Mac 13f76b9 两阶段及 prelink 通过；内核 6fcd3f7d175f78b0ee45981267ef551
 同机型 dinner-touch.cpp 与本地 NativeTouchSyna.cpp 的主要初始化顺序一致：SW_RESET，等待 RESET，读 FIFO 模式，清 I2C_MASTER_STATUS，CONFIG=0x207，MASTER_GEN=1，等 STATE bit4，清 QUP_ERROR_FLAGS。可见差异为本地 reset 前额外等待 STATE_VALID，以及每次重算 FIFO 尺寸。两者都在纯写时置 CONFIG bit7（NO_INPUT）。这些差异暂无运行时因果证据。
 
 Qualcomm 下游 i2c-msm-v2.h 将 0x404 bit2 定义为 BUS_ERROR、bit6 为 FAILED、bit8 为 BUS_ACTIVE、bit26/27 为 SDA/SCL。bit7 未列明；Linux 主线的掩码包含 bit7。H815 首次 RUN 前 0x0c000000，后 0x001121c4；按下游位表 QUP 自身 SDA/SCL 位由 1/1 变 0/0，同轮 TLMM 两个点仍是 1/1。这是两个读口的具体差异，非波形证据。bit3 未置，无 NACK 证据；错误位在 RUN 后出现，非该快照可见的旧错误。主线 pinctrl-msm8998.c 核对 GPIO87/88 EAST mux3 为 blsp_i2c5。下一零 TX 对照可只取消 NO_INPUT，检查其是否影响首次空 RUN 的 QUP 内部线路状态及 BUS_ERROR。设备留 TWRP。
+
+## 662 (2026-12-03): H816 NO_INPUT 清零后首次空载 RUN 仍报同样错误
+
+Mac main 8a6d4fd，两阶段编译及 prelink 成功。内核 07ec4c20d8527a11f721556cddccece8938ba9c572abebd4d4fe62c9984cf659；H816-boot SHA256 3d19c8776fd0dbd1e4096973056575fad4ed6d0134a68b50444353a1e1a77fc3，尺寸/段表/FAT 落点同 H815，内核外字节相同。01:31:38 临时启动，01:33:02 COM8。102.886803 s CONFIG=0x207、回读 0x207，零 TX、空 FIFO，首次 RUN 前 0x0c000000，RUN 后 0x001121c4，TLMM SDA/SCL 前后均 1/1。相比 H815，清除 NO_INPUT 没改变首次空载 RUN 错误。无真实传输或 S3320 ACK 测试。后续缩小到 QUP 实际采样路径/外设初始化差异，再选择下一个单点。
+
+01:34:03 COM8 UXC1 424713 收到 ACK 并正常重启，回到 TWRP。首次拉取中断、重新枚举后重试成功，环 boot_id=2865207647，H816 bus 行逐时戳与在线一致。设备留 TWRP。
