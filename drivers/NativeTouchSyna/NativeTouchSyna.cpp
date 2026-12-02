@@ -1,0 +1,307 @@
+// NativeTouchSyna: bring-up driver for the OnePlus 5 (cheeseburger) Synaptics
+// S3320 touch controller over the QUPv2.2.1 SE at 0xc179000 (BLSP1_QUP5),
+// fingers published through the offline HID sink contract.
+//
+// H790: the hardware layer is ported from the working DinnerABC cheeseburger
+// recipe (package/BoardRuntime/CheeseburgerTouch.cpp) after H782b/H788/H789
+// died at the first SE access: the old code clocked BLSP2_QUP5 with FORCE+bit4
+// semantics (clearing an enabled BIT(0) branch!) while the SE sits on BLSP1,
+// wrote the shared BLSP2 AHB STATUS as if it were an enable, and indexed TLMM
+// with an 8-byte stride where msm8998 pages each pin 0x1000 apart. Facts now
+// follow mainline gcc-msm8998/msm8998.dtsi: BLSP1_QUP5 i2c@c179000, branch
+// enable 0x21008 BIT(0), AHB enable 0x52004 BIT(17), halt status 0x17004,
+// pins 87/88 mux 3 (blsp_i2c5), reset 89, attention 125.
+#include <IOKit/IOService.h>
+#include <IOKit/IOMemoryDescriptor.h>
+#include <IOKit/IOWorkLoop.h>
+#include <IOKit/IOTimerEventSource.h>
+#include <libkern/c++/OSDictionary.h>
+#include <IOKit/OSMessageNotification.h>   // OSNoRetain (kept from the pre-H790 file)
+extern "C" {
+#include <pexpert/pexpert.h>
+extern struct kmod_info g_kernel_kmod_info;
+}
+
+extern "C" {
+volatile uint32_t native_touch_seq=0, native_touch_count=0, native_touch_hid_reports=0;
+volatile int native_touch_xs[12]={}, native_touch_ys[12]={}, native_touch_ids[12]={};
+}
+typedef void (*TouchSink)(void *);
+static TouchSink gTouchSink=nullptr;static void *gTouchSinkTarget=nullptr;
+extern "C" void native_touch_set_sink(TouchSink cb,void *target){gTouchSink=cb;gTouchSinkTarget=target;}
+static void touchSinkNotify(){if(gTouchSink)gTouchSink(gTouchSinkTarget);}
+extern "C" void native_touch_set_sink(TouchSink, void *);
+
+// QUPv2.2.1 SE registers (i2c-qup.c layout)
+enum : unsigned { QUP_CONFIG=0x00,QUP_STATE=0x04,QUP_IO_MODES=0x08,QUP_SW_RESET=0x0C,
+    QUP_OPERATIONAL=0x18,QUP_ERROR_FLAGS=0x1C,QUP_MX_OUTPUT_COUNT=0x100,QUP_OUT_FIFO=0x110,
+    QUP_MX_DATA_WR_COUNT=0x150,QUP_MX_INPUT_COUNT=0x200,QUP_MX_READ_COUNT=0x208,
+    QUP_IN_FIFO=0x218,I2C_M_CLK=0x400,I2C_M_STATUS=0x404,QUP_I2C_MASTER_GEN=0x408 };
+enum : uint32_t { QP_CONFIG=0x207u, QP_NO_INPUT=0x80u, QP_IO_REPACK=0xC000u, QP_IO_IN_BLK=0x1000u,
+    QP_OP_OUT_SVC=0x100u, QP_OP_IN_SVC=0x200u, QP_OP_OUT_DONE=0x400u, QP_OP_IN_BLK_REQ=0x2000u,
+    QP_STATUS_NACK=0x8u, QP_STATUS_MASK=0x38000fcu, QP_STATUS_BUSY=0x100u };
+enum : uint32_t { TAG_START=0x81,TAG_WRITE_STOP=0x83,TAG_READ_STOP=0x87 };
+static const uint32_t kSlave=0x20;
+
+static void busyUs(uint64_t us){uint64_t t0,t;
+    __asm__ volatile("isb\n\tmrs %0, cntpct_el0":"=r"(t0));
+    do{__asm__ volatile("isb\n\tmrs %0, cntpct_el0":"=r"(t));}while((t-t0)/24<us);}
+
+class NativeTouchSyna;
+static NativeTouchSyna *gTouch=nullptr;
+
+class NativeTouchSyna : public IOService {
+    OSDeclareDefaultStructors(NativeTouchSyna)
+    OSSharedPtr<IOMemoryMap> seMap,gccMap,pinMap[4];
+    volatile uint32_t *se=nullptr,*gcc=nullptr,*pin[4]={};
+    IOTimerEventSource *timer=nullptr;
+    unsigned outFifo=0,inFifo=0,outBlock=0,inBlock=0;
+    uint32_t clockCtl=0x300|93;
+    uint32_t f12Data=0,f12Attn=0x0C;
+    uint32_t touchFrames=0,attFrames=0,failStreak=0;
+    uint32_t lastCount=0;
+    bool armed=false;
+    static void tick(OSObject *,IOTimerEventSource *);
+    uint32_t seR(unsigned o){uint32_t x=se[o/4];__asm__ volatile("dmb sy":::"memory");return x;}
+    void seW(unsigned o,uint32_t v){se[o/4]=v;__asm__ volatile("dsb sy":::"memory");}
+    int qupState(unsigned req,unsigned mask){for(unsigned i=0;i<200;++i){uint32_t v=seR(QUP_STATE);
+        if((v&4u)&&((v&mask)==req))return 0;busyUs(1000);}return -5;}
+    int qupSetState(unsigned s){int e;if((e=qupState(0,0)))return e;seW(QUP_STATE,s);return qupState(s,3);}
+    int qupSizes(unsigned m){static const unsigned bs[]={4,16,32};
+        unsigned ob=m&3,ib=(m>>5)&3;if(ob>2||ib>2)return -56;
+        outBlock=bs[ob];outFifo=outBlock*(2<<((m>>2)&7));
+        inBlock=bs[ib];inFifo=inBlock*(2<<((m>>7)&7));return 0;}
+    int qupInit(){int e;if(qupState(0,0))return -5;seW(QUP_SW_RESET,1);
+        if((e=qupState(0,3)))return e;
+        unsigned m=seR(QUP_IO_MODES);if(qupSizes(m))return -56;
+        uint32_t st=seR(I2C_M_STATUS)&QP_STATUS_MASK;if(st)seW(I2C_M_STATUS,st);
+        seW(QUP_CONFIG,QP_CONFIG);seW(QUP_I2C_MASTER_GEN,1);
+        if((e=qupState(0x10,0x10)))return e;
+        seW(QUP_ERROR_FLAGS,0x7c);return 0;}
+    void qupPush(const uint8_t *p,unsigned n){for(unsigned i=0;i<n;i+=4){uint32_t w=0;
+        for(unsigned k=0;k<4&&i+k<n;++k)w|=uint32_t(p[i+k])<<(8*k);seW(QUP_OUT_FIFO,w);}}
+    int qupErrors(){uint32_t st=seR(I2C_M_STATUS),er=seR(QUP_ERROR_FLAGS);
+        if(st&QP_STATUS_MASK){seW(I2C_M_STATUS,st&QP_STATUS_MASK);return (st&QP_STATUS_NACK)?-6:-7;}
+        if(er&0x7cu){seW(QUP_ERROR_FLAGS,er&0x7cu);return -7;}return 0;}
+    void dump(const char *why){IOLog("NATIVE_TOUCH_SYN: %s cfg=%08x state=%08x io=%08x op=%08x err=%08x sts=%08x\n",
+        why,seR(QUP_CONFIG),seR(QUP_STATE),seR(QUP_IO_MODES),seR(QUP_OPERATIONAL),seR(QUP_ERROR_FLAGS),seR(I2C_M_STATUS));}
+    bool qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsigned nr);
+    int bringUp();
+    void poll();
+public:
+    bool start(IOService *provider) override;
+    bool arm();
+    void stop(IOService *provider) override;
+    bool pageSelect(uint8_t page){uint8_t b[2]={0xFF,page};return qupTransfer(b,2,nullptr,0);}
+    bool readReg(unsigned reg,uint8_t *out,unsigned len){uint8_t a[2]={uint8_t(reg>>8),uint8_t(reg&0xff)};
+        return qupTransfer(a,2,out,len);}
+};
+OSDefineMetaClassAndStructors(NativeTouchSyna,IOService)
+
+bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsigned nr){
+    unsigned txLen=nt?nt+4:0,rxLen=nr?nr+2:0;
+    if(!nt&&!nr)return false;
+    if(qupInit())return false;
+    if(txLen>outFifo||nr>254)return false;
+    bool rxBlk=rxLen>inFifo;
+    seW(QUP_IO_MODES,QP_IO_REPACK|(rxBlk?QP_IO_IN_BLK:0));
+    seW(QUP_MX_OUTPUT_COUNT,0);seW(QUP_MX_DATA_WR_COUNT,0);seW(QUP_MX_INPUT_COUNT,0);seW(QUP_MX_READ_COUNT,0);
+    uint8_t wa=uint8_t(0x40u|(kSlave<<1)),ra=uint8_t(wa|1);
+    int e=0;
+    if(nt){
+        seW(QUP_MX_DATA_WR_COUNT,txLen);seW(QUP_MX_READ_COUNT,0);
+        seW(QUP_CONFIG,QP_CONFIG|(nr?0:QP_NO_INPUT));
+        if((e=qupSetState(1)))return false;
+        seW(I2C_M_CLK,clockCtl);
+        if((e=qupSetState(3)))return false;
+        uint8_t h[4]={TAG_START,wa,uint8_t(nr?0x82u:TAG_WRITE_STOP),uint8_t(nt)};
+        qupPush(h,4);qupPush(tx,nt);
+        if((e=qupSetState(1)))return false;
+        e=-8;
+        for(unsigned ms=0;ms<50;++ms){
+            if((e=qupErrors()))return false;
+            uint32_t op=seR(QUP_OPERATIONAL);
+            if(op&QP_OP_OUT_SVC)seW(QUP_OPERATIONAL,QP_OP_OUT_SVC);
+            if(op&QP_OP_OUT_DONE){seW(QUP_OPERATIONAL,QP_OP_OUT_DONE);e=0;break;}
+            busyUs(1000);}
+        if(e)return false;
+        if(nr&&(e=qupSetState(3)))return false;
+    }
+    if(nr){
+        unsigned run=nt?0x80000000u:0;
+        seW(QUP_MX_DATA_WR_COUNT,4|run);seW(QUP_CONFIG,QP_CONFIG);
+        if(rxBlk){seW(QUP_MX_READ_COUNT,0);seW(QUP_MX_INPUT_COUNT,rxLen|run);}
+        else{seW(QUP_MX_INPUT_COUNT,0);seW(QUP_MX_READ_COUNT,rxLen|run);}
+        if(!nt){
+            if((e=qupSetState(1)))return false;
+            seW(I2C_M_CLK,clockCtl);
+            if((e=qupSetState(3)))return false;}
+        uint8_t h[4]={TAG_START,ra,TAG_READ_STOP,uint8_t(nr)};
+        qupPush(h,4);
+        if((e=qupSetState(1)))return false;
+        unsigned got=0,skip=2,stream=rxLen,used=0;e=-8;
+        for(unsigned ms=0;ms<100;++ms){
+            if((e=qupErrors()))return false;
+            uint32_t op=seR(QUP_OPERATIONAL);
+            if(op&QP_OP_OUT_SVC)seW(QUP_OPERATIONAL,QP_OP_OUT_SVC);
+            bool have=rxBlk?((op&QP_OP_IN_BLK_REQ)!=0):((op&QP_OP_IN_SVC)!=0);
+            if(op&QP_OP_IN_SVC)seW(QUP_OPERATIONAL,QP_OP_IN_SVC);
+            if(have){
+                unsigned grant=stream-used;
+                if(rxBlk){if(grant>inBlock)grant=inBlock;}
+                else if(grant>inFifo)grant=inFifo;
+                for(unsigned i=0;i<(grant+3)/4;++i){uint32_t w=seR(QUP_IN_FIFO);
+                    for(unsigned k=0;k<4&&i*4+k<grant;++k){if(skip)--skip;else if(got<nr)rx[got++]=(w>>(8*k))&255;}}
+                used+=grant;
+                if(got==nr){e=0;break;}}
+            busyUs(1000);}
+        if(e)return false;
+    }
+    for(unsigned i=0;i<2000&&(seR(I2C_M_STATUS)&QP_STATUS_BUSY);++i)busyUs(10);
+    if(seR(I2C_M_STATUS)&QP_STATUS_BUSY)return false;
+    qupSetState(0);
+    return true;
+}
+
+int NativeTouchSyna::bringUp(){
+    // BLSP1_AHB (0x52004 BIT(17)) and BLSP1_QUP5 I2C branch (0x21008 BIT(0))
+    // are enabled read-modify-write, exactly like the proven recipe; the RCG
+    // itself is left alone (firmware already parents it on XO).
+    IOLog("NATIVE_TOUCH_SYN: stage=2 pre br=%08x ahb=%08x st=%08x rcgr=%08x\n",
+        gcc[0x21008/4],gcc[0x52004/4],gcc[0x17004/4],gcc[0x21024/4]);
+    gcc[0x52004/4]=gcc[0x52004/4]|(1u<<17);
+    gcc[0x21008/4]=gcc[0x21008/4]|1u;
+    unsigned i=0;for(;i<20;++i){if(((gcc[0x21008/4]|gcc[0x17004/4])&0x80000000u)==0)break;busyUs(1000);}
+    if(i>=20){IOLog("NATIVE_TOUCH_SYN: stage=2 fail (branch halt)\n");return -2;}
+    uint32_t hw=seR(QUP_HW_VERSION);
+    IOLog("NATIVE_TOUCH_SYN: SE hw=%08x br=%08x ahb=%08x\n",hw,gcc[0x21008/4],gcc[0x52004/4]);
+    if(hw==0u||hw==0xffffffffu){IOLog("NATIVE_TOUCH_SYN: stage=2 fail (SE reads dead)\n");return -2;}
+    // pins 87/88 -> mux 3 (blsp_i2c5)
+    for(unsigned p=0;p<2;++p)pin[p][0]=(pin[p][0]&~(0x3cu|0x200u))|(3u<<2);
+    // RESET 89: drive low, release with pull, wait for the line (proven sequence)
+    unsigned cfg89=(pin[2][0]&~(0x3fu|(7u<<6)|0x200u))|(3u<<6)|3u;
+    pin[2][4]=0;busyUs(2000);
+    pin[2][0]=cfg89|0x200u;busyUs(50000);
+    uint32_t lvl=pin[2][4]&1u;
+    IOLog("NATIVE_TOUCH_SYN: stage=3 reset89 lvl=%u\n",lvl);
+    if(!lvl){pin[2][0]=cfg89;dump("reset line stuck");return -3;}
+    pin[2][0]=cfg89;
+    // ATTN 125: GPIO input with the recipe's bias bits
+    pin[3][0]=(pin[3][0]&~(0x3fu|0x200u))|3u;
+    if(int e=qupInit()){dump("qupInit");return -4;}
+    uint8_t pdt[4]={},f01[4]={},f12[4]={};
+    if(!pageSelect(0)){dump("pageSelect(0) NACK");return -5;}
+    if(!readReg(0x0d,pdt,4))IOLog("NATIVE_TOUCH_SYN: stage=4 pdt read failed\n");
+    else IOLog("NATIVE_TOUCH_SYN: ACK pdt0=%02x%02x%02x%02x\n",pdt[0],pdt[1],pdt[2],pdt[3]);
+    if(readReg(0xE3,f01,4))IOLog("NATIVE_TOUCH_SYN: F01 q/c/ctl/data=%02x/%02x/%02x/%02x\n",f01[0],f01[1],f01[2],f01[3]);
+    if(readReg(0xDD,f12,4)){IOLog("NATIVE_TOUCH_SYN: F12 q/c/ctl/data=%02x/%02x/%02x/%02x\n",f12[0],f12[1],f12[2],f12[3]);
+        f12Data=f12[3];}
+    return 0;
+}
+
+void NativeTouchSyna::poll(){
+    if(!pageSelect(0)){if(failStreak>200)return;++failStreak;return;}
+    failStreak=0;
+    uint8_t att[2]={0,0};
+    if(!readReg(f12Attn,att,2))return;
+    unsigned n=0;for(unsigned i=0;i<16;++i)if((i<8?(att[0]>>i):(att[1]>>(i-8)))&1u)++n;
+    if(!n){
+        if(lastCount){native_touch_count=0;native_touch_seq=native_touch_seq+1;touchFrames=touchFrames+1;
+            touchSinkNotify();}
+        lastCount=0;
+        if(touchFrames&&touchFrames%64==0)IOLog("NATIVE_TOUCH_SYN: released seq=%u\n",native_touch_seq);
+        return;}
+    if(n>10)return;
+    uint8_t buf[1+80];
+    if(!readReg(f12Data,buf,1+n*8))return;
+    unsigned cnt=0;
+    for(unsigned i=0;i<n;++i){const uint8_t *r=buf+1+i*8;unsigned status=r[0];
+        if(!(status&7u))continue;
+        unsigned x=(unsigned(r[2]&0xf)<<8)|r[1];unsigned y=(unsigned(r[4]&0xf)<<8)|r[3];
+        if(cnt<12){native_touch_xs[cnt]=int(x);native_touch_ys[cnt]=int(y);native_touch_ids[cnt]=int(status>>5);}
+        ++cnt;}
+    native_touch_count=cnt;native_touch_seq=native_touch_seq+1;attFrames=attFrames+1;
+    if(attFrames<=8||attFrames%128==0)
+        IOLog("NATIVE_TOUCH_SYN: attn seq=%u n=%u x0=%d y0=%d status0=%02x\n",
+            native_touch_seq,cnt,native_touch_xs[0],native_touch_ys[0],buf[1]);
+    lastCount=cnt;touchSinkNotify();
+}
+
+void NativeTouchSyna::tick(OSObject *,IOTimerEventSource *){
+    NativeTouchSyna *d=gTouch;
+    if(d){d->poll();if(d->timer)d->timer->setTimeoutMS(40);}
+}
+
+bool NativeTouchSyna::start(IOService *provider){
+    if(!IOService::start(provider))return false;
+    // H788: kext-boot auto-matching NEVER touches hardware. The late bsd_init
+    // hook calls arm() once UFS/USB/clocks are settled.
+    setProperty("touchStartIdle",1u);
+    return true;
+}
+
+bool NativeTouchSyna::arm(){
+    if(armed)return true;
+    {IODeviceMemory *mem=IODeviceMemory::withRange(0xc179000ULL,0x1000);
+        if(mem){seMap=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
+        if(!seMap){IOLog("NATIVE_TOUCH_SYN: SE map failed\n");return false;}
+        se=reinterpret_cast<volatile uint32_t *>(seMap->getAddress());}
+    {IODeviceMemory *mem=IODeviceMemory::withRange(0x00100000ULL,0x53000);   // reach 0x52004
+        if(mem){gccMap=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
+        if(!gccMap){IOLog("NATIVE_TOUCH_SYN: GCC map failed\n");return false;}
+        gcc=reinterpret_cast<volatile uint32_t *>(gccMap->getAddress());}
+    const unsigned gp[]={87,88,89,125};
+    for(unsigned i=0;i<4;++i){
+        IODeviceMemory *mem=IODeviceMemory::withRange(0x03400000ULL+0x900000ULL+uint64_t(gp[i])*0x1000ULL,0x1000);
+        if(mem){pinMap[i]=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
+        if(!pinMap[i]){IOLog("NATIVE_TOUCH_SYN: pin %u map failed\n",gp[i]);return false;}
+        pin[i]=reinterpret_cast<volatile uint32_t *>(pinMap[i]->getAddress());}
+    IOLog("NATIVE_TOUCH_SYN: windows mapped se=%p\n",(void *)se);
+    int rc=bringUp();
+    setProperty("touchAlive",rc==0?1u:0u);
+    IOLog("NATIVE_TOUCH_SYN: bringUp rc=%d\n",rc);
+    if(rc==0){auto wl=getWorkLoop();timer=IOTimerEventSource::timerEventSource(this,&NativeTouchSyna::tick);
+        if(wl&&timer&&wl->addEventSource(timer)==kIOReturnSuccess)timer->setTimeoutMS(200);
+        else IOLog("NATIVE_TOUCH_SYN: timer attach failed\n");}
+    armed=true;
+    return rc==0;
+}
+
+void NativeTouchSyna::stop(IOService *provider){
+    if(timer){if(auto wl=getWorkLoop())wl->removeEventSource(timer);OSSafeReleaseNULL(timer);}
+    IOService::stop(provider);
+}
+
+extern "C" void native_hid_static_init(void) __asm__("__GLOBAL__sub_I_NativeHidInput.cpp") __attribute__((weak));
+void native_hid_static_init(void){}
+extern "C" void native_touch_syna_static_init(void) __asm__("__GLOBAL__sub_I_NativeTouchSyna.cpp");
+extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak));
+IOService *native_hid_touch_allocate(void){return nullptr;}
+extern "C" int OSKextLoadKextWithIdentifier(const char *);
+extern "C" void native_touch_syna_probe(void){
+    unsigned v=0;
+    if(!PE_parse_boot_argn("cheeseburger-touch",&v,sizeof v)||v!=1){return;}
+    if(gTouch)return;
+    int hidLoad=OSKextLoadKextWithIdentifier("com.apple.iokit.IOHIDFamily");
+    IOLog("NATIVE_TOUCH_SYN: iohid load=%d\n",hidLoad);
+    void *handle=OSMetaClass::preModLoad(g_kernel_kmod_info.name);
+    if(!handle){IOLog("NATIVE_TOUCH_SYN: preModLoad failed\n");return;}
+    native_touch_syna_static_init();
+    native_hid_static_init();
+    OSMetaClass::postModLoad(handle);
+    IOService *resource=IOService::getResourceService();
+    if(!resource){IOLog("NATIVE_TOUCH_SYN: no resource service\n");return;}
+    IOService *hid=native_hid_touch_allocate();
+    IOLog("NATIVE_TOUCH_SYN: hid allocate=%s\n",hid?"ok":"absent (HID archive not linked)");
+    if(hid&&hid->init()){
+        if(hid->attach(resource))hid->start(resource);
+        else {IOLog("NATIVE_TOUCH_SYN: hid attach failed\n");hid->release();}
+    } else if(hid) IOLog("NATIVE_TOUCH_SYN: hid init failed\n");
+    NativeTouchSyna *d=new NativeTouchSyna;
+    if(d&&d->init()){
+        if(d->attach(resource)){gTouch=d;
+            if(!d->start(resource)){IOLog("NATIVE_TOUCH_SYN: start failed\n");}
+            else if(!d->arm()){IOLog("NATIVE_TOUCH_SYN: arm failed\n");}}
+        else {IOLog("NATIVE_TOUCH_SYN: attach failed\n");d->release();}
+    } else if(d) IOLog("NATIVE_TOUCH_SYN: alloc failed\n");
+}
