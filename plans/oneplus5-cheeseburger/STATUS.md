@@ -33050,3 +33050,9 @@ H804 22:01:33 COM8 UXC1 req=424701 收到 ACK 并正常重启。Android 回线�
 Mac main 7203b81 两阶段构建与 prelink 成功；内核 e6695c7eb0e4184dfc2b5e449da2223e7c28ca2c6cf6d5b73374191e5251d70b，尺寸、段表和 FAT 落点与 H805 一致；内核外字节一致。H806-boot.img SHA256 7a261c1abd06c78bd57c417392ba9cda73c4c68e9bea3339ebe0488caf99f20a。
 
 22:27:54 临时启动，22:29:18 COM8；102.433608 s 投票前 vote=80889d80 status=8000c220，102.468788 s vote=808a9d80 status=2000c220 halted=0。仅设置 0x52004 bit17，AHB 状态 bit31 清零。没有改 I2C 或访问 QUP。串口越过 130 s。22:31:06 UXC1 424703 正常重启，196.158526 s ACK，196.237151 s 执行，后进 TWRP。只读环归属 boot_id=3626527672，与在线 AHB 行逐时间戳吻合。设备留 TWRP。后续对照应保留 AHB 投票，只增加 QUP5 I2C branch 的 bit0 投票及状态观测。
+
+## 650 (2026-12-02): H807 QUP5 I2C 分支使能通过
+
+Mac main f03b716 两阶段构建与 prelink 成功。内核 f2ab3c3358ec8a8a3cbc4e6decb076e5c335f6e19e7a6e3f5fa2051135b1ffe4，尺寸、段表、FAT 落点与 H806 一致，内核外字节逐字节一致。H807-boot.img SHA256 e6ceff9fb90bf65e8fd4a5157c1032cc2baeb15d309e4ed9e0734b5e54b4ade7。
+
+22:45:05 临时启动，22:46:29 枚举 COM8。AHB 投票通过后，102.426661 s I2C CBCR=80000000，设置 0x21008 bit0 后 102.458138 s CBCR=00000001、halted=0。148 连续 CRC 正常帧，尾部 134.757873 s。22:47:43 UXC1 424704 正常重启，162.161519 s ACK，随后回 TWRP。只读环 boot_id=3064052505，与现场 I2C 行逐时戳吻合。设备留 TWRP。后续按同轮 AHB/I2C 门控均开放为前置，只读取 QUP HW_VERSION，保持 TLMM、复位、I2C 事务关闭。
