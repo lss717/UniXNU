@@ -33148,3 +33148,9 @@ Mac main a246c10 两阶段及 prelink 通过，内核 d6da32815efdbed42a56ac9be9
 102.622299 s firmware cfg87/88=0，io87/88=0，QUP STS=0x0c000000；mux 后 cfg87/88=0xc，io 仍 0，reset released 与 QUP RESET 后同样。探针停在 RUN 前。最早低读数已经出现在 GPIO mux0，不能解释成只在复用后 GPIO IN 无效；但仍无电气测量或 GPIO 低/高正对照，不能认定物理线被主动拉低。参考同机型实现使用暂时 GPIO 输入弱上拉后恢复原 CFG；下一步先核 Android/回调状态的引脚和供电拓扑，再选同样的可恢复输入弱上拉对照，保持 OE=0，不驱高、不发送。
 
 02:06:52 UXC1 424716 ACK 后正常重启并回到 TWRP。首拉中断、重试成功，环 boot_id=2893612880，四阶段与在线时间戳吻合；设备留 TWRP。
+
+## 666 (2026-12-03): H820 弱上拉配置生效，GPIO 输入仍读 0/0
+
+Mac main e1d1af0 两阶段及 prelink 成功。内核 dee93c244b8970ca3a0df988bfdbf2a2afb71b5dca247d69507eeff1ab594b66，镜像 8e4e9cb0f799ff85cad43bba75181adc3e252ff7b1b61eebec5314c50430ad41，尺寸、段表和 FAT 落点同 H819，内核外字节一致。02:15:26 临时启动，02:16:50 COM8。102.711223 s 原 CFG/IO 均零，102.747204 s GPIO mux0、OE=0、弱上拉 CFG 回读 3/3，起始和限时末尾 IO 均 0/0；102.781674 s 恢复 CFG 0/0，IO 仍 0/0。原始捕获 34731 B。此轮不写 GPIO 输出、不复位传感器、不发送；不能从该结果单独判物理钳位或供电故障，先建立正常 Android 引脚状态或可知电平正对照。
+
+02:17:42 UXC1 424717 ACK 并执行正常重启，回 TWRP。环 boot_id=2603916261，弱上拉行与在线时间戳一致。设备留 TWRP。
