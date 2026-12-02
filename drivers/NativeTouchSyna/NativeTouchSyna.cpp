@@ -245,52 +245,39 @@ int NativeTouchSyna::bringUp(){
                         return -2;
                     }
                     const auto tracePads = [this](const char *phase) {
-                        IOLog("NATIVE_TOUCH_SYN: H819 pads %s cfg87=%08x cfg88=%08x io87=%08x io88=%08x sts=%08x\n",
+                        IOLog("NATIVE_TOUCH_SYN: H820 pads %s cfg87=%08x cfg88=%08x io87=%08x io88=%08x sts=%08x\n",
                             phase, pin[0][0], pin[1][0], pin[0][kTlmmGpioIoWord],
                             pin[1][kTlmmGpioIoWord], seR(I2C_M_STATUS));
                     };
+                    const uint32_t savedSda = pin[0][0];
+                    const uint32_t savedScl = pin[1][0];
                     tracePads("firmware");
-                    for (unsigned i = 0; i < 2; ++i) {
-                        pin[i][0] = (pin[i][0] & ~(0x3cu | 0x200u)) | (3u << 2);
+                    constexpr uint32_t gpioInputMask = 0x3fu | 0x200u;
+                    constexpr uint32_t pullUp = 3u;
+                    pin[0][0] = (savedSda & ~gpioInputMask) | pullUp;
+                    pin[1][0] = (savedScl & ~gpioInputMask) | pullUp;
+                    __asm__ volatile("dsb sy" ::: "memory");
+                    const uint32_t weakSdaConfig = pin[0][0];
+                    const uint32_t weakSclConfig = pin[1][0];
+                    const uint32_t firstSda = pin[0][kTlmmGpioIoWord];
+                    const uint32_t firstScl = pin[1][kTlmmGpioIoWord];
+                    uint64_t start, now, rate;
+                    __asm__ volatile("mrs %0, cntpct_el0" : "=r"(start));
+                    __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(rate));
+                    uint32_t sda = firstSda, scl = firstScl;
+                    while (((sda & scl) & 1u) == 0) {
+                        __asm__ volatile("isb\n\tmrs %0, cntpct_el0" : "=r"(now));
+                        if (now - start >= rate / 1000) break;
+                        sda = pin[0][kTlmmGpioIoWord];
+                        scl = pin[1][kTlmmGpioIoWord];
                     }
-                    tracePads("mux");
-                    const uint32_t resetConfig = (pin[2][0] & ~(0x3fu | (7u << 6) | 0x200u)) |
-                        (3u << 6) | 3u;
-                    pin[2][kTlmmGpioIoWord] = 0;
-                    pin[2][0] = resetConfig | 0x200u;
-                    busyUs(2000);
-                    pin[2][kTlmmGpioIoWord] = 2;
-                    busyUs(50000);
-                    const uint32_t resetLevel = pin[2][kTlmmGpioIoWord] & 1u;
-                    IOLog("NATIVE_TOUCH_SYN: S3320 reset=%u sda=%u scl=%u\n",
-                        resetLevel, pin[0][kTlmmGpioIoWord] & 1u, pin[1][kTlmmGpioIoWord] & 1u);
-                    tracePads("reset-released");
-                    if (!resetLevel || qupInit()) {
-                        IOLog("NATIVE_TOUCH_SYN: S3320 probe stopped before transfer\n");
-                        return -3;
-                    }
-                    tracePads("qup-reset");
-                    if ((pin[0][kTlmmGpioIoWord] & pin[1][kTlmmGpioIoWord] & 1u) == 0) {
-                        IOLog("NATIVE_TOUCH_SYN: H819 pads low before RUN; stopping\n");
-                        return -3;
-                    }
-                    IOLog("NATIVE_TOUCH_SYN: S3320 page zero begin\n");
-                    if (!pageSelect(0)) {
-                        dump("S3320 page zero failed");
-                        const int reset = qupSetState(0);
-                        IOLog("NATIVE_TOUCH_SYN: H818 page recovery rc=%d\n", reset);
-                        return -5;
-                    }
-                    IOLog("NATIVE_TOUCH_SYN: H818 page write completed\n");
-                    const uint8_t reg = 0xe9;
-                    uint8_t pdt[4] = {};
-                    if (!qupTransfer(&reg, 1, pdt, sizeof pdt)) {
-                        dump("S3320 page zero ACK, PDT read failed");
-                        qupSetState(0);
-                        return -5;
-                    }
-                    IOLog("NATIVE_TOUCH_SYN: S3320 PDT ACK data=%02x%02x%02x%02x\n",
-                        pdt[0], pdt[1], pdt[2], pdt[3]);
+                    pin[0][0] = savedSda;
+                    pin[1][0] = savedScl;
+                    __asm__ volatile("dsb sy" ::: "memory");
+                    IOLog("NATIVE_TOUCH_SYN: H820 weak pull cfg=%08x/%08x first=%08x/%08x final=%08x/%08x\n",
+                        weakSdaConfig, weakSclConfig, firstSda, firstScl, sda, scl);
+                    tracePads("restored");
+                    return -3;
                 }
             }
         }
