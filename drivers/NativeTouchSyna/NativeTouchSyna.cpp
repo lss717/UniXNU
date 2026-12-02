@@ -68,6 +68,7 @@ class NativeTouchSyna : public IOService {
     uint32_t f12Data=0,f12Attn=0x0C;
     uint32_t touchFrames=0,attFrames=0,failStreak=0;
     uint32_t lastCount=0;
+    bool armed=false;
     static void tick(OSObject *,IOTimerEventSource *);
     uint32_t seR(unsigned o){return se[o/4];}
     void seW(unsigned o,uint32_t v){se[o/4]=v;}
@@ -85,6 +86,7 @@ class NativeTouchSyna : public IOService {
     void poll();
 public:
     bool start(IOService *provider) override;
+    bool arm();
     void stop(IOService *provider) override;
 };
 OSDefineMetaClassAndStructors(NativeTouchSyna,IOService)
@@ -201,10 +203,15 @@ void NativeTouchSyna::tick(OSObject *,IOTimerEventSource *){
 
 bool NativeTouchSyna::start(IOService *provider){
     if(!IOService::start(provider))return false;
-    // The header comment promises the boot arg arms EVERYTHING; enforce it here too.
-    // Without cheeseburger-touch=1 the kext stays loaded (layout unchanged) but performs
-    // NO MMIO mapping and NO bringUp() during kext boot - the single-variable H787 probe.
-    {unsigned v=0; if(!PE_parse_boot_argn("cheeseburger-touch",&v,sizeof v)||v!=1){IOLog("NATIVE_TOUCH_SYN: start idle (arg not set)\n"); setProperty("touchStartIdle",1u); return true;}}
+    // H788: kext-boot auto-matching NEVER touches hardware - early bringUp()/MMIO was
+    // convicted for the pre-CDC EDL death by the H782b-vs-H787 pair. The late bsd_init
+    // hook calls arm() explicitly once UFS/USB/clocks are settled.
+    setProperty("touchStartIdle",1u);
+    return true;
+}
+
+bool NativeTouchSyna::arm(){
+    if(armed)return true;
     {IODeviceMemory *mem=IODeviceMemory::withRange(0xc179000ULL,0x1000);
         if(mem){seMap=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
         if(!seMap){IOLog("NATIVE_TOUCH_SYN: SE map failed\n");return false;}
@@ -223,7 +230,8 @@ bool NativeTouchSyna::start(IOService *provider){
     if(rc==0){auto wl=getWorkLoop();timer=IOTimerEventSource::timerEventSource(this,&NativeTouchSyna::tick);
         if(wl&&timer&&wl->addEventSource(timer)==kIOReturnSuccess)timer->setTimeoutMS(200);
         else IOLog("NATIVE_TOUCH_SYN: timer attach failed\n");}
-    return true;
+    armed=true;
+    return rc==0;
 }
 
 void NativeTouchSyna::stop(IOService *provider){
@@ -264,7 +272,9 @@ extern "C" void native_touch_syna_probe(void){
     } else if(hid) IOLog("NATIVE_TOUCH_SYN: hid init failed\n");
     NativeTouchSyna *d=new NativeTouchSyna;
     if(d&&d->init()){
-        if(d->attach(resource)){gTouch=d;if(!d->start(resource)){IOLog("NATIVE_TOUCH_SYN: start failed\n");}}
+        if(d->attach(resource)){gTouch=d;
+            if(!d->start(resource)){IOLog("NATIVE_TOUCH_SYN: start failed\\n");}
+            else if(!d->arm()){IOLog("NATIVE_TOUCH_SYN: arm failed\\n");}}
         else {IOLog("NATIVE_TOUCH_SYN: attach failed\n");d->release();}
     } else if(d) IOLog("NATIVE_TOUCH_SYN: alloc failed\n");
 }
