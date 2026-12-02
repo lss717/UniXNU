@@ -33180,3 +33180,9 @@ Mac main 53466c0 两阶段及 prelink 通过，内核 c1c489cf1d060a2d64bbc31bad
 ## 671 (2026-12-03): TWRP 运行设备树确认 GPIO87/88 配置，暂无电平正对照
 
 本机 16149951 TWRP。I2C@c179000 pinctrl-0/1/2 对应 active 0x1fc、sleep 0x1fd、bitbang 0x1fe。active 和 sleep 都是 gpio87/88、blsp_i2c5、2 mA、bias-disable；bitbang 为同两脚 GPIO、2 mA、bias-pull-up。设备树描述配置目标，未读回硬件状态。TWRP 已绑定 5-0020 S3320 并有 IRQ，但无可用 pinctrl debugfs、已导出的 GPIO87/88 或 /dev/mem；不变更接口权限或配置。DinnerABC 参考含独立读样和上拉观测代码，当前已有工件无对应的 GPIO87/88 原始读值，不能用代码替代正对照。原始运行 DT 记录 logs/h821/twrp-pinctrl-reference.txt。设备留 TWRP，本轮未上机。下一步缺的是已知工作状态下两脚电平，或能独立证明 UniXNU 供电状态的证据；不以同板 mux 匹配代替。
+
+## 672 (2026-12-03): 同板 I2C 路径对照和 bitbang 前置
+
+DinnerABC 参考在确认 XO 配置和两路门控后先将 GPIO87/88 切到 mux3，再操作 GPIO89 reset，配置 GPIO125，随后配置 QUP 和发送单地址页选择/PDT。H818 覆盖同一控制器、同样两个 GCC 门控及 mux3/reset，然后被 PAUSE 的 BUS_ACTIVE 条件拦在 FIFO 前；H819/H821 为单独取证镜像，分别提前停止或仅做 GPIO89。已有日志不能确认参考成功轮与本地有相同预事务电平、供电或 BUS_ACTIVE 值。因此不能把参考继续装 FIFO 当作已证实可忽略当前 BUS_ACTIVE。
+
+OnePlus i2c-msm-v2.c 的 i2c_bitbang 是恢复态，GPIO 仅驱低，通过切输入释放线路，最后恢复 pinctrl active。板级 DT 同样把 bitbang 配成 GPIO 输入上拉。H820 在该输入电气设置下已读到两脚 0/0，尚缺同板可用电平正对照与 UniXNU 电源证据，故不发送 bitbang 地址、不做恢复脉冲、不主动驱高。下一项可判别的取证需要已知工作 Linux 镜像暴露的只读 TLMM/rail 状态，或实际电气测量。当前 TWRP 无现成电平读口；不改权限，不再做空载 RUN。
