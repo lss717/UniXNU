@@ -120,8 +120,27 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
         seW(I2C_M_CLK,clockCtl);
         if((e=qupSetState(3)))return false;
         uint8_t h[4]={TAG_START,wa,uint8_t(nr?0x82u:TAG_WRITE_STOP),uint8_t(nt)};
+        const bool tracePageZero = nt == 2 && nr == 0 && tx[0] == 0xff && tx[1] == 0;
+        uint32_t pausedClock = 0, pausedState = 0, pausedStatus = 0, queuedOp = 0;
+        if (tracePageZero) {
+            pausedClock = seR(I2C_M_CLK);
+            pausedState = seR(QUP_STATE);
+            pausedStatus = seR(I2C_M_STATUS);
+        }
         qupPush(h,4);qupPush(tx,nt);
-        if((e=qupSetState(1)))return false;
+        if (tracePageZero) {
+            queuedOp = seR(QUP_OPERATIONAL);
+        }
+        e=qupSetState(1);
+        if (tracePageZero) {
+            const uint32_t firstStatus = seR(I2C_M_STATUS);
+            const uint32_t firstOp = seR(QUP_OPERATIONAL);
+            const uint32_t firstError = seR(QUP_ERROR_FLAGS);
+            IOLog("NATIVE_TOUCH_SYN: H811 TX pause clk=%08x state=%08x sts=%08x queued=%08x count=%u bytes=%02x%02x%02x%02x%02x%02x run=%d sts=%08x op=%08x err=%08x\n",
+                pausedClock,pausedState,pausedStatus,queuedOp,txLen,
+                h[0],h[1],h[2],h[3],tx[0],tx[1],e,firstStatus,firstOp,firstError);
+        }
+        if(e)return false;
         e=-8;
         for(unsigned ms=0;ms<50;++ms){
             if(qupErrors())return false;
