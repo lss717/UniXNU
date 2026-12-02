@@ -244,10 +244,16 @@ int NativeTouchSyna::bringUp(){
                         IOLog("NATIVE_TOUCH_SYN: S3320 probe skipped clock cfg=%08x\n", config);
                         return -2;
                     }
-                    IOLog("NATIVE_TOUCH_SYN: S3320 pinmux begin\n");
+                    const auto tracePads = [this](const char *phase) {
+                        IOLog("NATIVE_TOUCH_SYN: H819 pads %s cfg87=%08x cfg88=%08x io87=%08x io88=%08x sts=%08x\n",
+                            phase, pin[0][0], pin[1][0], pin[0][kTlmmGpioIoWord],
+                            pin[1][kTlmmGpioIoWord], seR(I2C_M_STATUS));
+                    };
+                    tracePads("firmware");
                     for (unsigned i = 0; i < 2; ++i) {
                         pin[i][0] = (pin[i][0] & ~(0x3cu | 0x200u)) | (3u << 2);
                     }
+                    tracePads("mux");
                     const uint32_t resetConfig = (pin[2][0] & ~(0x3fu | (7u << 6) | 0x200u)) |
                         (3u << 6) | 3u;
                     pin[2][kTlmmGpioIoWord] = 0;
@@ -258,8 +264,14 @@ int NativeTouchSyna::bringUp(){
                     const uint32_t resetLevel = pin[2][kTlmmGpioIoWord] & 1u;
                     IOLog("NATIVE_TOUCH_SYN: S3320 reset=%u sda=%u scl=%u\n",
                         resetLevel, pin[0][kTlmmGpioIoWord] & 1u, pin[1][kTlmmGpioIoWord] & 1u);
+                    tracePads("reset-released");
                     if (!resetLevel || qupInit()) {
                         IOLog("NATIVE_TOUCH_SYN: S3320 probe stopped before transfer\n");
+                        return -3;
+                    }
+                    tracePads("qup-reset");
+                    if ((pin[0][kTlmmGpioIoWord] & pin[1][kTlmmGpioIoWord] & 1u) == 0) {
+                        IOLog("NATIVE_TOUCH_SYN: H819 pads low before RUN; stopping\n");
                         return -3;
                     }
                     IOLog("NATIVE_TOUCH_SYN: S3320 page zero begin\n");
