@@ -202,6 +202,19 @@ int NativeTouchSyna::bringUp(){
     IOLog("NATIVE_TOUCH_SYN: stage=3 reset89 lvl=%u\n",lvl);
     if(!lvl){pin[2][0]=cfg89;dump("reset line stuck");return -3;}
     pin[2][0]=cfg89;
+    // H797 pad electrics (DinnerABC's discriminators): idle levels should be HIGH
+    // on external pull-ups; a driven-high readback of 0 means something on the
+    // bus holds it (unpowered sensor clamping the line).
+    IOLog("NATIVE_TOUCH_SYN: stage=3 pads idle 87=%u 88=%u\n",pin[0][4]&1u,pin[1][4]&1u);
+    {
+        unsigned d0=pin[0][0],d1=pin[1][0];
+        pin[0][0]=(d0&~(0x3fu|(7u<<6)))|(3u<<6)|0x200u;
+        pin[1][0]=(d1&~(0x3fu|(7u<<6)))|(3u<<6)|0x200u;
+        pin[0][4]=2;pin[1][4]=2;busyUs(1000);
+        IOLog("NATIVE_TOUCH_SYN: stage=3 pads drive 87=%u 88=%u\n",pin[0][4]&1u,pin[1][4]&1u);
+        pin[0][4]=0;pin[1][4]=0;pin[0][0]=d0;pin[1][0]=d1;
+    }
+    IOLog("NATIVE_TOUCH_SYN: stage=2 post cfg=%08x status=%08x\n",gcc[0x21024/4],gcc[0x21028/4]);
     // ATTN 125: GPIO input with the recipe's bias bits
     pin[3][0]=(pin[3][0]&~(0x3fu|0x200u))|3u;
     if(qupInit()){dump("qupInit");return -4;}
