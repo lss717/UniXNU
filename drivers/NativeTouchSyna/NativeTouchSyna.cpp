@@ -285,9 +285,9 @@ bool NativeTouchSyna::arm(){
         int rc=bringUp();setProperty("touchAlive",rc==0?1u:0u);
         IOLog("NATIVE_TOUCH_SYN: bringUp rc=%d\n",rc);
         armed=true;return rc==0;}
-    armTimer->setTimeoutMS(60000);
+    armTimer->setTimeoutMS(120000);
     armed=true;
-    IOLog("NATIVE_TOUCH_SYN: armed, bringUp deferred to t=60s\n");
+    IOLog("NATIVE_TOUCH_SYN: armed, bringUp deferred to t=120s\n");
     return true;
 }
 
