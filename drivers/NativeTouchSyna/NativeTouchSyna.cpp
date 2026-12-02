@@ -55,6 +55,8 @@ class NativeTouchSyna : public IOService {
     OSSharedPtr<IOMemoryMap> seMap,gccMap,pinMap[4];
     volatile uint32_t *se=nullptr,*gcc=nullptr,*pin[4]={};
     IOTimerEventSource *timer=nullptr;
+    IOTimerEventSource *armTimer=nullptr;
+    uint32_t hbTicks=0;
     unsigned outFifo=0,inFifo=0,outBlock=0,inBlock=0;
     uint32_t clockCtl=0x300|93;
     uint32_t f12Data=0,f12Attn=0x0C;
@@ -62,6 +64,7 @@ class NativeTouchSyna : public IOService {
     uint32_t lastCount=0;
     bool armed=false;
     static void tick(OSObject *,IOTimerEventSource *);
+    static void armFired(OSObject *,IOTimerEventSource *);
     uint32_t seR(unsigned o){uint32_t x=se[o/4];__asm__ volatile("dmb sy":::"memory");return x;}
     void seW(unsigned o,uint32_t v){se[o/4]=v;__asm__ volatile("dsb sy":::"memory");}
     int qupState(unsigned req,unsigned mask){for(unsigned i=0;i<200;++i){uint32_t v=seR(QUP_STATE);
@@ -200,6 +203,11 @@ int NativeTouchSyna::bringUp(){
 }
 
 void NativeTouchSyna::poll(){
+    // H791 bounded heartbeat: proves the timer (and thus bringUp rc==0) on the
+    // live channels; ~9 lines total, then silence.
+    hbTicks=hbTicks+1;
+    if(hbTicks==1||hbTicks==13||hbTicks==25||hbTicks==38||hbTicks==50||hbTicks==75||hbTicks==100||hbTicks==150||hbTicks==200)
+        IOLog("NATIVE_TOUCH_SYN: alive hb=%u fail=%u\n",hbTicks,failStreak);
     if(!pageSelect(0)){if(failStreak>200)return;++failStreak;return;}
     failStreak=0;
     uint8_t att[2]={0,0};
@@ -257,14 +265,34 @@ bool NativeTouchSyna::arm(){
         if(!pinMap[i]){IOLog("NATIVE_TOUCH_SYN: pin %u map failed\n",gp[i]);return false;}
         pin[i]=reinterpret_cast<volatile uint32_t *>(pinMap[i]->getAddress());}
     IOLog("NATIVE_TOUCH_SYN: windows mapped se=%p\n",(void *)se);
-    int rc=bringUp();
-    setProperty("touchAlive",rc==0?1u:0u);
-    IOLog("NATIVE_TOUCH_SYN: bringUp rc=%d\n",rc);
-    if(rc==0){auto wl=getWorkLoop();timer=IOTimerEventSource::timerEventSource(this,&NativeTouchSyna::tick);
-        if(wl&&timer&&wl->addEventSource(timer)==kIOReturnSuccess)timer->setTimeoutMS(200);
-        else IOLog("NATIVE_TOUCH_SYN: timer attach failed\n");}
+    // H791: defer bringUp to t=60 s. The bsd_init hook runs at ~12 s, before the
+    // CDC console (~26 s) and before the h103 ring writer (~27 s) exist, so every
+    // stage line was screen-only evidence. At 60 s both channels are up and the
+    // full bringUp transcript lands in the live stream and the ring.
+    auto wl=getWorkLoop();
+    armTimer=IOTimerEventSource::timerEventSource(this,&NativeTouchSyna::armFired);
+    if(!(wl&&armTimer&&wl->addEventSource(armTimer)==kIOReturnSuccess)){
+        IOLog("NATIVE_TOUCH_SYN: arm timer attach failed; bringUp inline\n");
+        int rc=bringUp();setProperty("touchAlive",rc==0?1u:0u);
+        IOLog("NATIVE_TOUCH_SYN: bringUp rc=%d\n",rc);
+        armed=true;return rc==0;}
+    armTimer->setTimeoutMS(60000);
     armed=true;
-    return rc==0;
+    IOLog("NATIVE_TOUCH_SYN: armed, bringUp deferred to t=60s\n");
+    return true;
+}
+
+void NativeTouchSyna::armFired(OSObject *,IOTimerEventSource *t){
+    NativeTouchSyna *d=gTouch;
+    if(!d)return;
+    if(t==d->armTimer){d->armTimer=nullptr;}
+    int rc=d->bringUp();
+    d->setProperty("touchAlive",rc==0?1u:0u);
+    IOLog("NATIVE_TOUCH_SYN: bringUp rc=%d\n",rc);
+    if(rc==0){auto wl=d->getWorkLoop();
+        d->timer=IOTimerEventSource::timerEventSource(d,&NativeTouchSyna::tick);
+        if(wl&&d->timer&&wl->addEventSource(d->timer)==kIOReturnSuccess)d->timer->setTimeoutMS(200);
+        else IOLog("NATIVE_TOUCH_SYN: timer attach failed\n");}
 }
 
 void NativeTouchSyna::stop(IOService *provider){
