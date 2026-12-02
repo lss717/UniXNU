@@ -33102,3 +33102,9 @@ Mac main d86f739 首次 Git 拉取中断，HTTP/1.1 重试成功，TREE/C1/Q1/C2
 ## 658 (2026-12-03): H813 持久环及 H814 分频对照
 
 唯一设备在 TWRP。H813 环 boot_id=7786264099，与在线零 TX 行精确匹配；196.232309 s 另有 USB ep3 invalid completion。H814 保留零计数及不装 FIFO，只增加首次 RUN 前对 I2C_M_CLK 的读取、同一分频值预写与回读。主线 Linux QUP v2 在 RUN 后写分频，未证明 RESET 状态写入生效，因此回读及 RUN 快照均需实测。
+
+## 659 (2026-12-03): H814 提前写入分频仍出现首次 RUN 错误
+
+Mac f51adf9 两阶段及 prelink 成功。H814 镜像 SHA256 b3aa0b2ea932229e1e2288d976dcfb563d3ed313d59227c2e2135a300bc650df，尺寸、段表、FAT 位置与 H813 一致。首次 RUN 前 I2C_M_CLK 从 0 写入并回读 0x35d；零 TX、未装 FIFO，init/config=0x0c000000，首次 RUN 后、写时钟后和 PAUSE 均为 0x001121c4。提前编程能回读，但未消除错误。下一对照优先记录同一首次 RUN 前后 QUP 总线状态与 TLMM 输入采样，不据分频回读推实际 SCL 波形。
+
+01:07:28 COM8 UXC1 424711，内核 1540.813549 s ACK，1540.834835 s 执行重启。Android 后进 TWRP，首拉中断，重试成功，boot_id: 29585352228，与串口重启行逐时戳吻合；早期结果取自在线 raw。留 TWRP。
