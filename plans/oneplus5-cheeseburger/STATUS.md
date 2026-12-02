@@ -33186,3 +33186,9 @@ Mac main 53466c0 两阶段及 prelink 通过，内核 c1c489cf1d060a2d64bbc31bad
 DinnerABC 参考在确认 XO 配置和两路门控后先将 GPIO87/88 切到 mux3，再操作 GPIO89 reset，配置 GPIO125，随后配置 QUP 和发送单地址页选择/PDT。H818 覆盖同一控制器、同样两个 GCC 门控及 mux3/reset，然后被 PAUSE 的 BUS_ACTIVE 条件拦在 FIFO 前；H819/H821 为单独取证镜像，分别提前停止或仅做 GPIO89。已有日志不能确认参考成功轮与本地有相同预事务电平、供电或 BUS_ACTIVE 值。因此不能把参考继续装 FIFO 当作已证实可忽略当前 BUS_ACTIVE。
 
 OnePlus i2c-msm-v2.c 的 i2c_bitbang 是恢复态，GPIO 仅驱低，通过切输入释放线路，最后恢复 pinctrl active。板级 DT 同样把 bitbang 配成 GPIO 输入上拉。H820 在该输入电气设置下已读到两脚 0/0，尚缺同板可用电平正对照与 UniXNU 电源证据，故不发送 bitbang 地址、不做恢复脉冲、不主动驱高。下一项可判别的取证需要已知工作 Linux 镜像暴露的只读 TLMM/rail 状态，或实际电气测量。当前 TWRP 无现成电平读口；不改权限，不再做空载 RUN。
+
+## 673 (2026-12-03): RPM 投票与 TLMM 供电取证审计
+
+本地 UniXNU2 / UniXNU-cheeseburger 的驱动和板配置未查到 ldoa:6/28 的 RPM/SMD 投票；构建服务器 EDK2 主仓 da88924 的已检索 C/H/DTS/DTSI 同样无匹配。该结果不覆盖闭源 ABL、RPM 本体或预编译固件，也不能排除预启动遗留投票。当前未确认 UniXNU 下 RPM 传输、有效 vote 或实际供电。H821 的 GPIO89 正对照不证明 GPIO87/88 的 IO 域或 pad 所有权。
+
+DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文档该轮触摸仍待验；不能将其入口外推到后续成功轮，成功工件的前置电源状态未知。现有 TWRP sysfs 能确认 Linux 下的软件 enable/电压设置，不能证明 UniXNU 首次 RUN 的物理电压。最直接的对照是在确认板级测点后，用高阻表或示波器分别记录同机 TWRP 与 H821（或等效只读取证镜像）下 L6/L28 输出及 SDA/SCL 静态/启动时序，以日志和复位阶段为锚。没有确认测点前不探测未知引脚。设备仍留 TWRP。
