@@ -33082,3 +33082,13 @@ Mac main d382ed3 两阶段构建和 prelink 成功。内核 b2cb055427c1c94f7d78
 23:49:00 临时启动，23:50:24 COM8。102.495528 s H811 TX：PAUSE clk=35d state=1f sts=001121c4，首次 FIFO 写之前错误掩码已为 c4；queued op=90，count=6，bytes=81 40 83 02 ff 00；返回 RUN 成功，但 sts=001321c4 op=90 err=0，nack=0。Linux QUP v2 驱动同样采用 RUN 写时钟、PAUSE 装 FIFO、RUN 的大顺序。现有最早快照在进入 PAUSE 后，下一轮从 qupInit 后、首次 RUN、写 clockCtl 后到 PAUSE 逐点取样，区分旧状态和本次产生的错误；暂不改变标签。
 
 23:51:38 UXC1 424708 ACK 后正常重启，进入 TWRP。首次只读提取因 ADB 重枚举失败，复核后重试成功，环 boot_id=3019285037，逐时戳命中 H811 TX。设备保留 TWRP。
+
+## 655 (2026-12-03): H812 已上机，CDC 在诊断前停流
+
+Mac main b98fb40 两阶段及 prelink 通过，最终内核 57b03a735f57304c9fa6689eeda5f6c37e60ebd0e9bb6a0e5d3b9d6858c2817c，沿 H811 尺寸、段表和 FAT 0x193c00，内核外逐字节一致。镜像 SHA256 84ce2f4263a9c5c2704408c6e2c0e37fc8ea1410594d93a023c3d70c65a3b2ef。00:02:44 fastboot boot，00:02:57 成功，00:04:08 COM8，00:05:52 有界监视结束。仅 422 B，四条 EP0 日志到 91.279514 s；无 H812 pre-FIFO，并非探针未执行的证据。COM8 仍枚举，ADB/Fastboot 无设备，未见 900E/9008。一次 UXC1 收尾尝试未取得 FRAME_SENT 或 ACK，未重复。待进 TWRP 先取同轮持久环。
+
+## 656 (2026-12-03): H812 持久环确认首次 RUN 即出现 QUP 错误
+
+本机唯一 16149951 recovery，只读提取 logs/h812/ring-twrp.{bin,txt}。boot_id=8012633540，91.279514 s EP0 行与 CDC 原始流匹配。91.474117 s USB fault=1，内核后续运行到至少 417.291298 s，故 CDC 停流没有阻止本轮探针执行。
+
+102.752549 s H812 pre-FIFO：init=0c000000 config=0c000000 run=001121c4 clock=001121c4 pause=001121c4。掩码 0x038000fc 下前两项均为 0，首次 RUN 后已为 0xc4，早于 I2C_M_CLK 写入和 FIFO。之后 102.848992 s 主控错误 sts=001321c4 nack=0。该采样只定位到 RUN 转换区间，暂不能区分启动态无有效分频与非零计数下空 FIFO 的影响。下一对照在首次 RUN 前保持 TX 计数为零，进入 PAUSE 后再按 VERIFY/RUN 条件核对计数和 FIFO 装填行为，先离线核该计数写入前置条件。H812 已完成取证，无需原样重跑，设备留 TWRP。
