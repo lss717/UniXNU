@@ -178,10 +178,11 @@ int NativeTouchSyna::bringUp(){
     // BLSP1_QUP5), so I2C_SCLK has no clock and no SCL ever leaves the pad.
     // Do what the common clock framework does at clk_prepare: parent the RCG on
     // XO (src=1) with UPDATE, wait for src_ready, THEN enable the branches.
-    // H794: on this RCG generation the SRC field is CMD bits [10:8] (the H793
-    // write put 1 in bit 0 - a reserved field - so src stayed 0, UPDATE never
-    // completed, and status read 0). XO is parent index 1 -> 1<<8.
-    gcc[0x21020/4]=(1u<<28)|(1u<<8);
+    // H794: on this RCG generation the SRC field is CMD bits [10:8].
+    // H796: mainline gcc_parent_map_1 maps P_XO to SRC code 0 (GPLL0 is 1) -
+    // H795's 1<<8 selected an unsourced PLL, which is why UPDATE stuck with
+    // status=0. XO is code 0: the update is just the bit, src field stays 0.
+    gcc[0x21020/4]=(1u<<28);
     for(unsigned i=0;i<400;i++){if(((gcc[0x21028/4]>>8)&0xfu)==1)break;busyUs(10);}
     IOLog("NATIVE_TOUCH_SYN: stage=2 rcgr=%08x status=%08x\n",gcc[0x21020/4],gcc[0x21028/4]);
     gcc[0x52004/4]=gcc[0x52004/4]|(1u<<17);
