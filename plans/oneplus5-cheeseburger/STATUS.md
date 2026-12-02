@@ -33068,3 +33068,9 @@ Mac main 8daffd0 两阶段构建与 prelink 成功。内核 167f69a05d562a471c8c
 Mac main be9383e 两阶段构建和 prelink 完成。内核 79ceb64c5a366078a8982227cf8b1837378d7c2b768b5f9aae9233beb3ede825，尺寸、段表、FAT 落点与 H808 一致，内核外字节一致；镜像 SHA256 703da4081df3c987be73f5ee514aff7928245a89664b4f679550df4da4cae2ca。
 
 23:12:37 临时启动，23:14:01 COM8。102.621467 s QUP=20070000，102.752479 s reset=1 sda=1 scl=1，102.784442 s 发起 page zero，102.815803 s 失败 cfg=287 state=1d io=c0a5 op=90 err=0 sts=132100，未读到 PDT。暂不将失败定性为传感器 NACK；需按实际 QUP 传输分支核对 status 位、tag/FIFO、完成和超时条件，对照同机型实现。144 连续 CRC 正常帧，尾 135.529427 s，无 900E。23:15:15 UXC1 424706 ACK 并正常重启到 Android，随后进 TWRP；只读环 boot_id=3028671138 与 page zero 行逐时戳一致，设备留 TWRP。
+
+## 653 (2026-12-02): H810 捕获清除前的 QUP 主控错误
+
+Mac main ce07a2f 两阶段构建和 prelink 成功。内核 5e634eab86a1115bc234e7ab786753827687a632a08c2089068ab290482f4bd4；保持 H809 尺寸、Mach-O 段表、FAT 位置和内核外字节，最终镜像 SHA256 7af07182a7ae920788f696e7ed44a69f416ec3b8780346c542d5013b06b82281。修复 TX/RX 轮询将未完成状态误清零，记录 W1C 清除前的主控错误。
+
+23:28:56 临时启动，23:30:20 COM8。102.496639 s page zero begin，102.496673 s sts=001321c4 err=0 nack=0；错误掩码所得 0xc4（bits 2/6/7），符合主线 Linux i2c-qup.c 的错误掩码，NACK bit3 未置。具体位语义与首个失败条件尚未定位；H809 后置快照 00132100 丢失了清除前字段。151 连续 CRC 正常帧，尾部 131.405078 s，无 900E。23:31:42 UXC1 424707 ACK 后正常重启并进 TWRP；只读环 boot_id=3008705969，与同轮错误行时间戳一致。下一轮优先核对首笔 TX 的时钟配置、标签和 RUN/PAUSE 时序，保持硬件与 HID 配置。
