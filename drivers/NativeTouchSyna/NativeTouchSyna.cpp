@@ -42,6 +42,7 @@ enum : uint32_t { QP_CONFIG=0x207u, QP_NO_INPUT=0x80u, QP_IO_REPACK=0xC000u, QP_
     QP_STATUS_NACK=0x8u, QP_STATUS_MASK=0x38000fcu, QP_STATUS_BUSY=0x100u };
 enum : uint32_t { TAG_START=0x81,TAG_WRITE_STOP=0x83,TAG_READ_STOP=0x87 };
 static const uint32_t kSlave=0x20;
+static constexpr unsigned kTlmmGpioIoWord = 0x04 / sizeof(uint32_t);
 
 static void busyUs(uint64_t us){uint64_t t0,t;
     __asm__ volatile("isb\n\tmrs %0, cntpct_el0":"=r"(t0));
@@ -126,9 +127,9 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
                 seW(I2C_M_STATUS, before & QP_STATUS_MASK);
             }
             const uint32_t after = seR(I2C_M_STATUS);
-            IOLog("NATIVE_TOUCH_SYN: H817 page arm state=%08x clk=%08x count=%u sts=%08x->%08x sda=%u scl=%u\n",
+            IOLog("NATIVE_TOUCH_SYN: H818 page arm state=%08x clk=%08x count=%u sts=%08x->%08x sda=%u scl=%u\n",
                 seR(QUP_STATE), seR(I2C_M_CLK), seR(QUP_MX_DATA_WR_COUNT),
-                before, after, pin[0][4] & 1u, pin[1][4] & 1u);
+                before, after, pin[0][kTlmmGpioIoWord] & 1u, pin[1][kTlmmGpioIoWord] & 1u);
             if ((after & (QP_STATUS_MASK | QP_STATUS_BUSY)) || seR(I2C_M_CLK) != clockCtl ||
                 seR(QUP_MX_DATA_WR_COUNT) != txLen || (seR(QUP_ERROR_FLAGS) & 0x7cu)) {
                 return false;
@@ -249,14 +250,14 @@ int NativeTouchSyna::bringUp(){
                     }
                     const uint32_t resetConfig = (pin[2][0] & ~(0x3fu | (7u << 6) | 0x200u)) |
                         (3u << 6) | 3u;
-                    pin[2][4] = 0;
+                    pin[2][kTlmmGpioIoWord] = 0;
                     pin[2][0] = resetConfig | 0x200u;
                     busyUs(2000);
-                    pin[2][4] = 2;
+                    pin[2][kTlmmGpioIoWord] = 2;
                     busyUs(50000);
-                    const uint32_t resetLevel = pin[2][4] & 1u;
+                    const uint32_t resetLevel = pin[2][kTlmmGpioIoWord] & 1u;
                     IOLog("NATIVE_TOUCH_SYN: S3320 reset=%u sda=%u scl=%u\n",
-                        resetLevel, pin[0][4] & 1u, pin[1][4] & 1u);
+                        resetLevel, pin[0][kTlmmGpioIoWord] & 1u, pin[1][kTlmmGpioIoWord] & 1u);
                     if (!resetLevel || qupInit()) {
                         IOLog("NATIVE_TOUCH_SYN: S3320 probe stopped before transfer\n");
                         return -3;
@@ -265,10 +266,10 @@ int NativeTouchSyna::bringUp(){
                     if (!pageSelect(0)) {
                         dump("S3320 page zero failed");
                         const int reset = qupSetState(0);
-                        IOLog("NATIVE_TOUCH_SYN: H817 page recovery rc=%d\n", reset);
+                        IOLog("NATIVE_TOUCH_SYN: H818 page recovery rc=%d\n", reset);
                         return -5;
                     }
-                    IOLog("NATIVE_TOUCH_SYN: H817 page write completed\n");
+                    IOLog("NATIVE_TOUCH_SYN: H818 page write completed\n");
                     const uint8_t reg = 0xe9;
                     uint8_t pdt[4] = {};
                     if (!qupTransfer(&reg, 1, pdt, sizeof pdt)) {
@@ -306,23 +307,23 @@ int NativeTouchSyna::bringUp(){
     for(unsigned p=0;p<2;++p)pin[p][0]=(pin[p][0]&~(0x3cu|0x200u))|(3u<<2);
     // RESET 89: drive low, release with pull, wait for the line (proven sequence)
     unsigned cfg89=(pin[2][0]&~(0x3fu|(7u<<6)|0x200u))|(3u<<6)|3u;
-    pin[2][4]=0;busyUs(2000);
+    pin[2][kTlmmGpioIoWord]=0;busyUs(2000);
     pin[2][0]=cfg89|0x200u;busyUs(50000);
-    uint32_t lvl=pin[2][4]&1u;
+    uint32_t lvl=pin[2][kTlmmGpioIoWord]&1u;
     IOLog("NATIVE_TOUCH_SYN: stage=3 reset89 lvl=%u\n",lvl);
     if(!lvl){pin[2][0]=cfg89;dump("reset line stuck");return -3;}
     pin[2][0]=cfg89;
     // H797 pad electrics (DinnerABC's discriminators): idle levels should be HIGH
     // on external pull-ups; a driven-high readback of 0 means something on the
     // bus holds it (unpowered sensor clamping the line).
-    IOLog("NATIVE_TOUCH_SYN: stage=3 pads idle 87=%u 88=%u\n",pin[0][4]&1u,pin[1][4]&1u);
+    IOLog("NATIVE_TOUCH_SYN: stage=3 pads idle 87=%u 88=%u\n",pin[0][kTlmmGpioIoWord]&1u,pin[1][kTlmmGpioIoWord]&1u);
     {
         unsigned d0=pin[0][0],d1=pin[1][0];
         pin[0][0]=(d0&~(0x3fu|(7u<<6)))|(3u<<6)|0x200u;
         pin[1][0]=(d1&~(0x3fu|(7u<<6)))|(3u<<6)|0x200u;
-        pin[0][4]=2;pin[1][4]=2;busyUs(1000);
-        IOLog("NATIVE_TOUCH_SYN: stage=3 pads drive 87=%u 88=%u\n",pin[0][4]&1u,pin[1][4]&1u);
-        pin[0][4]=0;pin[1][4]=0;pin[0][0]=d0;pin[1][0]=d1;
+        pin[0][kTlmmGpioIoWord]=2;pin[1][kTlmmGpioIoWord]=2;busyUs(1000);
+        IOLog("NATIVE_TOUCH_SYN: stage=3 pads drive 87=%u 88=%u\n",pin[0][kTlmmGpioIoWord]&1u,pin[1][kTlmmGpioIoWord]&1u);
+        pin[0][kTlmmGpioIoWord]=0;pin[1][kTlmmGpioIoWord]=0;pin[0][0]=d0;pin[1][0]=d1;
     }
     IOLog("NATIVE_TOUCH_SYN: stage=2 post cfg=%08x status=%08x\n",gcc[0x21024/4],gcc[0x21028/4]);
     // ATTN 125: GPIO input with the recipe's bias bits
