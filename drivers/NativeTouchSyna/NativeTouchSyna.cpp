@@ -56,6 +56,7 @@ class NativeTouchSyna : public IOService {
     volatile uint32_t *se=nullptr,*gcc=nullptr,*pin[4]={};
     IOTimerEventSource *timer=nullptr;
     IOTimerEventSource *armTimer=nullptr;
+    IOWorkLoop *ownWl=nullptr;   // H791b: this IOService has no loop before start(); we own ours
     uint32_t hbTicks=0;
     unsigned outFifo=0,inFifo=0,outBlock=0,inBlock=0;
     uint32_t clockCtl=0x300|93;
@@ -270,16 +271,12 @@ bool NativeTouchSyna::arm(){
     // (observed: H791 reached kernel 231 s with no bringUp transcript at all).
     // Create and install our own workloop here; start() keeps it (IOService::start
     // only creates one when none exists) and both timers then have a real loop.
-    if(!getWorkLoop()){
-        IOWorkLoop *wl0=IOWorkLoop::workLoop();
-        if(!wl0){IOLog("NATIVE_TOUCH_SYN: workloop create failed\n");return false;}
-        setWorkLoop(wl0);wl0->release();
-        if(!getWorkLoop()){IOLog("NATIVE_TOUCH_SYN: workloop install failed\n");return false;}}
+    if(!getWorkLoop()&&!ownWl){ownWl=IOWorkLoop::workLoop();}
     // H791: defer bringUp to t=60 s. The bsd_init hook runs at ~12 s, before the
     // CDC console (~26 s) and before the h103 ring writer (~27 s) exist, so every
     // stage line was screen-only evidence. At 60 s both channels are up and the
     // full bringUp transcript lands in the live stream and the ring.
-    auto wl=getWorkLoop();
+    IOWorkLoop *wl=getWorkLoop();if(!wl)wl=ownWl;
     armTimer=IOTimerEventSource::timerEventSource(this,&NativeTouchSyna::armFired);
     if(!(wl&&armTimer&&wl->addEventSource(armTimer)==kIOReturnSuccess)){
         IOLog("NATIVE_TOUCH_SYN: arm timer attach failed; bringUp inline\n");
@@ -299,14 +296,16 @@ void NativeTouchSyna::armFired(OSObject *,IOTimerEventSource *t){
     int rc=d->bringUp();
     d->setProperty("touchAlive",rc==0?1u:0u);
     IOLog("NATIVE_TOUCH_SYN: bringUp rc=%d\n",rc);
-    if(rc==0){auto wl=d->getWorkLoop();
+    if(rc==0){IOWorkLoop *wl=d->getWorkLoop();if(!wl)wl=d->ownWl;
         d->timer=IOTimerEventSource::timerEventSource(d,&NativeTouchSyna::tick);
         if(wl&&d->timer&&wl->addEventSource(d->timer)==kIOReturnSuccess)d->timer->setTimeoutMS(200);
         else IOLog("NATIVE_TOUCH_SYN: timer attach failed\n");}
 }
 
 void NativeTouchSyna::stop(IOService *provider){
-    if(timer){if(auto wl=getWorkLoop())wl->removeEventSource(timer);OSSafeReleaseNULL(timer);}
+    if(timer){IOWorkLoop *wl=getWorkLoop();if(!wl)wl=ownWl;if(wl)wl->removeEventSource(timer);OSSafeReleaseNULL(timer);}
+    if(armTimer){IOWorkLoop *wl=getWorkLoop();if(!wl)wl=ownWl;if(wl)wl->removeEventSource(armTimer);OSSafeReleaseNULL(armTimer);}
+    if(ownWl){ownWl->release();ownWl=nullptr;}
     IOService::stop(provider);
 }
 
