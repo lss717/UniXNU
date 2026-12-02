@@ -244,39 +244,26 @@ int NativeTouchSyna::bringUp(){
                         IOLog("NATIVE_TOUCH_SYN: S3320 probe skipped clock cfg=%08x\n", config);
                         return -2;
                     }
+                    constexpr uint32_t outputEnable = 1u << 9;
+                    const uint32_t resetConfig = (pin[2][0] & ~(0x3fu | (7u << 6) | outputEnable)) |
+                        (3u << 6) | 3u;
                     const auto tracePads = [this](const char *phase) {
-                        IOLog("NATIVE_TOUCH_SYN: H820 pads %s cfg87=%08x cfg88=%08x io87=%08x io88=%08x sts=%08x\n",
-                            phase, pin[0][0], pin[1][0], pin[0][kTlmmGpioIoWord],
-                            pin[1][kTlmmGpioIoWord], seR(I2C_M_STATUS));
+                        const uint32_t resetIo = pin[2][kTlmmGpioIoWord];
+                        const uint32_t sda = pin[0][kTlmmGpioIoWord];
+                        const uint32_t scl = pin[1][kTlmmGpioIoWord];
+                        const uint32_t status = seR(I2C_M_STATUS);
+                        IOLog("NATIVE_TOUCH_SYN: H821 reset %s cfg89=%08x latch=%u in89=%u cfg87=%08x cfg88=%08x in87=%u in88=%u qup=%08x\n",
+                            phase, pin[2][0], (resetIo >> 1) & 1u, resetIo & 1u,
+                            pin[0][0], pin[1][0], sda & 1u, scl & 1u, status);
                     };
-                    const uint32_t savedSda = pin[0][0];
-                    const uint32_t savedScl = pin[1][0];
-                    tracePads("firmware");
-                    constexpr uint32_t gpioInputMask = 0x3fu | 0x200u;
-                    constexpr uint32_t pullUp = 3u;
-                    pin[0][0] = (savedSda & ~gpioInputMask) | pullUp;
-                    pin[1][0] = (savedScl & ~gpioInputMask) | pullUp;
-                    __asm__ volatile("dsb sy" ::: "memory");
-                    const uint32_t weakSdaConfig = pin[0][0];
-                    const uint32_t weakSclConfig = pin[1][0];
-                    const uint32_t firstSda = pin[0][kTlmmGpioIoWord];
-                    const uint32_t firstScl = pin[1][kTlmmGpioIoWord];
-                    uint64_t start, now, rate;
-                    __asm__ volatile("mrs %0, cntpct_el0" : "=r"(start));
-                    __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(rate));
-                    uint32_t sda = firstSda, scl = firstScl;
-                    while (((sda & scl) & 1u) == 0) {
-                        __asm__ volatile("isb\n\tmrs %0, cntpct_el0" : "=r"(now));
-                        if (now - start >= rate / 1000) break;
-                        sda = pin[0][kTlmmGpioIoWord];
-                        scl = pin[1][kTlmmGpioIoWord];
-                    }
-                    pin[0][0] = savedSda;
-                    pin[1][0] = savedScl;
-                    __asm__ volatile("dsb sy" ::: "memory");
-                    IOLog("NATIVE_TOUCH_SYN: H820 weak pull cfg=%08x/%08x first=%08x/%08x final=%08x/%08x\n",
-                        weakSdaConfig, weakSclConfig, firstSda, firstScl, sda, scl);
-                    tracePads("restored");
+                    tracePads("before");
+                    pin[2][kTlmmGpioIoWord] = 0;
+                    pin[2][0] = resetConfig | outputEnable;
+                    busyUs(2000);
+                    tracePads("low");
+                    pin[2][kTlmmGpioIoWord] = 2;
+                    busyUs(50000);
+                    tracePads("high");
                     return -3;
                 }
             }
