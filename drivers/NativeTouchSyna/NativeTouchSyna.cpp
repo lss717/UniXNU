@@ -201,6 +201,10 @@ void NativeTouchSyna::tick(OSObject *,IOTimerEventSource *){
 
 bool NativeTouchSyna::start(IOService *provider){
     if(!IOService::start(provider))return false;
+    // The header comment promises the boot arg arms EVERYTHING; enforce it here too.
+    // Without cheeseburger-touch=1 the kext stays loaded (layout unchanged) but performs
+    // NO MMIO mapping and NO bringUp() during kext boot - the single-variable H787 probe.
+    {unsigned v=0; if(!PE_parse_boot_argn("cheeseburger-touch",&v,sizeof v)||v!=1){IOLog("NATIVE_TOUCH_SYN: start idle (arg not set)\n"); setProperty("touchStartIdle",1u); return true;}}
     {IODeviceMemory *mem=IODeviceMemory::withRange(0xc179000ULL,0x1000);
         if(mem){seMap=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
         if(!seMap){IOLog("NATIVE_TOUCH_SYN: SE map failed\n");return false;}
