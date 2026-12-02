@@ -33092,3 +33092,9 @@ Mac main b98fb40 两阶段及 prelink 通过，最终内核 57b03a735f57304c9fa6
 本机唯一 16149951 recovery，只读提取 logs/h812/ring-twrp.{bin,txt}。boot_id=8012633540，91.279514 s EP0 行与 CDC 原始流匹配。91.474117 s USB fault=1，内核后续运行到至少 417.291298 s，故 CDC 停流没有阻止本轮探针执行。
 
 102.752549 s H812 pre-FIFO：init=0c000000 config=0c000000 run=001121c4 clock=001121c4 pause=001121c4。掩码 0x038000fc 下前两项均为 0，首次 RUN 后已为 0xc4，早于 I2C_M_CLK 写入和 FIFO。之后 102.848992 s 主控错误 sts=001321c4 nack=0。该采样只定位到 RUN 转换区间，暂不能区分启动态无有效分频与非零计数下空 FIFO 的影响。下一对照在首次 RUN 前保持 TX 计数为零，进入 PAUSE 后再按 VERIFY/RUN 条件核对计数和 FIFO 装填行为，先离线核该计数写入前置条件。H812 已完成取证，无需原样重跑，设备留 TWRP。
+
+## 657 (2026-12-03): H813 首次 RUN 时零 TX 计数仍见 0xc4
+
+Mac main d86f739 首次 Git 拉取中断，HTTP/1.1 重试成功，TREE/C1/Q1/C2/Q2 全通过。内核 ca69345d94cb30fa3908cef2c490a65d54bf2b1352fc09a368e8956b3456364b；H813-boot.img SHA256 cd0228aa7ef857527b7de4596200daf451eba7b4d6fc3baebc573a2c7cb49e95，段表、尺寸与 FAT 落点等同 H812，内核外字节一致。
+
+00:26:27 临时启动，00:27:51 COM8。现场 H813 zero TX init=0c000000 config=0c000000 run=001121c4 clock=001121c4 pause=001121c4 clk=0000035d state=0000001f。只保持 TX 计数零并在 PAUSE 后返回 RESET，未装 FIFO；首次 RUN 仍产生 c4。非零计数不是产生该错误的必要条件，下一步核对初始 RUN 前 I2C_M_CLK 实际值与可写状态，以及空总线的状态来源。采集 33306 B 并有后续日志。收尾一次 UXC1 尝试未确认发出或 ACK，终止卡住的主机进程；COM8 仍枚举，ADB/Fastboot 无设备，未见 900E。持久环待 TWRP。
