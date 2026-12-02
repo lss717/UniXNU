@@ -272,7 +272,7 @@ bool NativeTouchSyna::arm(){
     // Create and install our own workloop here; start() keeps it (IOService::start
     // only creates one when none exists) and both timers then have a real loop.
     if(!getWorkLoop()&&!ownWl){ownWl=IOWorkLoop::workLoop();}
-    // H791: defer bringUp to t=60 s. The bsd_init hook runs at ~12 s, before the
+    // H792: defer bringUp to t=78 s (CDC is up ~66-72 s; the flaky pump-fault window\n    // 89-99 s has not started yet; the 8 MB ring window evicts early rows on long\n    // boots, so the live stream at 78 s is the reliable transcript channel). The bsd_init hook runs at ~12 s, before the
     // CDC console (~26 s) and before the h103 ring writer (~27 s) exist, so every
     // stage line was screen-only evidence. At 60 s both channels are up and the
     // full bringUp transcript lands in the live stream and the ring.
@@ -283,9 +283,9 @@ bool NativeTouchSyna::arm(){
         int rc=bringUp();setProperty("touchAlive",rc==0?1u:0u);
         IOLog("NATIVE_TOUCH_SYN: bringUp rc=%d\n",rc);
         armed=true;return rc==0;}
-    armTimer->setTimeoutMS(120000);
+    armTimer->setTimeoutMS(78000);
     armed=true;
-    IOLog("NATIVE_TOUCH_SYN: armed, bringUp deferred to t=120s\n");
+    IOLog("NATIVE_TOUCH_SYN: armed, bringUp deferred to t=78s\n");
     return true;
 }
 
