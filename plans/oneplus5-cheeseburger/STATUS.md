@@ -33074,3 +33074,11 @@ Mac main be9383e 两阶段构建和 prelink 完成。内核 79ceb64c5a366078a898
 Mac main ce07a2f 两阶段构建和 prelink 成功。内核 5e634eab86a1115bc234e7ab786753827687a632a08c2089068ab290482f4bd4；保持 H809 尺寸、Mach-O 段表、FAT 位置和内核外字节，最终镜像 SHA256 7af07182a7ae920788f696e7ed44a69f416ec3b8780346c542d5013b06b82281。修复 TX/RX 轮询将未完成状态误清零，记录 W1C 清除前的主控错误。
 
 23:28:56 临时启动，23:30:20 COM8。102.496639 s page zero begin，102.496673 s sts=001321c4 err=0 nack=0；错误掩码所得 0xc4（bits 2/6/7），符合主线 Linux i2c-qup.c 的错误掩码，NACK bit3 未置。具体位语义与首个失败条件尚未定位；H809 后置快照 00132100 丢失了清除前字段。151 连续 CRC 正常帧，尾部 131.405078 s，无 900E。23:31:42 UXC1 424707 ACK 后正常重启并进 TWRP；只读环 boot_id=3008705969，与同轮错误行时间戳一致。下一轮优先核对首笔 TX 的时钟配置、标签和 RUN/PAUSE 时序，保持硬件与 HID 配置。
+
+## 654 (2026-12-02): H811 页选择错误在 FIFO 写入前已置位
+
+Mac main d382ed3 两阶段构建和 prelink 成功。内核 b2cb055427c1c94f7d7859a95cfe10b714c928fac78fad055e85630aebde0747；段表、FAT 落点、尺寸与 H810 一致，内核外逐字节相同。镜像 SHA256 ea621ef6150f029e5cc708260811aa67940d075429ea9a608d7304ee37748c27。
+
+23:49:00 临时启动，23:50:24 COM8。102.495528 s H811 TX：PAUSE clk=35d state=1f sts=001121c4，首次 FIFO 写之前错误掩码已为 c4；queued op=90，count=6，bytes=81 40 83 02 ff 00；返回 RUN 成功，但 sts=001321c4 op=90 err=0，nack=0。Linux QUP v2 驱动同样采用 RUN 写时钟、PAUSE 装 FIFO、RUN 的大顺序。现有最早快照在进入 PAUSE 后，下一轮从 qupInit 后、首次 RUN、写 clockCtl 后到 PAUSE 逐点取样，区分旧状态和本次产生的错误；暂不改变标签。
+
+23:51:38 UXC1 424708 ACK 后正常重启，进入 TWRP。首次只读提取因 ADB 重枚举失败，复核后重试成功，环 boot_id=3019285037，逐时戳命中 H811 TX。设备保留 TWRP。
