@@ -85,7 +85,7 @@ class NativeTouchSyna : public IOService {
     void qupPush(const uint8_t *p,unsigned n){for(unsigned i=0;i<n;i+=4){uint32_t w=0;
         for(unsigned k=0;k<4&&i+k<n;++k)w|=uint32_t(p[i+k])<<(8*k);seW(QUP_OUT_FIFO,w);}}
     int qupErrors(){uint32_t st=seR(I2C_M_STATUS),er=seR(QUP_ERROR_FLAGS);
-        if(st&QP_STATUS_MASK){seW(I2C_M_STATUS,st&QP_STATUS_MASK);return (st&QP_STATUS_NACK)?-6:-7;}
+        if(st&QP_STATUS_MASK){IOLog("NATIVE_TOUCH_SYN: QUP master error sts=%08x err=%08x nack=%u\n",st,er,(st&QP_STATUS_NACK)?1u:0u);seW(I2C_M_STATUS,st&QP_STATUS_MASK);return (st&QP_STATUS_NACK)?-6:-7;}
         if(er&0x7cu){seW(QUP_ERROR_FLAGS,er&0x7cu);return -7;}return 0;}
     void dump(const char *why){IOLog("NATIVE_TOUCH_SYN: %s cfg=%08x state=%08x io=%08x op=%08x err=%08x sts=%08x\n",
         why,seR(QUP_CONFIG),seR(QUP_STATE),seR(QUP_IO_MODES),seR(QUP_OPERATIONAL),seR(QUP_ERROR_FLAGS),seR(I2C_M_STATUS));}
@@ -124,12 +124,12 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
         if((e=qupSetState(1)))return false;
         e=-8;
         for(unsigned ms=0;ms<50;++ms){
-            if((e=qupErrors()))return false;
+            if(qupErrors())return false;
             uint32_t op=seR(QUP_OPERATIONAL);
             if(op&QP_OP_OUT_SVC)seW(QUP_OPERATIONAL,QP_OP_OUT_SVC);
             if(op&QP_OP_OUT_DONE){seW(QUP_OPERATIONAL,QP_OP_OUT_DONE);e=0;break;}
             busyUs(1000);}
-        if(e)return false;
+        if(e){dump("QUP TX completion timeout");return false;}
         if(nr&&(e=qupSetState(3)))return false;
     }
     if(nr){
@@ -146,7 +146,7 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
         if((e=qupSetState(1)))return false;
         unsigned got=0,skip=2,stream=rxLen,used=0;e=-8;
         for(unsigned ms=0;ms<100;++ms){
-            if((e=qupErrors()))return false;
+            if(qupErrors())return false;
             uint32_t op=seR(QUP_OPERATIONAL);
             if(op&QP_OP_OUT_SVC)seW(QUP_OPERATIONAL,QP_OP_OUT_SVC);
             bool have=rxBlk?((op&QP_OP_IN_BLK_REQ)!=0):((op&QP_OP_IN_SVC)!=0);
@@ -163,7 +163,7 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
         if(e)return false;
     }
     for(unsigned i=0;i<2000&&(seR(I2C_M_STATUS)&QP_STATUS_BUSY);++i)busyUs(10);
-    if(seR(I2C_M_STATUS)&QP_STATUS_BUSY)return false;
+    if(seR(I2C_M_STATUS)&QP_STATUS_BUSY){dump("QUP bus idle timeout");return false;}
     qupSetState(0);
     return true;
 }
