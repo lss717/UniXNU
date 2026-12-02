@@ -33044,3 +33044,9 @@ H804 22:01:33 COM8 UXC1 req=424701 收到 ACK 并正常重启。Android 回线�
 ## 648 (2026-12-02): H805 经 COM8 正常收尾
 
 22:17:25 经 COM8 发出 UXC1 424702，内核 620.890840 s ACK，620.928561 s 执行正常重启。Android 回线后转 TWRP，唯一设备 16149951 recovery。首次拉取在 10% 中断，TWRP 重新枚举后只读重试成功，原件 logs/h805/ring-twrp-retry.bin，解码 logs/h805/ring-twrp.txt。boot_id: 11605325436，USB 151 completions / 33919 bytes 与该轮在线原始数据一致。设备保留 TWRP。
+
+## 649 (2026-12-02): H806 单独取得 BLSP1 AHB 时钟投票
+
+Mac main 7203b81 两阶段构建与 prelink 成功；内核 e6695c7eb0e4184dfc2b5e449da2223e7c28ca2c6cf6d5b73374191e5251d70b，尺寸、段表和 FAT 落点与 H805 一致；内核外字节一致。H806-boot.img SHA256 7a261c1abd06c78bd57c417392ba9cda73c4c68e9bea3339ebe0488caf99f20a。
+
+22:27:54 临时启动，22:29:18 COM8；102.433608 s 投票前 vote=80889d80 status=8000c220，102.468788 s vote=808a9d80 status=2000c220 halted=0。仅设置 0x52004 bit17，AHB 状态 bit31 清零。没有改 I2C 或访问 QUP。串口越过 130 s。22:31:06 UXC1 424703 正常重启，196.158526 s ACK，196.237151 s 执行，后进 TWRP。只读环归属 boot_id=3626527672，与在线 AHB 行逐时间戳吻合。设备留 TWRP。后续对照应保留 AHB 投票，只增加 QUP5 I2C branch 的 bit0 投票及状态观测。
