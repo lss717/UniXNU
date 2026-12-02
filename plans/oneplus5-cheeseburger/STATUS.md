@@ -33166,3 +33166,7 @@ Mac main e1d1af0 两阶段及 prelink 成功。内核 dee93c244b8970ca3a0df988bf
 TWRP 运行设备树 qcom,spmi@800f000：core=0x0800f000 size=0x1000，chnls=0x08400000 size=0x01000000，obsrvr=0x09400000 size=0x01000000，intr=0x0a400000 size=0x220000，cnfg=0x0800a000 size=0x3000，EE=0。PM8998 的 USID 节点为 0/1，PM8005 为 4/5。L6/L28 sysfs of_node 明确挂在 qcom,rpm-smd/rpm-regulator-ldoa6、ldoa28；TWRP 的 enabled 和 microvolts 是 regulator 软件视图，不是原始 PMIC 状态读数。证据在 logs/h820/twrp-spmi-reference.txt。
 
 NativeLegacyProbeSupport.cpp 已有与本机地址匹配的 PM8005 S1 observer 读路径，既有正对照为 USID5、外设 0x14、type 0x1c/subtype 0x0a。复用时须逐外设解析 PPID→APID 并确认 owner 和边界，避免现有全局窗口缓存错配。尚未核实 PM8998 L6/L28 各自的 USID/PPID 及该 subtype 的状态与设定值定义，暂不发 PMIC 事务。全程未改设备供电与配置。
+
+## 669 (2026-12-03): 运行 DT 确认触摸供电由 RPM ldoa 资源管理
+
+TWRP 只读运行 DT 已确认 qcom,rpm-smd 下资源类型 ldoa、ID 6 和 28，与 OnePlus cheeseburger.dtsi 的 vcc_i2c_1v8-supply → pm8998_l6、vdd_2v8-supply → pm8998_l28 相符。原始 DT 摘录 logs/h820/twrp-rpm-touch-reference.txt。资源 ID 不是 SPMI USID/PPID；现有 PM8005 读正对照也不能证明这两路的地址和权限。TWRP 的软件 enabled/设定值与物理电压、电流分开记。未发 PMIC 事务，保持 TWRP。下一实机对照应优先以同板已确认的 GPIO89 reset 输入变化作为 TLMM 路径正对照，同时记录 GPIO87/88 的原始 CFG/IN 和 QUP 内部线状态；未验证引脚状态前不追加主动恢复或发送。
