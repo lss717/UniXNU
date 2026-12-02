@@ -33126,3 +33126,9 @@ Qualcomm 下游 i2c-msm-v2.h 将 0x404 bit2 定义为 BUS_ERROR、bit6 为 FAILE
 Mac main 8a6d4fd，两阶段编译及 prelink 成功。内核 07ec4c20d8527a11f721556cddccece8938ba9c572abebd4d4fe62c9984cf659；H816-boot SHA256 3d19c8776fd0dbd1e4096973056575fad4ed6d0134a68b50444353a1e1a77fc3，尺寸/段表/FAT 落点同 H815，内核外字节相同。01:31:38 临时启动，01:33:02 COM8。102.886803 s CONFIG=0x207、回读 0x207，零 TX、空 FIFO，首次 RUN 前 0x0c000000，RUN 后 0x001121c4，TLMM SDA/SCL 前后均 1/1。相比 H815，清除 NO_INPUT 没改变首次空载 RUN 错误。无真实传输或 S3320 ACK 测试。后续缩小到 QUP 实际采样路径/外设初始化差异，再选择下一个单点。
 
 01:34:03 COM8 UXC1 424713 收到 ACK 并正常重启，回到 TWRP。首次拉取中断、重新枚举后重试成功，环 boot_id=2865207647，H816 bus 行逐时戳与在线一致。设备留 TWRP。
+
+## 663 (2026-12-03): H817 清除启动错误后 QUP 仍报 BUS_ACTIVE
+
+main edd22f2，Mac 两阶段和 prelink 通过，内核 cc92d9913fda16c679e61967d826e2de2963c4471964390305dfab1772f54e26，H817-boot SHA256 e98491a86f679d54fb1688aa18b6e709e757e89f1860971707984acd694289ec。尺寸、Mach-O 段表、FAT 落点同 H816，内核外字节一致。01:42:59 临时启动，01:44:23 COM8。102.824883 s 在 PAUSE 回读 clk=35d count=6，STS 001121c4 W1C 后为 00112100，TLMM SDA/SCL=1/1；BUS_ACTIVE bit8 未清，故按前置条件停在 FIFO 前。102.890185 s 恢复 RESET rc=0。无线上的 ACK/NACK 证据。下一步先核对 QUP 内部 SDA/SCL 与引脚路由和时钟真实来源，或细分 BUS_ACTIVE 在 RESET/PAUSE 的消失时点；不强行发送。
+
+01:45:28 UXC1 424714 收到 ACK，正常重启至 Android 后进 TWRP。首拉中断，重新枚举后重试成功，环 boot_id=2862724353，H817 page arm 与串口吻合。设备留 TWRP。
