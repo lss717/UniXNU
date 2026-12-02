@@ -33154,3 +33154,9 @@ Mac main a246c10 两阶段及 prelink 通过，内核 d6da32815efdbed42a56ac9be9
 Mac main e1d1af0 两阶段及 prelink 成功。内核 dee93c244b8970ca3a0df988bfdbf2a2afb71b5dca247d69507eeff1ab594b66，镜像 8e4e9cb0f799ff85cad43bba75181adc3e252ff7b1b61eebec5314c50430ad41，尺寸、段表和 FAT 落点同 H819，内核外字节一致。02:15:26 临时启动，02:16:50 COM8。102.711223 s 原 CFG/IO 均零，102.747204 s GPIO mux0、OE=0、弱上拉 CFG 回读 3/3，起始和限时末尾 IO 均 0/0；102.781674 s 恢复 CFG 0/0，IO 仍 0/0。原始捕获 34731 B。此轮不写 GPIO 输出、不复位传感器、不发送；不能从该结果单独判物理钳位或供电故障，先建立正常 Android 引脚状态或可知电平正对照。
 
 02:17:42 UXC1 424717 ACK 并执行正常重启，回 TWRP。环 boot_id=2603916261，弱上拉行与在线时间戳一致。设备留 TWRP。
+
+## 667 (2026-12-03): 原厂驱动的 TWRP 供电对照
+
+本机 16149951 在 TWRP，普通 Android 未运行。只读 sysfs：pm8998_l6 enabled 1808000uV，pm8998_l28 enabled 3008000uV，均 num_users=1；I2C 5-0020 已绑定 synaptics,s3320，dmesg 2.070682 s 注册 input5，GPIO125 IRQ 已累计 3 次。未采本轮用户触点，debugfs 的 pinctrl/regulator/clk 入口均不存在，未挂载或改配置。旧现场 pinmux 记录标明 GPIO87/88=blsp_i2c5，GPIO89/125=GPIO；参考 OnePlus S3320 驱动通过 regulator_enable 开启 AVDD 和 I/O 供电。原始记录 logs/h820/twrp-touch-reference.txt。
+
+这些仅证 TWRP 的软件状态，不能外推 UniXNU 或测得电压。下一对照只读核对 UniXNU 同轮 L6/L28 使能状态，前提是先确认 PM8998 SPMI 访问路径与通道归属。设备留 TWRP。
