@@ -188,7 +188,7 @@ int NativeTouchSyna::bringUp(){
     pin[2][0]=cfg89;
     // ATTN 125: GPIO input with the recipe's bias bits
     pin[3][0]=(pin[3][0]&~(0x3fu|0x200u))|3u;
-    if(int e=qupInit()){dump("qupInit");return -4;}
+    if(qupInit()){dump("qupInit");return -4;}
     uint8_t pdt[4]={},f01[4]={},f12[4]={};
     if(!pageSelect(0)){dump("pageSelect(0) NACK");return -5;}
     if(!readReg(0x0d,pdt,4))IOLog("NATIVE_TOUCH_SYN: stage=4 pdt read failed\n");
