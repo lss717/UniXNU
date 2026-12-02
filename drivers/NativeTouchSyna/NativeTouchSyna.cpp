@@ -169,10 +169,21 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
 }
 
 int NativeTouchSyna::bringUp(){
-    // Keep both the timer and inline fallback off the hardware in this control.
-    int runBringUp = 0;
-    if (!PE_parse_boot_argn("cheeseburger-touch-bringup", &runBringUp, sizeof runBringUp) ||
-        runBringUp != 1) {
+    // Default to the GCC-only checkpoint for this diagnostic build.
+    // Explicit zero skips all MMIO; explicit one selects full bring-up.
+    int runBringUp = 2;
+    PE_parse_boot_argn("cheeseburger-touch-bringup", &runBringUp, sizeof runBringUp);
+    if (runBringUp == 2) {
+        IOLog("NATIVE_TOUCH_SYN: GCC-only checkpoint begin\n");
+        const uint32_t branch = gcc[0x21008 / 4];
+        const uint32_t ahb = gcc[0x52004 / 4];
+        const uint32_t status = gcc[0x17004 / 4];
+        const uint32_t rcgr = gcc[0x21024 / 4];
+        IOLog("NATIVE_TOUCH_SYN: GCC-only checkpoint done br=%08x ahb=%08x st=%08x rcgr=%08x\n",
+            branch, ahb, status, rcgr);
+        return -1;
+    }
+    if (runBringUp != 1) {
         IOLog("NATIVE_TOUCH_SYN: bringUp skipped by boot configuration\n");
         return -1;
     }
