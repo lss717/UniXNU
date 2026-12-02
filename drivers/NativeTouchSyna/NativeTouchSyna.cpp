@@ -183,19 +183,18 @@ int NativeTouchSyna::bringUp(){
     // H796: mainline gcc_parent_map_1 maps P_XO to SRC code 0 (GPLL0 is 1) -
     // H795's 1<<8 selected an unsourced PLL, which is why UPDATE stuck with
     // status=0. XO is code 0: the update is just the bit, src field stays 0.
-    // H798: single variable = ORDER. H797 proved the pads are healthy (idle+drive
-    // both 1) and the NACK traces to a dead I2C_SCLK: every RCG kick so far left
-    // UPDATE stuck with CFG/STATUS=0 while the branch/AHB writes themselves work.
-    // Try the framework-shaped order: enable AHB + branch first (put the RCG in
-    // use), THEN kick XO+UPDATE and poll status.
-    gcc[0x52004/4]=gcc[0x52004/4]|(1u<<17);
-    gcc[0x21008/4]=gcc[0x21008/4]|1u;
-    gcc[0x21020/4]=(1u<<28);
-    for(unsigned i=0;i<400;i++){if(((gcc[0x21028/4]>>8)&0xfu)==1)break;busyUs(10);}
-    IOLog("NATIVE_TOUCH_SYN: stage=2 rcgr=%08x status=%08x cfg=%08x br=%08x\n",
-        gcc[0x21020/4],gcc[0x21028/4],gcc[0x21024/4],gcc[0x21008/4]);
-    unsigned i=0;for(;i<20;++i){if(((gcc[0x21008/4]|gcc[0x17004/4])&0x80000000u)==0)break;busyUs(1000);}
-    if(i>=20){IOLog("NATIVE_TOUCH_SYN: stage=2 fail (branch halt)\n");return -2;}
+    // H800: H799 died at +37 s - the scan read SE registers with the branch
+    // OFF. Root cause of that: the halt bit lives in the STATUS register
+    // (0x2100c), NOT in the CBCR (0x21008); H798's pre-branch read of 0x21008
+    // (br=80000000) was CFG_REG garbage, and its "enable" RMW wrote bit0 back
+    // over an ALREADY-ENABLED branch - clearing it and de-clocking the SE.
+    // H800 therefore performs NO clock/branch writes at all (the proven-safe
+    // H797 state: SE reads fine, branch stays as the firmware left it) and
+    // only then runs the passive SE scan.
+    IOLog("NATIVE_TOUCH_SYN: stage=2 no-write cfg=%08x status=%08x br=%08x brstat=%08x\n",
+        gcc[0x21024/4],gcc[0x21028/4],gcc[0x21008/4],gcc[0x2100c/4]);
+    unsigned i=0;for(;i<20;++i){if((gcc[0x2100c/4]&0x80000000u)==0)break;busyUs(1000);}
+    if(i>=20){IOLog("NATIVE_TOUCH_SYN: stage=2 branch status halted (no writes done)\n");}
     uint32_t hw=seR(QUP_HW_VERSION);
     IOLog("NATIVE_TOUCH_SYN: SE hw=%08x br=%08x ahb=%08x\n",hw,gcc[0x21008/4],gcc[0x52004/4]);
     if(hw==0u||hw==0xffffffffu){IOLog("NATIVE_TOUCH_SYN: stage=2 fail (SE reads dead)\n");return -2;}
