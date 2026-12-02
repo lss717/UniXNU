@@ -33034,3 +33034,9 @@ H803 经 COM8 UXC1 req=424700 ACK 正常重启，Android 回线后转 TWRP 并�
 ## 646 (2026-12-02): 更正 H804 的 GCC 寄存器归属
 
 本地 MSM8998 Linux 时钟表 logs/refs/gcc-msm8998.c:598–620、1448–1457、1605–1615：0x2100c 是 BLSP1 QUP5 SPI 的 CMD_RCGR。QUP5 I2C apps 分支的 enable/halt 寄存器都是 0x21008（enable bit0）；I2C 源 CMD_RCGR 为 0x21020，BLSP1 AHB 状态为 0x17004。H804 证实 0x2100c 可读，其 bit31 不用于判断 I2C 分支；H803/H804 的 0x21008、0x17004 快照才是相关分支状态证据。下一轮在访问 QUP 之前按正确寄存器核对门控。此轮仅做离线核对。
+
+## 647 (2026-12-02): H805 真机确认 I2C/AHB 门控关闭，安全跳过 QUP
+
+H804 22:01:33 COM8 UXC1 req=424701 收到 ACK 并正常重启。Android 回线后进入 TWRP，只读回捞 logs/h804/ring-twrp-retry.bin，USB 统计 369 completions/70740 bytes 与 H804 采集一致。H805 main 80bdfec 在 Mac 完成 TREE/C1/Q1/C2/Q2，内核 SHA256 59404adc1a5fd55fa0ff30674587defeda87aff02bdb44ff155f90085e35ad51。尺寸和段表等同 H804，FAT 0x193c00，内核外字节逐字节相同。镜像 SHA256 e287d0e72de48f419e608af5d207aa38f9e8f7f1abba1144ef590f991a8459ba。
+
+22:07:09 临时启动，22:07:22 fastboot 成功，22:08:33 COM8。内核 102.430408 s：i2c=80000000 ahb=8000c220，102.464778 s 按正确门控跳过 QUP。151 连续 UXL1 帧，CRC 错误 0，尾部 131.080992 s；22:09:16 收尾 COM8 在线，无 900E。此轮无时钟写入或 QUP 读取，未验证触摸。下一变量为 BLSP1 AHB 时钟状态，需离线核对 voted clock 的所有权、状态和使能后再做对照。
