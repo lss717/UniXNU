@@ -33132,3 +33132,11 @@ Mac main 8a6d4fd，两阶段编译及 prelink 成功。内核 07ec4c20d8527a11f7
 main edd22f2，Mac 两阶段和 prelink 通过，内核 cc92d9913fda16c679e61967d826e2de2963c4471964390305dfab1772f54e26，H817-boot SHA256 e98491a86f679d54fb1688aa18b6e709e757e89f1860971707984acd694289ec。尺寸、Mach-O 段表、FAT 落点同 H816，内核外字节一致。01:42:59 临时启动，01:44:23 COM8。102.824883 s 在 PAUSE 回读 clk=35d count=6，STS 001121c4 W1C 后为 00112100，TLMM SDA/SCL=1/1；BUS_ACTIVE bit8 未清，故按前置条件停在 FIFO 前。102.890185 s 恢复 RESET rc=0。无线上的 ACK/NACK 证据。下一步先核对 QUP 内部 SDA/SCL 与引脚路由和时钟真实来源，或细分 BUS_ACTIVE 在 RESET/PAUSE 的消失时点；不强行发送。
 
 01:45:28 UXC1 424714 收到 ACK，正常重启至 Android 后进 TWRP。首拉中断，重新枚举后重试成功，环 boot_id=2862724353，H817 page arm 与串口吻合。设备留 TWRP。
+
+## 664 (2026-12-03): H818 修正 TLMM IO 偏移，真实输入采样为低
+
+本地 pin 为 uint32_t*，旧 [4] 访问偏移 0x10；同机型参考 rd/wr(pins,4) 内部除以 4，实际 GPIO_IN_OUT 偏移为 0x04。此前复位控制和 SDA/SCL 高电平不能视为有效 GPIO 证据。main b39d3d4 修正所有相关取值与写入，其他初始化顺序及发送前检查沿用 H817。
+
+Mac 两阶段及 prelink 成功，内核 d471965c2a776cbe66ed95a7b2697f7ef3cb8a3f31d1864708dfc34329b1dd53，镜像 d210384a18cb98240ee08bf0ddf7dc9aadb5ba65d1031e860f67cb7c05b8ed6e；尺寸、Mach-O 段表与 FAT 落点同 H817，内核外一致。01:53:51 临时启动，01:55:15 COM8。102.750991 s reset=1 SDA/SCL=0/0；102.814019 s PAUSE 仍 0/0，STS c4 清除后 BUS_ACTIVE 保留；102.883064 s 恢复 RESET rc=0。无 FIFO 发送、无 ACK/NACK 判据。下一步优先核对 GPIO 状态转换和外部上拉/电源条件，避免在未判清线路状态前发送。
+
+01:56:19 UXC1 424715 收到 ACK 并正常重启，回 TWRP；首拉中断、重试成功，环 boot_id=2874531744，与在线三条关键记录逐时戳一致。留 TWRP。
