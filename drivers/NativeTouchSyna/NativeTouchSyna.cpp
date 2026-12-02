@@ -90,6 +90,7 @@ class NativeTouchSyna : public IOService {
     void dump(const char *why){IOLog("NATIVE_TOUCH_SYN: %s cfg=%08x state=%08x io=%08x op=%08x err=%08x sts=%08x\n",
         why,seR(QUP_CONFIG),seR(QUP_STATE),seR(QUP_IO_MODES),seR(QUP_OPERATIONAL),seR(QUP_ERROR_FLAGS),seR(I2C_M_STATUS));}
     bool qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsigned nr);
+    void scanOtherSEs();
     int bringUp();
     void poll();
 public:
@@ -234,6 +235,49 @@ int NativeTouchSyna::bringUp(){
     return 0;
 }
 
+// H799: the H798 transcript killed the ordering hypothesis - the UPDATE bit now
+// clears cleanly but CFG/STATUS stay 0 and the sensor still NACKs with healthy
+// pads. Either the RCG is secure-managed or the sensor hangs off a DIFFERENT SE
+// (the 8998 SE numbering differs from the 8996; 0xc179000 was inferred). Purely
+// passive scan: map each BLSP1/BLSP2 SE candidate, read HW_VER; on v2-looking
+// hardware run ONE page-select probe and report ACK/NACK. No clock writes.
+void NativeTouchSyna::scanOtherSEs(){
+    static const uint64_t ses[]={0xc175000ULL,0xc176000ULL,0xc177000ULL,0xc178000ULL,0xc17a000ULL,0xc17b000ULL,
+        0xc1b5000ULL,0xc1b6000ULL,0xc1b7000ULL,0xc1b8000ULL,0xc1ba000ULL,0xc1bb000ULL};
+    for(unsigned k=0;k<12;++k){
+        if(ses[k]==0xc179000ULL)continue;
+        IODeviceMemory *m=IODeviceMemory::withRange(ses[k],0x1000);
+        if(!m)continue;
+        IOMemoryMap *mm=m->map(kIOMapAnywhere|kIOMapInhibitCache);m->release();
+        if(!mm)continue;
+        volatile uint32_t *v=reinterpret_cast<volatile uint32_t *>(mm->getAddress());
+        uint32_t hw=v[0x30/4];
+        if(hw==0u||hw==0xffffffffu){mm->release();continue;}
+        v[0xc/4]=1;for(unsigned i=0;i<50&&v[0xc/4];++i)busyUs(20);
+        v[0x0/4]=0x207u;v[0x408/4]=1;v[0x8/4]=0xc000u;
+        v[0x100/4]=0;v[0x150/4]=0;v[0x200/4]=0;v[0x208/4]=0;
+        v[0x4/4]=1;
+        bool ready1=false;for(unsigned i=0;i<50;i++){if((v[0x4/4]&4u)&&((v[0x4/4]&3u)==1)){ready1=true;break;}busyUs(100);}
+        if(!ready1){IOLog("NATIVE_TOUCH_SYN: scan %llx hw=%08x state=%08x no-run\n",ses[k],hw,v[0x4/4]);v[0x4/4]=0;mm->release();continue;}
+        v[0x400/4]=0x35Du;v[0x4/4]=3;
+        bool ready3=false;for(unsigned i=0;i<50;i++){if((v[0x4/4]&4u)&&((v[0x4/4]&3u)==3)){ready3=true;break;}busyUs(100);}
+        if(!ready3){IOLog("NATIVE_TOUCH_SYN: scan %llx hw=%08x no-run3\n",ses[k],hw);v[0x4/4]=0;mm->release();continue;}
+        uint32_t w0=(0x02u<<16)|(0x82u<<8)|0x81u;      // START, WRITE tag, slave 0x20, len 2
+        uint32_t w1=(0xffu<<24)|(0x00u<<16)|(0x82u<<8)|0x83u; // reg 0xFF with WRITE_STOP
+        v[0x150/4]=6;v[0x0/4]=0x207u|0x80u;            // WR_COUNT=6, NO_INPUT
+        v[0x110/4]=w0;v[0x110/4]=w1;
+        v[0x4/4]=1;
+        bool run=false;for(unsigned i=0;i<100;i++){uint32_t st=v[0x4/4];if((st&4u)&&((st&3u)==1)){run=true;break;}busyUs(100);}
+        uint32_t op=0,st=0,er=0;
+        if(run){for(unsigned i=0;i<200;i++){op=v[0x18/4];if(op&0x400u){v[0x18/4]=0x400u;break;}if(v[0x1c/4]&0x7cu)break;busyUs(100);}
+            st=v[0x404/4];er=v[0x1c/4];}
+        IOLog("NATIVE_TOUCH_SYN: scan %llx hw=%08x run=%u op=%08x sts=%08x err=%08x %s\n",
+            ses[k],hw,(unsigned)run,op,st,er,(!run||st||er)?"NACK/ERR":"ACK");
+        v[0x4/4]=0;
+        mm->release();
+    }
+}
+
 void NativeTouchSyna::poll(){
     // H791 bounded heartbeat: proves the timer (and thus bringUp rc==0) on the
     // live channels; ~9 lines total, then silence.
@@ -327,6 +371,7 @@ void NativeTouchSyna::armFired(OSObject *,IOTimerEventSource *t){
     int rc=d->bringUp();
     d->setProperty("touchAlive",rc==0?1u:0u);
     IOLog("NATIVE_TOUCH_SYN: bringUp rc=%d\n",rc);
+    if(rc!=0)d->scanOtherSEs();
     if(rc==0){IOWorkLoop *wl=d->getWorkLoop();if(!wl)wl=d->ownWl;
         d->timer=IOTimerEventSource::timerEventSource(d,&NativeTouchSyna::tick);
         if(wl&&d->timer&&wl->addEventSource(d->timer)==kIOReturnSuccess)d->timer->setTimeoutMS(200);
