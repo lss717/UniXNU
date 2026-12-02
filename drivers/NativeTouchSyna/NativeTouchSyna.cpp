@@ -169,10 +169,10 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
 }
 
 int NativeTouchSyna::bringUp(){
-    // Modes 3 and 4 isolate clock enables before any QUP access.
-    int runBringUp = 4;
+    // Modes 3 and 4 isolate clock enables; mode 5 also reads QUP HW_VERSION.
+    int runBringUp = 5;
     PE_parse_boot_argn("cheeseburger-touch-bringup", &runBringUp, sizeof runBringUp);
-    if (runBringUp == 3 || runBringUp == 4) {
+    if (runBringUp >= 3 && runBringUp <= 5) {
         constexpr unsigned voteOffset = 0x52004 / 4;
         constexpr unsigned statusOffset = 0x17004 / 4;
         constexpr uint32_t voteBit = 1u << 17;
@@ -195,7 +195,7 @@ int NativeTouchSyna::bringUp(){
         } while ((status & clockOff) && now - start < rate / 50);
         IOLog("NATIVE_TOUCH_SYN: AHB vote done vote=%08x status=%08x halted=%u\n",
             gcc[voteOffset], status, (status & clockOff) != 0 ? 1u : 0u);
-        if (runBringUp == 4 && (status & clockOff) == 0) {
+        if (runBringUp >= 4 && (status & clockOff) == 0) {
             constexpr unsigned i2cOffset = 0x21008 / 4;
             constexpr uint32_t enable = 1u;
             const uint32_t i2cBefore = gcc[i2cOffset];
@@ -211,6 +211,18 @@ int NativeTouchSyna::bringUp(){
             } while ((status & clockOff) && now - start < rate / 50);
             IOLog("NATIVE_TOUCH_SYN: I2C branch done cbcr=%08x halted=%u\n",
                 status, (status & clockOff) != 0 ? 1u : 0u);
+            if (runBringUp == 5) {
+                const uint32_t ahbStatus = gcc[statusOffset];
+                const uint32_t i2cStatus = gcc[i2cOffset];
+                if ((i2cStatus & enable) == 0 || ((ahbStatus | i2cStatus) & clockOff) != 0) {
+                    IOLog("NATIVE_TOUCH_SYN: clocked QUP version skipped i2c=%08x ahb=%08x\n",
+                        i2cStatus, ahbStatus);
+                    return -2;
+                }
+                IOLog("NATIVE_TOUCH_SYN: clocked QUP version begin\n");
+                const uint32_t version = seR(QUP_HW_VERSION);
+                IOLog("NATIVE_TOUCH_SYN: clocked QUP version done hw=%08x\n", version);
+            }
         }
         return -1;
     }
