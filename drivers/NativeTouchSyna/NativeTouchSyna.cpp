@@ -170,9 +170,9 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
 
 int NativeTouchSyna::bringUp(){
     // Modes 3 and 4 isolate clock enables; mode 5 also reads QUP HW_VERSION.
-    int runBringUp = 5;
+    int runBringUp = 6;
     PE_parse_boot_argn("cheeseburger-touch-bringup", &runBringUp, sizeof runBringUp);
-    if (runBringUp >= 3 && runBringUp <= 5) {
+    if (runBringUp >= 3 && runBringUp <= 6) {
         constexpr unsigned voteOffset = 0x52004 / 4;
         constexpr unsigned statusOffset = 0x17004 / 4;
         constexpr uint32_t voteBit = 1u << 17;
@@ -211,7 +211,7 @@ int NativeTouchSyna::bringUp(){
             } while ((status & clockOff) && now - start < rate / 50);
             IOLog("NATIVE_TOUCH_SYN: I2C branch done cbcr=%08x halted=%u\n",
                 status, (status & clockOff) != 0 ? 1u : 0u);
-            if (runBringUp == 5) {
+            if (runBringUp >= 5) {
                 const uint32_t ahbStatus = gcc[statusOffset];
                 const uint32_t i2cStatus = gcc[i2cOffset];
                 if ((i2cStatus & enable) == 0 || ((ahbStatus | i2cStatus) & clockOff) != 0) {
@@ -222,6 +222,43 @@ int NativeTouchSyna::bringUp(){
                 IOLog("NATIVE_TOUCH_SYN: clocked QUP version begin\n");
                 const uint32_t version = seR(QUP_HW_VERSION);
                 IOLog("NATIVE_TOUCH_SYN: clocked QUP version done hw=%08x\n", version);
+                if (runBringUp == 6 && version == 0x20070000u) {
+                    const uint32_t config = gcc[0x21024 / 4];
+                    if ((config & 0x700u) != 0 || (config & 0x1fu) > 1) {
+                        IOLog("NATIVE_TOUCH_SYN: S3320 probe skipped clock cfg=%08x\n", config);
+                        return -2;
+                    }
+                    IOLog("NATIVE_TOUCH_SYN: S3320 pinmux begin\n");
+                    for (unsigned i = 0; i < 2; ++i) {
+                        pin[i][0] = (pin[i][0] & ~(0x3cu | 0x200u)) | (3u << 2);
+                    }
+                    const uint32_t resetConfig = (pin[2][0] & ~(0x3fu | (7u << 6) | 0x200u)) |
+                        (3u << 6) | 3u;
+                    pin[2][4] = 0;
+                    pin[2][0] = resetConfig | 0x200u;
+                    busyUs(2000);
+                    pin[2][4] = 2;
+                    busyUs(50000);
+                    const uint32_t resetLevel = pin[2][4] & 1u;
+                    IOLog("NATIVE_TOUCH_SYN: S3320 reset=%u sda=%u scl=%u\n",
+                        resetLevel, pin[0][4] & 1u, pin[1][4] & 1u);
+                    if (!resetLevel || qupInit()) {
+                        IOLog("NATIVE_TOUCH_SYN: S3320 probe stopped before transfer\n");
+                        return -3;
+                    }
+                    IOLog("NATIVE_TOUCH_SYN: S3320 page zero begin\n");
+                    if (!pageSelect(0)) {
+                        dump("S3320 page zero failed");
+                        return -5;
+                    }
+                    uint8_t pdt[4] = {};
+                    if (!readReg(0x0d, pdt, sizeof pdt)) {
+                        dump("S3320 page zero ACK, PDT read failed");
+                        return -5;
+                    }
+                    IOLog("NATIVE_TOUCH_SYN: S3320 PDT ACK data=%02x%02x%02x%02x\n",
+                        pdt[0], pdt[1], pdt[2], pdt[3]);
+                }
             }
         }
         return -1;
