@@ -195,7 +195,7 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
  	    __atomic_load_n(&native_bks_events_written, __ATOMIC_RELAXED);
  	unsigned emitted =
  	    __atomic_load_n(&native_bks_events_emitted, __ATOMIC_RELAXED);
-@@ -12987,17 +13089,25 @@
+@@ -12987,22 +13089,31 @@
  
  	if (written - emitted > NATIVE_BKS_EVENT_RING) {
  		emitted = written - NATIVE_BKS_EVENT_RING;
@@ -224,7 +224,14 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
  		struct native_bks_event *event =
  		    &native_bks_events[emitted % NATIVE_BKS_EVENT_RING];
  		uint64_t event_ns = 0;
-@@ -13012,19 +13122,62 @@
+-		int matches = event->id == NATIVE_BKS_MSG_ID ||
++		int matches = native_bks_peer(event->from, event->to) ||
++		    event->id == NATIVE_BKS_MSG_ID ||
+ 		    (focus_id && event->id == focus_id) ||
+ 		    (springboard > 0 && responder > 0 &&
+ 		    event->from == responder && event->to == springboard);
+ 		emitted++;
+@@ -13012,19 +13123,62 @@
  		absolutetime_to_nanoseconds(event->event_time, &event_ns);
  		printf("NATIVE_BKS_EVT: sample=%u serial=%llu kind=%c id=0x%x "
  		    "bits=0x%x size=%u from=%d to=%d queue=0x%llx "
