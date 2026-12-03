@@ -513,7 +513,7 @@ extern "C" void native_touch_syna_probe(void){
     NativeTouchSyna *d=new NativeTouchSyna;
     if(d&&d->init()){
         if(d->attach(touchResource)){gTouch=d;
-            if(!d->start(resource)){IOLog("NATIVE_TOUCH_SYN: start failed\n");}
+            if(!d->start(touchResource)){IOLog("NATIVE_TOUCH_SYN: start failed\n");}
             else if(!d->arm()){IOLog("NATIVE_TOUCH_SYN: arm failed\n");}}
         else {IOLog("NATIVE_TOUCH_SYN: attach failed\n");d->release();}
     } else if(d) IOLog("NATIVE_TOUCH_SYN: alloc failed\n");
