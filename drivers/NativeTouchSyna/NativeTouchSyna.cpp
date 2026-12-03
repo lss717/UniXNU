@@ -509,6 +509,7 @@ static int native_touch_hid_start(void) {
         IOLog("NATIVE_TOUCH_SYN: deferred hid attach failed\n");return -5;}
     if(!hid->start(provider)){hid->detach(provider);hid->release();OSSafeReleaseNULL(provider);OSSafeReleaseNULL(hidMatch);
         IOLog("NATIVE_TOUCH_SYN: deferred hid start failed\n");return -6;}
+    hid->registerService();
     gHidStarted=true;
     OSSafeReleaseNULL(provider);OSSafeReleaseNULL(hidMatch);
     IOLog("NATIVE_TOUCH_SYN: deferred HID attached to IOHIDResource\n");
