@@ -5012,6 +5012,12 @@ NativeUfsProbe::start (IOService *provider)
       }
     }
   }
+  uint32_t rootMediaWalk = 0;
+  PE_parse_boot_argn ("h103-root-media-walk", &rootMediaWalk, sizeof rootMediaWalk);
+  if (rootMediaWalk) {
+    IOLog ("NATIVE_UFS_ROOT_MEDIA: post-publication snapshot\n");
+    dumpRootMedia ();
+  }
   IOLog ("NATIVE_UFS_ROOT_MEDIA: post-publication diagnostic skipped; sampling SMP\n");
   native_smp_snapshot ();
   IOLog ("NATIVE_UFS_ROOT_MEDIA: post-publication diagnostic skipped; SMP sampled\n");
