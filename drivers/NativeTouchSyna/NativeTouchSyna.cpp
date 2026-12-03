@@ -498,14 +498,16 @@ extern "C" void native_touch_syna_probe(void){
     native_touch_syna_static_init();
     native_hid_static_init();
     OSMetaClass::postModLoad(handle);
-    IOService *resource=IOService::getResourceService();
-    if(!resource){IOLog("NATIVE_TOUCH_SYN: no resource service\n");return;}
-    IOService *hid=native_hid_touch_allocate();
+    OSDictionary *hidMatch=IOService::serviceMatching("IOHIDResource");
+    IOService *resource=hidMatch?IOService::waitForMatchingService(hidMatch,5000000000ULL):nullptr;
+    if(!resource)IOLog("NATIVE_TOUCH_SYN: no IOHIDResource service\n");
+    IOService *hid=resource?native_hid_touch_allocate():nullptr;
     IOLog("NATIVE_TOUCH_SYN: hid allocate=%s\n",hid?"ok":"absent (HID archive not linked)");
     if(hid&&hid->init()){
         if(hid->attach(resource))hid->start(resource);
         else {IOLog("NATIVE_TOUCH_SYN: hid attach failed\n");hid->release();}
     } else if(hid) IOLog("NATIVE_TOUCH_SYN: hid init failed\n");
+    OSSafeReleaseNULL(resource);OSSafeReleaseNULL(hidMatch);
     NativeTouchSyna *d=new NativeTouchSyna;
     if(d&&d->init()){
         if(d->attach(resource)){gTouch=d;
