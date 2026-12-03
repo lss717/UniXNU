@@ -5134,6 +5134,7 @@ NativeUfsProbe::start (IOService *provider)
     if (gH109TimerCall) {
       timer_call_enter (gH109TimerCall, mach_absolute_time () + 19200000ULL, 0);
       IOLog ("NATIVE_TICK: timer armed\n");
+      native_smp_snapshot ();
     } else {
       IOLog ("NATIVE_TICK: timer alloc failed\n");
     }
