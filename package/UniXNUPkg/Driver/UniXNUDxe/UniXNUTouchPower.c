@@ -62,7 +62,7 @@ UniXNUTouchPowerVote (
   CreateStatus  = EFI_NOT_STARTED;
   RequestStatus = EFI_NOT_STARTED;
 
-  LocateStatus = gBS->LocateProtocol (&mNpaProtocolGuid, NULL, (VOID **)&Npa);
+  LocateStatus = gBS->LocateProtocol ((EFI_GUID *)&mNpaProtocolGuid, NULL, (VOID **)&Npa);
   if (!EFI_ERROR (LocateStatus) && (Npa != NULL)) {
     CreateStatus = Npa->CreateClient (
                             (const char *)mTouchResource,
