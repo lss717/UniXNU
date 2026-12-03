@@ -99,8 +99,8 @@ public:
     bool arm();
     void stop(IOService *provider) override;
     bool pageSelect(uint8_t page){uint8_t b[2]={0xFF,page};return qupTransfer(b,2,nullptr,0);}
-    bool readReg(unsigned reg,uint8_t *out,unsigned len){uint8_t a[2]={uint8_t(reg>>8),uint8_t(reg&0xff)};
-        return qupTransfer(a,2,out,len);}
+    bool readReg(unsigned reg,uint8_t *out,unsigned len){if(reg>0xff)return false;uint8_t a[1]={uint8_t(reg)};
+        return qupTransfer(a,1,out,len);}
 };
 OSDefineMetaClassAndStructors(NativeTouchSyna,IOService)
 
