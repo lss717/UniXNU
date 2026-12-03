@@ -759,6 +759,8 @@ extern "C" void native_boundport_export (void);
 /* H731: drain the SpringBoard 0x9d0a candidate ring on the same beat. */
 extern "C" void native_ctxreq_export (void);
 extern "C" void native_ctxreq_dump (unsigned sample);
+/* H842: independent low-rate BKS transaction/queue exporter. */
+extern "C" void native_bks_focus_dump (unsigned sample);
 extern "C" void native_pairport_export (void);
 extern "C" void native_sb_pc_sample_instance (const char *name, unsigned sample,
                                               unsigned instance);
@@ -1049,6 +1051,18 @@ a540SpringBoardSamplerThread (void *, wait_result_t)
       h103StallCheck ();
       native_log_flush_hook ();
     }
+  }
+}
+
+static void
+a540BksFocusExporterThread (void *, wait_result_t)
+{
+  IOLog ("NATIVE_BKS_EXPORT: started\n");
+  for (unsigned sample = 16000;; sample++) {
+    native_bks_focus_dump (sample);
+    native_ctxreq_export ();
+    native_log_flush_hook ();
+    IOSleep (10000);
   }
 }
 
@@ -5109,6 +5123,15 @@ NativeUfsProbe::start (IOService *provider)
     IOLog ("NATIVE_SBPC: start rc=%x\n", sbRet);
     if (sbRet == KERN_SUCCESS) {
       thread_deallocate (sbSampler);
+    }
+  }
+  {
+    thread_t bksExporter = THREAD_NULL;
+    kern_return_t bksRet = kernel_thread_start (a540BksFocusExporterThread,
+                                                nullptr, &bksExporter);
+    IOLog ("NATIVE_BKS_EXPORT: start rc=%x\n", bksRet);
+    if (bksRet == KERN_SUCCESS) {
+      thread_deallocate (bksExporter);
     }
   }
   {

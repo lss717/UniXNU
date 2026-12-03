@@ -1,0 +1,290 @@
+diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -12746,15 +12746,20 @@
+ 	uint64_t remote_port;
+ 	uint64_t local_port;
+ 	uint64_t receiver_tid;
+ 	uint64_t event_time;
++	uint64_t kmsg;
++	uint64_t kmsg_instance;
++	uint64_t request_instance;
+ 	int from;
+ 	int to;
+ 	unsigned id;
+ 	unsigned size;
+ 	unsigned bits;
+ 	unsigned kind;
+ 	unsigned result;
++	unsigned queue_count;
++	unsigned queue_limit;
+ };
+ #define NATIVE_BKS_EVENT_RING 512
+ #define NATIVE_BKS_MSG_ID 0x5b9173u
+ static struct native_bks_event native_bks_events[NATIVE_BKS_EVENT_RING];
+@@ -12844,8 +12849,22 @@
+ 	native_render_calib_port = (uint64_t)(uintptr_t)port;
+ }
+ static unsigned native_bks_msg_id;
+ static int native_bks_responder_pid;
++#define NATIVE_BKS_KMSG_TRACK 128
++#define NATIVE_BKS_PORT_TRACK 4
++struct native_bks_kmsg_track {
++	uint64_t kmsg;
++	uint64_t instance;
++};
++static struct native_bks_kmsg_track native_bks_kmsg_tracks[NATIVE_BKS_KMSG_TRACK];
++static unsigned native_bks_next_kmsg_instance;
++static uint64_t native_bks_focus_instance;
++static uint64_t native_bks_reply_time;
++static uint64_t native_bks_held_ports[NATIVE_BKS_PORT_TRACK];
++static int native_bks_emit_busy;
++static void native_bks_focus_set(uint64_t, uint64_t, unsigned);
++void native_bks_focus_dump(unsigned sample);
+ static unsigned native_bks_reply_id;
+ 
+ static int
+ native_bks_peer(int from_pid, int to_pid)
+@@ -12858,8 +12877,67 @@
+ 	if (springboard > 0 && from_pid == 1 && to_pid == springboard) {
+ 		return 1;
+ 	}
+ 	return 0;
++}
++
++static uint64_t
++native_bks_kmsg_instance(ipc_kmsg_t kmsg, unsigned kind, unsigned id)
++{
++	uint64_t key = (uint64_t)(uintptr_t)kmsg;
++
++	if (!key) {
++		return 0;
++	}
++	if (kind == 'S' && id == NATIVE_BKS_MSG_ID) {
++		uint64_t instance = __atomic_add_fetch(&native_bks_next_kmsg_instance,
++		    1, __ATOMIC_RELAXED);
++		unsigned slot = (unsigned)(instance % NATIVE_BKS_KMSG_TRACK);
++		__atomic_store_n(&native_bks_kmsg_tracks[slot].instance, instance,
++		    __ATOMIC_RELAXED);
++		__atomic_store_n(&native_bks_kmsg_tracks[slot].kmsg, key,
++		    __ATOMIC_RELAXED);
++		__atomic_store_n(&native_bks_focus_instance, instance,
++		    __ATOMIC_RELAXED);
++		return instance;
++	}
++	for (unsigned i = 0; i < NATIVE_BKS_KMSG_TRACK; i++) {
++		if (__atomic_load_n(&native_bks_kmsg_tracks[i].kmsg,
++		    __ATOMIC_RELAXED) == key) {
++			return __atomic_load_n(&native_bks_kmsg_tracks[i].instance,
++			    __ATOMIC_RELAXED);
++		}
++	}
++	return 0;
++}
++
++static void
++native_bks_hold_port(ipc_port_t port)
++{
++	uint64_t value = (uint64_t)(uintptr_t)port;
++
++	if (!value) {
++		return;
++	}
++	for (unsigned i = 0; i < NATIVE_BKS_PORT_TRACK; i++) {
++		if (__atomic_load_n(&native_bks_held_ports[i],
++		    __ATOMIC_RELAXED) == value) {
++			return;
++		}
++	}
++	ip_reference(port);
++	for (unsigned i = 0; i < NATIVE_BKS_PORT_TRACK; i++) {
++		uint64_t expected = 0;
++		if (__atomic_compare_exchange_n(&native_bks_held_ports[i], &expected,
++		    value, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
++			return;
++		}
++		if (expected == value) {
++			ip_release(port);
++			return;
++		}
++	}
++	ip_release(port);
+ }
+ 
+ static int
+ native_bks_event_wanted(mach_msg_header_t *hdr, ipc_port_t port,
+@@ -12902,14 +12980,28 @@
+     int from_pid, int to_pid, uint64_t receiver_tid, unsigned result)
+ {
+ 	mach_msg_header_t *hdr = kmsg ? ikm_header(kmsg) : NULL;
+ 	struct native_bks_event *event;
++	uint64_t remote = hdr ? (uint64_t)(uintptr_t)hdr->msgh_remote_port : 0;
++	uint64_t local = hdr ? (uint64_t)(uintptr_t)hdr->msgh_local_port : 0;
++	uint64_t kmsg_ptr = (uint64_t)(uintptr_t)kmsg;
++	uint64_t kmsg_instance = 0;
++	uint64_t request_instance = 0;
++	uint64_t now;
+ 	unsigned id = hdr ? (unsigned)hdr->msgh_id : 0;
+ 	int springboard = __atomic_load_n(&native_xpc_pids[0], __ATOMIC_RELAXED);
+ 	unsigned written;
+ 
+ 	if (!native_bks_event_wanted(hdr, port, from_pid, to_pid)) {
+ 		return;
++	}
++	now = mach_absolute_time();
++	if (id == NATIVE_BKS_MSG_ID) {
++		if (kind == 'S') {
++			native_bks_focus_set(remote, local, id);
++			native_bks_hold_port(port);
++		}
++		kmsg_instance = native_bks_kmsg_instance(kmsg, kind, id);
+ 	}
+ 	if (kind == 'R' && id == NATIVE_BKS_MSG_ID &&
+ 	    to_pid > 1 && to_pid != springboard) {
+ 		__atomic_store_n(&native_bks_responder_pid, to_pid,
+@@ -12925,8 +13017,11 @@
+ 		    hdr ? (uint64_t)(uintptr_t)hdr->msgh_remote_port : 0;
+ 		uint64_t queue = (uint64_t)(uintptr_t)port;
+ 		if (id && (remote == focus_reply || queue == focus_reply)) {
+ 			__atomic_store_n(&native_bks_reply_id, id, __ATOMIC_RELAXED);
++			__atomic_store_n(&native_bks_reply_time, now, __ATOMIC_RELAXED);
++			request_instance = __atomic_load_n(&native_bks_focus_instance,
++			    __ATOMIC_RELAXED);
+ 		}
+ 	}
+ 	written = __atomic_fetch_add(&native_bks_events_written, 1,
+ 	    __ATOMIC_RELAXED);
+@@ -12935,14 +13030,17 @@
+ 	}
+ 	event = &native_bks_events[written % NATIVE_BKS_EVENT_RING];
+ 	event->serial = written + 1;
+ 	event->queue_port = (uint64_t)(uintptr_t)port;
+-	event->remote_port =
+-	    hdr ? (uint64_t)(uintptr_t)hdr->msgh_remote_port : 0;
+-	event->local_port =
+-	    hdr ? (uint64_t)(uintptr_t)hdr->msgh_local_port : 0;
++	event->remote_port = remote;
++	event->local_port = local;
+ 	event->receiver_tid = receiver_tid;
+-	event->event_time = mach_absolute_time();
++	event->event_time = now;
++	event->kmsg = kmsg_ptr;
++	event->kmsg_instance = kmsg_instance;
++	event->request_instance = request_instance;
++	event->queue_count = port->ip_messages.imq_msgcount;
++	event->queue_limit = port->ip_messages.imq_qlimit;
+ 	event->from = from_pid;
+ 	event->to = to_pid;
+ 	event->id = id;
+ 	event->size = hdr ? (unsigned)hdr->msgh_size : 0;
+@@ -12967,13 +13065,17 @@
+ 	__atomic_store_n(&native_bks_reply_port, reply_port, __ATOMIC_RELAXED);
+ 	__atomic_store_n(&native_bks_msg_id, msg_id, __ATOMIC_RELAXED);
+ 	__atomic_store_n(&native_bks_responder_pid, 0, __ATOMIC_RELAXED);
+ 	__atomic_store_n(&native_bks_reply_id, 0, __ATOMIC_RELAXED);
++	__atomic_store_n(&native_bks_reply_time, 0, __ATOMIC_RELAXED);
+ }
+ 
+ static void
+ native_bks_focus_emit(unsigned sample)
+ {
++	if (__atomic_exchange_n(&native_bks_emit_busy, 1, __ATOMIC_ACQUIRE)) {
++		return;
++	}
+ 	unsigned written =
+ 	    __atomic_load_n(&native_bks_events_written, __ATOMIC_RELAXED);
+ 	unsigned emitted =
+ 	    __atomic_load_n(&native_bks_events_emitted, __ATOMIC_RELAXED);
+@@ -12987,17 +13089,25 @@
+ 
+ 	if (written - emitted > NATIVE_BKS_EVENT_RING) {
+ 		emitted = written - NATIVE_BKS_EVENT_RING;
+ 	}
++	uint64_t reply_ns = 0;
++	uint64_t reply_time = __atomic_load_n(&native_bks_reply_time,
++	    __ATOMIC_RELAXED);
++	if (reply_time) {
++		absolutetime_to_nanoseconds(reply_time, &reply_ns);
++	}
+ 	printf("NATIVE_BKS_FOCUS: sample=%u id=0x%x req=0x%llx reply=0x%llx "
+-	    "written=%u lost=%u emitted=%u responder=%d response=0x%x\n", sample,
+-	    focus_id,
++	    "written=%u lost=%u emitted=%u responder=%d response=0x%x "
++	    "focus_instance=%llu reply_time_ns=%llu\n", sample, focus_id,
+ 	    (unsigned long long)__atomic_load_n(&native_bks_request_port,
+ 	    __ATOMIC_RELAXED),
+ 	    (unsigned long long)__atomic_load_n(&native_bks_reply_port,
+ 	    __ATOMIC_RELAXED), written,
+ 	    __atomic_load_n(&native_bks_events_lost, __ATOMIC_RELAXED), emitted,
+-	    responder, __atomic_load_n(&native_bks_reply_id, __ATOMIC_RELAXED));
++	    responder, __atomic_load_n(&native_bks_reply_id, __ATOMIC_RELAXED),
++	    (unsigned long long)__atomic_load_n(&native_bks_focus_instance,
++	    __ATOMIC_RELAXED), (unsigned long long)reply_ns);
+ 	while (emitted < written && shown < 64) {
+ 		struct native_bks_event *event =
+ 		    &native_bks_events[emitted % NATIVE_BKS_EVENT_RING];
+ 		uint64_t event_ns = 0;
+@@ -13012,19 +13122,62 @@
+ 		absolutetime_to_nanoseconds(event->event_time, &event_ns);
+ 		printf("NATIVE_BKS_EVT: sample=%u serial=%llu kind=%c id=0x%x "
+ 		    "bits=0x%x size=%u from=%d to=%d queue=0x%llx "
+ 		    "remote=0x%llx local=0x%llx tid=%llu result=0x%x "
+-		    "time_ns=%llu\n",
++		    "queue_count=%u queue_limit=%u kmsg=0x%llx kmsg_instance=%llu "
++		    "request_instance=%llu time_ns=%llu\n",
+ 		    sample, (unsigned long long)event->serial, (int)event->kind,
+ 		    event->id, event->bits, event->size, event->from, event->to,
+ 		    (unsigned long long)event->queue_port,
+ 		    (unsigned long long)event->remote_port,
+ 		    (unsigned long long)event->local_port,
+ 		    (unsigned long long)event->receiver_tid, event->result,
++		    event->queue_count, event->queue_limit,
++		    (unsigned long long)event->kmsg,
++		    (unsigned long long)event->kmsg_instance,
++		    (unsigned long long)event->request_instance,
+ 		    (unsigned long long)event_ns);
+ 		shown++;
+ 	}
+ 	__atomic_store_n(&native_bks_events_emitted, emitted, __ATOMIC_RELAXED);
++	__atomic_store_n(&native_bks_emit_busy, 0, __ATOMIC_RELEASE);
++}
++
++void
++native_bks_focus_dump(unsigned sample)
++{
++	native_bks_focus_emit(sample);
++	for (unsigned i = 0; i < NATIVE_BKS_PORT_TRACK; i++) {
++		uint64_t raw = __atomic_load_n(&native_bks_held_ports[i],
++		    __ATOMIC_RELAXED);
++		ipc_port_t port = (ipc_port_t)(uintptr_t)raw;
++		ipc_kmsg_t head = IKM_NULL;
++		unsigned head_id = 0;
++		uint64_t head_instance = 0;
++		int receiver;
++
++		if (!raw) {
++			continue;
++		}
++		ip_mq_lock(port);
++		receiver = ipc_port_get_receiver_task_locked(port, NULL);
++		if (port->ip_messages.imq_msgcount != 0) {
++			head = ipc_kmsg_queue_first(&port->ip_messages.imq_messages);
++		}
++		if (head != IKM_NULL) {
++			mach_msg_header_t *hdr = ikm_header(head);
++			head_id = (unsigned)hdr->msgh_id;
++			head_instance = native_bks_kmsg_instance(head, 0, head_id);
++		}
++		printf("NATIVE_BKS_PORT: sample=%u queue=0x%llx active=%u receiver=%d "
++		    "queue_count=%u queue_limit=%u head=0x%llx head_id=0x%x "
++		    "head_instance=%llu\n",
++		    sample, (unsigned long long)raw, ip_active(port) ? 1U : 0U,
++		    receiver, port->ip_messages.imq_msgcount,
++		    port->ip_messages.imq_qlimit, (unsigned long long)(uintptr_t)head,
++		    head_id, (unsigned long long)head_instance);
++		ip_mq_unlock(port);
++	}
+ }
+ 
+ /* H730 (STATUS 453): the bound render port is NOT a trustworthy SpringBoard
+  * viewpoint (H729 saw only WidgetRenderer generations there). Key instead on

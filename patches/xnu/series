@@ -162,3 +162,4 @@ h729-commit-join.patch
 h730-ctxreq-watch.patch
 h731-ctxreq-live.patch
 h732-ctxreq-recv.patch
+h842-bks-instance-export.patch
