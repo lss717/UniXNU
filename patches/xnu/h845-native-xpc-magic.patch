@@ -1,0 +1,13 @@
+diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -12886,7 +12886,8 @@
+ 	if (size < payload + 12) {
+ 		return 'T';
+ 	}
+-	if (native_bks_xpc_u32(base, payload) != 0x7870633fu &&
++	if (native_bks_xpc_u32(base, payload) != 0x40585043u &&
++	    native_bks_xpc_u32(base, payload) != 0x7870633fu &&
+ 	    native_bks_xpc_u32(base, payload) != 0x78706340u) {
+ 		return 'M';
+ 	}

@@ -141,3 +141,5 @@ console-panel-write-accounting.patch
 console-panel-ownership-control.patch
 # 2026-11-26 lineage audit: console-panel-ownership-off-h633a.patch was committed Nov 24 but its committed form never applied via git apply, and forensics confirm the frozen kernel ced5ce9d contains the ownership-control behavior (vc_panel_handed_over=TRUE); native-render-ipc.patch is the H677 probe on top of this list and is excluded from the H676 baseline by design.
 h842-bks-instance-export.patch
+h844-bks-xpc-thread.patch
+h845-native-xpc-magic.patch

@@ -176,7 +176,10 @@ export XNU_DT_PANIC_REGION=1
 export XNU_BOOT_PROGRESS=0
 export XNU_SOURCE_MOCKFS=1
 export XNU_CRYPTO_BOOTSTRAP=source
-export XNU_OWNER_DATA_VOLUME_UUID="${XNU_OWNER_DATA_VOLUME_UUID:-1A4CE9DF-34B6-4B52-9744-5052A9D20B23}"
+# Keep this aligned with the payload's packed Data seed.  The old default
+# passed every image-level gate but made native_ram_block_volume_seed() wait
+# for the wrong APFS UUID and panic with ETIMEDOUT (60) during launch.
+export XNU_OWNER_DATA_VOLUME_UUID="${XNU_OWNER_DATA_VOLUME_UUID:-DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE}"
 export XNU_SHENG_PMGR=1
 
 # Keep the display archive in step with its sources. The A540 C3 / Legacy

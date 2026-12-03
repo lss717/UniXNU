@@ -1,0 +1,308 @@
+diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -12750,8 +12750,13 @@
+ 	uint64_t kmsg;
+ 	uint64_t kmsg_instance;
+ 	uint64_t request_instance;
++	uint64_t context_thread;
++	uint64_t context_tid;
++	uint64_t context_wait;
++	uint64_t context_sample_time;
+ 	int from;
+ 	int to;
++	int context_pid;
+ 	unsigned id;
+ 	unsigned size;
+ 	unsigned bits;
+@@ -12759,6 +12764,9 @@
+ 	unsigned result;
+ 	unsigned queue_count;
+ 	unsigned queue_limit;
++	unsigned name_length;
++	char name_status;
++	char name[64];
+ };
+ #define NATIVE_BKS_EVENT_RING 512
+ #define NATIVE_BKS_MSG_ID 0x5b9173u
+@@ -12768,6 +12776,194 @@
+ static unsigned native_bks_events_emitted;
+ static uint64_t native_bks_request_port;
+ static uint64_t native_bks_reply_port;
++static int native_bks_stack_pending;
++
++/*
++ * Parse only the top-level serialized XPC dictionary of a non-complex pipe
++ * request.  This deliberately does not search arbitrary message bytes or
++ * follow OOL payloads: an unparsed/truncated shape is reported instead.
++ */
++static uint32_t
++native_bks_xpc_u32(const uint8_t *base, unsigned offset)
++{
++	uint32_t value;
++
++	memcpy(&value, base + offset, sizeof(value));
++	return value;
++}
++
++static int
++native_bks_xpc_object_end(const uint8_t *base, unsigned offset,
++    unsigned limit, unsigned *end)
++{
++	uint32_t tag;
++	uint64_t next;
++
++	if (offset > limit - sizeof(tag)) {
++		return 0;
++	}
++	tag = native_bks_xpc_u32(base, offset);
++	next = (uint64_t)offset + sizeof(tag);
++	switch (tag) {
++	case 0x1000:           /* null */
++		break;
++	case 0x2000:           /* bool */
++		next += sizeof(uint32_t);
++		break;
++	case 0x3000:           /* int64 */
++	case 0x4000:           /* uint64 */
++	case 0x5000:           /* double */
++	case 0x7000:           /* date */
++		next += sizeof(uint64_t);
++		break;
++	case 0x8000:           /* data */
++	case 0x9000: {         /* string */
++		uint32_t length;
++
++		if (next + sizeof(length) > limit) {
++			return 0;
++		}
++		length = native_bks_xpc_u32(base, (unsigned)next);
++		if (tag == 0x8000 && length > 16384) {
++			return -1;     /* OOL data */
++		}
++		next += sizeof(length) + (((uint64_t)length + 3) & ~3ULL);
++		break;
++	}
++	case 0xa000:           /* uuid */
++		next += 16;
++		break;
++	case 0xb000:           /* file descriptor */
++	case 0xd000:           /* Mach send right */
++	case 0x15000:          /* Mach receive right */
++		break;
++	case 0xc000:           /* shared memory */
++		next += 2 * sizeof(uint32_t);
++		break;
++	case 0xe000:           /* array */
++	case 0xf000: {         /* dictionary */
++		uint32_t length;
++
++		if (next + sizeof(length) > limit) {
++			return 0;
++		}
++		length = native_bks_xpc_u32(base, (unsigned)next);
++		next += sizeof(length) + length;
++		break;
++	}
++	default:
++		return -1;
++	}
++	if (next > limit) {
++		return 0;
++	}
++	*end = (unsigned)next;
++	return 1;
++}
++
++static char
++native_bks_xpc_name(mach_msg_header_t *hdr, char *name, unsigned capacity,
++    unsigned *name_length)
++{
++	const uint8_t *base = (const uint8_t *)hdr;
++	unsigned size;
++	unsigned payload = 24;
++	unsigned object;
++	unsigned limit;
++	unsigned count;
++	unsigned cursor;
++	uint32_t dictionary_length;
++
++	*name_length = 0;
++	name[0] = 0;
++	if (hdr == NULL) {
++		return 'M';
++	}
++	size = (unsigned)hdr->msgh_size;
++	if ((hdr->msgh_bits & MACH_MSGH_BITS_COMPLEX) != 0) {
++		return 'C';
++	}
++	if (size < payload + 12) {
++		return 'T';
++	}
++	if (native_bks_xpc_u32(base, payload) != 0x7870633fu &&
++	    native_bks_xpc_u32(base, payload) != 0x78706340u) {
++		return 'M';
++	}
++	if (native_bks_xpc_u32(base, payload + 4) != 5) {
++		return 'U';
++	}
++	object = payload + 8;
++	if (native_bks_xpc_u32(base, object) != 0xf000u) {
++		return 'Y';
++	}
++	dictionary_length = native_bks_xpc_u32(base, object + 4);
++	if ((uint64_t)object + 8 + dictionary_length > size) {
++		return 'T';
++	}
++	limit = object + 8 + dictionary_length;
++	cursor = object + 8;
++	if (cursor + sizeof(uint32_t) > limit) {
++		return 'M';
++	}
++	count = native_bks_xpc_u32(base, cursor);
++	cursor += sizeof(uint32_t);
++	if (count > (limit - cursor) / 4) {
++		return 'M';
++	}
++	for (unsigned entry = 0; entry < count; entry++) {
++		unsigned key = cursor;
++		unsigned key_end = key;
++		unsigned value;
++		unsigned value_end;
++		int parsed;
++
++		while (key_end < limit && key_end - key < 64 && base[key_end]) {
++			key_end++;
++		}
++		if (key_end >= limit || base[key_end] != 0) {
++			return 'M';
++		}
++		value = (key_end + 1 + 3) & ~3u;
++		parsed = native_bks_xpc_object_end(base, value, limit,
++		    &value_end);
++		if (parsed == 0) {
++			return 'M';
++		}
++		if (parsed < 0) {
++			return 'U';
++		}
++		if (key_end - key == 4 && memcmp(base + key, "name", 4) == 0) {
++			uint32_t length;
++
++			if (native_bks_xpc_u32(base, value) != 0x9000u ||
++			    value > value_end - 8) {
++				return 'Y';
++			}
++			length = native_bks_xpc_u32(base, value + 4);
++			if (length == 0 ||
++			    (uint64_t)value + 8 + length > value_end ||
++			    base[value + 7 + length] != 0) {
++				return 'M';
++			}
++			if (length > capacity) {
++				return 'T';
++			}
++			for (unsigned i = 0; i + 1 < length; i++) {
++				uint8_t c = base[value + 8 + i];
++				if (c < 0x20 || c > 0x7e) {
++					return 'M';
++				}
++				name[i] = (char)c;
++			}
++			name[length - 1] = 0;
++			*name_length = length - 1;
++			return 'O';
++		}
++		cursor = value_end;
++	}
++	return cursor == limit ? 'N' : 'M';
++}
+ /* H682: third bind path, layout-free.  The first real message from
+  * SpringBoard to backboardd that is not on the BKS pair is the
+  * desktop context's CAWindowServer connection traffic (the create
+@@ -12989,6 +13185,8 @@
+ 	uint64_t now;
+ 	unsigned id = hdr ? (unsigned)hdr->msgh_id : 0;
+ 	int springboard = __atomic_load_n(&native_xpc_pids[0], __ATOMIC_RELAXED);
++	thread_t context = current_thread();
++	int context_pid = proc_getpid(current_proc());
+ 	unsigned written;
+ 
+ 	if (!native_bks_event_wanted(hdr, port, from_pid, to_pid)) {
+@@ -12999,6 +13197,8 @@
+ 		if (kind == 'S') {
+ 			native_bks_focus_set(remote, local, id);
+ 			native_bks_hold_port(port);
++			__atomic_store_n(&native_bks_stack_pending, 1,
++			    __ATOMIC_RELEASE);
+ 		}
+ 		kmsg_instance = native_bks_kmsg_instance(kmsg, kind, id);
+ 	}
+@@ -13038,15 +13238,29 @@
+ 	event->kmsg = kmsg_ptr;
+ 	event->kmsg_instance = kmsg_instance;
+ 	event->request_instance = request_instance;
++	event->context_thread = (uint64_t)(uintptr_t)context;
++	event->context_tid = context ? thread_tid(context) : 0;
++	event->context_wait = context ?
++	    (uint64_t)(uintptr_t)context->wait_event : 0;
++	event->context_sample_time = now;
+ 	event->queue_count = port->ip_messages.imq_msgcount;
+ 	event->queue_limit = port->ip_messages.imq_qlimit;
+ 	event->from = from_pid;
+ 	event->to = to_pid;
++	event->context_pid = context_pid;
+ 	event->id = id;
+ 	event->size = hdr ? (unsigned)hdr->msgh_size : 0;
+ 	event->bits = hdr ? (unsigned)hdr->msgh_bits : 0;
+ 	event->kind = kind;
+ 	event->result = result;
++	event->name_status = '-';
++	event->name_length = 0;
++	event->name[0] = 0;
++	if (hdr != NULL && context_pid == springboard &&
++	    (id == 0x400000cfu || id == 0x40000322u)) {
++		event->name_status = native_bks_xpc_name(hdr, event->name,
++		    sizeof(event->name), &event->name_length);
++	}
+ }
+ 
+ static void
+@@ -13125,7 +13339,9 @@
+ 		    "bits=0x%x size=%u from=%d to=%d queue=0x%llx "
+ 		    "remote=0x%llx local=0x%llx tid=%llu result=0x%x "
+ 		    "queue_count=%u queue_limit=%u kmsg=0x%llx kmsg_instance=%llu "
+-		    "request_instance=%llu time_ns=%llu\n",
++		    "request_instance=%llu ctx_pid=%d ctx_thread=0x%llx "
++		    "ctx_tid=%llu ctx_wait=0x%llx ctx_sample_ns=%llu "
++		    "name_status=%c name_len=%u name=%s time_ns=%llu\n",
+ 		    sample, (unsigned long long)event->serial, (int)event->kind,
+ 		    event->id, event->bits, event->size, event->from, event->to,
+ 		    (unsigned long long)event->queue_port,
+@@ -13136,6 +13352,13 @@
+ 		    (unsigned long long)event->kmsg,
+ 		    (unsigned long long)event->kmsg_instance,
+ 		    (unsigned long long)event->request_instance,
++		    event->context_pid,
++		    (unsigned long long)event->context_thread,
++		    (unsigned long long)event->context_tid,
++		    (unsigned long long)event->context_wait,
++		    (unsigned long long)event->context_sample_time,
++		    event->name_status, event->name_length,
++		    event->name[0] ? event->name : "-",
+ 		    (unsigned long long)event_ns);
+ 		shown++;
+ 	}
+@@ -13147,6 +13370,12 @@
+ native_bks_focus_dump(unsigned sample)
+ {
+ 	native_bks_focus_emit(sample);
++	if (__atomic_exchange_n(&native_bks_stack_pending, 0,
++	    __ATOMIC_ACQ_REL)) {
++		printf("NATIVE_BKS_STACK_TRIGGER: sample=%u comm=SpringBoard\n",
++		    sample);
++		native_sb_pc_sample_instance("SpringBoard", sample, 0);
++	}
+ 	for (unsigned i = 0; i < NATIVE_BKS_PORT_TRACK; i++) {
+ 		uint64_t raw = __atomic_load_n(&native_bks_held_ports[i],
+ 		    __ATOMIC_RELAXED);
