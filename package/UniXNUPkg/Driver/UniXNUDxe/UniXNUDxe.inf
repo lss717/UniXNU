@@ -23,6 +23,7 @@
 
 [Sources]
   UniXNUDxe.c
+  UniXNUTouchPower.c
 
 [Packages]
   MdePkg/MdePkg.dec

@@ -26,6 +26,8 @@
 #include <Protocol/FirmwareVolume2.h>
 #include <Protocol/LoadedImage.h>
 
+#include "UniXNUTouchPower.h"
+
 #define OPTION_ATTRIBUTES  (EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS)
 
 //
@@ -155,6 +157,8 @@ UniXNUDxeEntry (
   VOID                      *Existing;
   UINTN                     ExistingSize;
   BOOLEAN                   Found;
+
+  UniXNUTouchPowerVote ();
 
   Path = FindApplication (ImageHandle);
   if (Path == NULL) {
