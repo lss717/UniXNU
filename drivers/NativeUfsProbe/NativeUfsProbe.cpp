@@ -2307,6 +2307,8 @@ h103SlotTick (void)
 // H109: the timer interrupt fires this every second. It flips the 16x16 cell
 // (a plain framebuffer fill, no locks), counts ticks and wakes the dump worker.
 // Printing, task locks and UFS writes stay in the worker's thread context.
+extern "C" void native_smp_snapshot(void);
+
 static void
 h109TimerFunc (timer_call_param_t, timer_call_param_t)
 {
@@ -2314,6 +2316,9 @@ h109TimerFunc (timer_call_param_t, timer_call_param_t)
   uint32_t n = gH109Ticks;
   if (n <= 3 || (n % 10) == 0) {
     IOLog ("NATIVE_TICK: fire=%u flags=%x\n", n, native_boot_flags);
+  }
+  if (n == 1) {
+    native_smp_snapshot ();
   }
   native_legacy_heartbeat_cell ();
   if (gH103SlotMode && gH105DumpStage < 3 && h107GateOpen ()) {
