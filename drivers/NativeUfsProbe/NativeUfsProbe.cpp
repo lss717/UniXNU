@@ -5012,8 +5012,9 @@ NativeUfsProbe::start (IOService *provider)
       }
     }
   }
-  IOLog ("NATIVE_UFS_ROOT_MEDIA: post-publication snapshot\n");
-  dumpRootMedia ();
+  IOLog ("NATIVE_UFS_ROOT_MEDIA: post-publication diagnostic skipped; sampling SMP\n");
+  native_smp_snapshot ();
+  IOLog ("NATIVE_UFS_ROOT_MEDIA: post-publication diagnostic skipped; SMP sampled\n");
   IOLog ("NATIVE_UFS_GPT: start returning published=%u windows=%u\n",
          published ? 1 : 0, windowsPublished);
   gH103Quiet = 1;
