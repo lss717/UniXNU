@@ -33198,3 +33198,34 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 主线 Linux qcom_smd-regulator.c 的 is_enabled/get_voltage 直接返回驱动缓存；smd-rpm.c 实现资源写请求和 ACK，有超时，但未提供 rail 状态读取。此结果限定于已核实现，不能证明私有 RPM 固件绝无查询。DinnerABC 当前 porting.toml 汇总用户确认触摸可用，未关联成功镜像的 L6/L28 投票记录；已查其触摸参考与两个板级 PMGR 实现，未见 ldoa:6/28 初始化，仓内 sagit RPM 参考文件不能证明 cheeseburger 使用。成功轮是否继承供电仍无证据。
 
 当前无可靠软件查询或板级测点资料，不重复上机，不写 PMIC。若作硬件对照，需同主板版本的原理图/boardview 或由维修人员确认的 L6/L28 输出、SDA/SCL 与地测点，使用高阻仪表，以同机 TWRP 为正对照并覆盖 UniXNU GPIO89 释放前后。没有已确认测点不安排用户盲测。设备留 TWRP。
+
+## 675 (2026-12-03): DinnerABC 成功触摸入口与 H821 单因素差异
+
+离线重新检出并核对 `https://github.com/DinnerABC/UniXNU-cheeseburger`。核对时远端 main 为 `199a50c23e5bcd7832c6080bfc498927ed76a254`；成功触摸记录位于 `9fb39c2`，最后一项触摸代码修正为 `4ca8bc1`。本地参考副本在 `main-route/display-first-frame/tmp/dinnerabc-reference-20261203`，未用于构建或上机。
+
+### 已实测的成功入口、工件和参数
+
+- `9fb39c2:HANDOFF.md` 第 5–10 行记录用户确认触摸可用：临时 `fastboot boot` 一次 OKAY、未写分区；镜像 `out/p21/fb-qup3/uefi/boot-p21-up1.img` 前缀 `5ce1d727…`，内核 `3dfbe6bd…`、payload `68e2be27…`、固件 `f9c4cccd…`。
+- 同轮实机日志 `20261030T173257Z`、boot `0x4ef807f2`、83 rounds、写入错误 0：`TOUCH19 nz=0 sink=543 send=543 nodrv=0 rep=543 pend=1`，`DISPLAY frames=71`；这是用户确认 + HID 发送计数，不只是静态推断。
+- `9fb39c2:HANDOFF.md` 第 9 行确认成功路径参数和协议：`cheeseburger-touch=1`、`sheng-touch-hid=1`、GPIO87/88→QUP5、F01/F12、10 指 80B、25 ms 轮询；GPIO125 IRQ 未启用。`profile`/touch README还记录候选使用 `cpus=8`、`sheng-smp=1`、`armcpu-self-ipi=1`，transform 默认 3。完整生成后的 `config/unixnu.toml` 未入库，故除这些明确参数外，不能声称逐字复原成功轮完整 boot-args。
+- 成功轮之前的供电实测见 `acb6a2b:HANDOFF.md`：日志 `20261030T104504Z`、boot `0x50d41a7b` 中 `UP1NPA3 ... cli=/pmic/client/touch_screen cre=0 h=1B44F2ADC req=0`；XNU 侧 SDA/SCL 从 0/0 变 1/1，`I2C 21 次成功/0 失败`。这是供电路径的直接运行时证据。
+- 对应实现是 `6e89bf8:rebuild/ipados-up1/fb-rail/UniXNURails.c` 的 `UniXnuEnableTouchRails()`：在 BDS 前通过 `apply.py` 接入 `UniXNUPkg/Driver/UniXNUDxe`，先尝试 `/pmic/client/touch_screen`、再尝试 `/pmic/client/disp_prim_touch`，创建客户端后请求 state=2；另有 L6/L28 SPMI 只读/使能候选；成功日志只直接记录了 NPA 请求成功，但与此前无 NPA 时 0/0 的对照结合，NPA 电源请求是当前最可信的供电建立因素，不能据此排除同函数其他初始化的未记录副作用。
+
+### 与当前 main / H821 的逐项对照
+
+| 项目 | DinnerABC 成功记录 | H821（main 53466c0 / device a1da177） | 判读 |
+| --- | --- | --- | --- |
+| 启动入口 | 临时 fastboot boot，未写分区 | TWRP 中临时 fastboot boot，未写分区 | 等价 |
+| 镜像 | `5ce1d727…`，内核 `3dfbe6bd…`，payload `68e2be27…`，固件 `f9c4cccd…` | H821 boot `3049165f288971646448372b727e3d3721f07660e7981f8524fa5fd09b3daf96`，内核 `c1c489cf1d060a2d64bbc31bad2978c9e598b84b95f5e237b19209fc22e00fd6` | 不同，不能把参考成功结果直接外推 |
+| 触摸开关 | 成功轮明确使用 `cheeseburger-touch=1`、`sheng-touch-hid=1` | 当前 `board.toml` 有 `cheeseburger-touch=1`；未另加 `sheng-touch-hid=1`，H821 在发现前已停在复位后诊断路径 | 不能只凭开关判断 HID；H821 未到 HID 阶段 |
+| GPIO87/88 | 成功路径使用 QUP5 的 I2C 复用；后续源码明确 mux3 | H821 源码同样写 mux3；`cfg87/88=0`、输入 `0/0` | mux选择一致，但输入电平不一致 |
+| GPIO89 reset | 成功路径使用 GPIO mux0+输出锁存，低后释放 | H821 `latch/in 0/0→0/0→1/1`，`bringUp rc=-3`（诊断镜像在复位后主动停止） | 当前复位控制本身已通过正对照 |
+| QUP 时钟 | 参考成功前启用 AHB 与 QUP5 I2C branch | H821 日志显示 AHB vote、I2C branch、QUP `hw=20070000` 均成功 | 当前时钟门控和 QUP 版本读通 |
+| 首笔有效 I2C | 供电建立后 SDA/SCL=1/1，先有 21 次成功传输，再发现 F01/F12 | H821 在复位后停止；此前 H818–H820 均见 QUP `0c000000`/BUS_ACTIVE 或两线 0/0，没有成功首笔事务 | 当前缺口发生在总线电气/供电之后，尚未到 RMI 解析 |
+| L6/L28 投票 | 成功记录有 `/pmic/client/touch_screen` state=2 的 NPA 成功日志，并把 SDA/SCL 从 0 抬到 1 | 当前 `UniXNU2`、`UniXNU-cheeseburger`、`fwfix` 源码检索均无 `touch_screen`、`disp_prim_touch`、`UniXnuEnableTouchRails`、`ldoa6/28` 或等价投票 | **最值得单独验证的差异**：成功实现有 UEFI NPA 触摸供电投票，H821 没有 |
+
+### 结论与下一项单因素
+
+已确认的差异不是 GPIO mux、QUP5 基址、AHB/I2C 时钟门控或 GPIO89 复位时序；这些在 H821 已有通过证据。当前最具体、可区分的差异是 **UEFI 阶段对触摸供电资源的 NPA 客户端投票**。参考实现没有把 L6/L28 当成 XNU 内核驱动自行保证的事实，而是在 `UniXNUDxe` 的 BDS 前请求 `/pmic/client/touch_screen` state=2，并留下了“SDA/SCL 0→1、21 次 I2C 成功”的同 boot 证据。
+
+下一步应只做一个单因素对照：在已校验的 H821 配方上增加同样的最小 NPA 触摸供电投票，保持内核、触摸驱动、显示、cpus 和落点不变；先在 UEFI 日志验证 `cre/req`，再在 XNU 日志验证 GPIO87/88 是否变 1/1、首笔 page-select 是否 ACK、是否出现 F01/F12。若仍为低电平，再区分资源名/PMIC 通道或实际硬件供电；在此之前不写 PMIC、不重复空载 RUN。设备保持 TWRP，本轮未上机。
