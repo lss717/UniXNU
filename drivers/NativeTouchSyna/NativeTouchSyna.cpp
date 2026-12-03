@@ -508,11 +508,14 @@ extern "C" void native_touch_syna_probe(void){
         else {IOLog("NATIVE_TOUCH_SYN: hid attach failed\n");hid->release();}
     } else if(hid) IOLog("NATIVE_TOUCH_SYN: hid init failed\n");
     OSSafeReleaseNULL(resource);OSSafeReleaseNULL(hidMatch);
+    IOService *touchResource=IOService::getResourceService();
+    if(!touchResource){IOLog("NATIVE_TOUCH_SYN: no resource service\n");return;}
     NativeTouchSyna *d=new NativeTouchSyna;
     if(d&&d->init()){
-        if(d->attach(resource)){gTouch=d;
+        if(d->attach(touchResource)){gTouch=d;
             if(!d->start(resource)){IOLog("NATIVE_TOUCH_SYN: start failed\n");}
             else if(!d->arm()){IOLog("NATIVE_TOUCH_SYN: arm failed\n");}}
         else {IOLog("NATIVE_TOUCH_SYN: attach failed\n");d->release();}
     } else if(d) IOLog("NATIVE_TOUCH_SYN: alloc failed\n");
+    OSSafeReleaseNULL(touchResource);
 }
