@@ -6,7 +6,7 @@ the current out/cheeseburger/kernel/kernel.macho prelinked with the unchanged
 21H461 IOHIDFamily - and its kernel.json extents. Any mismatch against the
 compiled object (vtable shape, imports, slot identity) still fails the build.
 """
-import hashlib,json,os,struct,subprocess,sys
+import hashlib,json,os,shutil,struct,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/native-hid-input';OUT.mkdir(exist_ok=True)
 sys.path.insert(0,str(ROOT/'kits/NativePrelink'))
@@ -199,8 +199,10 @@ require(undefined==set(bindings),'All and only actual original HID imports bound
 asm=OUT/'original-bindings.S';asm.write_text(''.join(f'.globl {n}\n.set {n}, {a:#x}\n' for n,a in sorted(bindings.items())))
 sdk=run(['xcrun','--sdk','iphoneos','--show-sdk-path'],text=True).strip()
 run(['xcrun','clang','-target','arm64-apple-ios17.0','-isysroot',sdk,'-c',asm,'-o',OUT/'hid-original-bindings.o'])
-llvm=Path(run(['brew','--prefix','llvm'],text=True).strip())/'bin';late=OUT/'NativeHidInput.late.o'
-run([llvm/'llvm-objcopy','--remove-section=__DATA,__mod_init_func','--globalize-symbol=__GLOBAL__sub_I_NativeHidInput.cpp',obj,late])
+objcopy=os.environ.get('LLVM_OBJCOPY') or next((shutil.which(x) for x in ('llvm-objcopy','llvm-objcopy-mp-20','llvm-objcopy-mp-19','llvm-objcopy-mp') if shutil.which(x)),None)
+require(objcopy,'llvm-objcopy not found (set LLVM_OBJCOPY)')
+late=OUT/'NativeHidInput.late.o'
+run([objcopy,'--remove-section=__DATA,__mod_init_func','--globalize-symbol=__GLOBAL__sub_I_NativeHidInput.cpp',obj,late])
 def code(data,image):
     s=next(s for g in image['segments'] for s in g['sections'] if s['name']=='__text');return data[s['fileoff']:s['fileoff']+s['size']]
 require(code(raw,om)==code(late.read_bytes(),macho(late.read_bytes())),'Owned code unchanged by deferred metaclass registration')
