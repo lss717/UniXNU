@@ -33265,3 +33265,10 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 
 - 触摸供电已由 H822 功能验证；H826 已越过供电、RESET 和 page-select，剩余验证点是读地址修正后的真实 RMI 应答。
 - 设备在 H827 尝试后当前无 ADB/Fastboot/CDC 枚举，无法由主机继续重启；需要人工长按电源键恢复到本机 TWRP，随后对同哈希 H827 做一次原样重试。
+## 677 (2026-12-03): H827 日志环修正其“早死”推断；限流版 H828 已备好
+
+- 操作者随后长按电源键恢复到 TWRP（唯一 `16149951`，`ro.bootmode=recovery`）。只读回捞 `logs/h827/ring-before-retry.bin` 后确认：H827 首次启动的 boot_id=`13454498913`、slot_boot=`1f91ddde`、uptime≈673 s、slots_written=203、state=3、write_errors=263。环尾到 700.675 s 仍有 `NATIVE_TOUCH_SYN ... page arm ... sts=0c110000->0c110000 sda=1 scl=1`，并有 SMP/beat 行，且没有 NATIVE_PANIC。**因此先前“H827 无 CDC”只能说明主机 USB 枚举失败/未被观测，不能说明内核在早期死亡；H827 实际已进入触摸轮询。**
+- 环报告 `ring-before-retry.txt`（1,617 B）SHA `992CB39ED99865F57629D020C5762899324F210631A2BD3EE628ED2B65CCE548`；窗口 `ring-before-retry.bin`（33,554,432 B）SHA `AD4872005955EBD1520B0AA5A338B0BA6CE59F361783A9C82E7E1688FEB1960B`。该环的早期 103 s 记录已被 `H818 page arm` 高频诊断覆盖，只保留 700 s 尾部；因此不能从该环读取 H827 的 pdt/F01/F12。
+- 已针对这一覆盖缺口提交 `e5da4d0`：page-select 诊断最多输出前 8 次，其余采样保持原行为但不打印，以免淹没早期触摸结果。H828 内核 `eb1b58eab466cc02daa056bb5c36383f554bd09bd2f461840a3c796321c3f472`，payload `865789f58651e7b1d9f6670f0851ed38979835dba6c4f4a05e08952d290c1ae1`，boot `c27d4255cc04fa02fe5a45ce4aa9caca22f2f010168be2a608a69aa2ec44b11e`；沿用 H822 UEFI `3318f6af...`、H775c scratch `b83c649c...`、正确 UUID `DB36FCCD-...`、`cheeseburger-touch-bringup=7`，FAT kernel offset `0xabc00` residue `0xc00`，内核回读一致。
+- H827 同哈希第二次启动同样未出现 CDC：12:28:03 BOOT-RC=0，12:33:14 watcher 在 300 s 到期；随后到 12:37:36 ADB/Fastboot/CDC 仍为空，需人工再次复位取 H827 retry 环。该两次无 CDC 与第一次可存活到 700 s 的环证据合并后，USB 主机枚举失败仍是独立现象，不能作为 H827 内核未运行的证据。
+- 下一步：人工复位回 TWRP，只读回捞 H827-retry，然后临时启动已校验 H828；H828 的验收仍是 `ACK pdt0`、F01/F12 非零，以及同一事务后的 `sda/scl=1/1`。若 USB 再失败，限流后的 H827/H828 环应能保留 103 s 的触摸关键行。
