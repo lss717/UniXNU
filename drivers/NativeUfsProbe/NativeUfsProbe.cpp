@@ -758,6 +758,7 @@ extern "C" void native_journal_export (unsigned budget);
 extern "C" void native_boundport_export (void);
 /* H731: drain the SpringBoard 0x9d0a candidate ring on the same beat. */
 extern "C" void native_ctxreq_export (void);
+extern "C" void native_ctxreq_dump (unsigned sample);
 extern "C" void native_pairport_export (void);
 extern "C" void native_sb_pc_sample_instance (const char *name, unsigned sample,
                                               unsigned instance);
@@ -1026,6 +1027,29 @@ a540SpringBoardSamplerThread (void *, wait_result_t)
     }
   }
   IOLog ("NATIVE_SBPC: done\n");
+  /* H840: the existing ten-sample budget ends before the display provider is
+   * opened. Continue the same read-only probe after that point so the
+   * SpringBoard submit-side thread, the backboardd receive thread, their
+   * waits and the complete SpringBoard IPC histogram remain observable. */
+  for (unsigned late = 0;; late++) {
+    unsigned late_sample = 12000 + late * 30;
+    IOLog ("NATIVE_SBPC: late=%u name=SpringBoard sample=%u\n", late, late_sample);
+    native_sb_pc_sample ("SpringBoard", late_sample);
+    a540DisplayGate (late_sample);
+    native_ctxreq_export ();
+    native_ctxreq_dump (late_sample);
+    native_log_flush_hook ();
+
+    native_sb_pc_sample ("backboardd", late_sample + 1000);
+    native_sb_pc_sample ("runningboardd", late_sample + 2000);
+    native_sb_pc_sample ("lsd", late_sample + 3000);
+    native_ctxreq_export ();
+    for (unsigned gap = 0; gap < 10; ++gap) {
+      IOSleep (1000);
+      h103StallCheck ();
+      native_log_flush_hook ();
+    }
+  }
 }
 
 static void
