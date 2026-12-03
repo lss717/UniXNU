@@ -294,7 +294,8 @@ int NativeTouchSyna::bringUp(){
     // RESET 89: drive low, release with pull, wait for the line (proven sequence)
     unsigned cfg89=(pin[2][0]&~(0x3fu|(7u<<6)|0x200u))|(3u<<6)|3u;
     pin[2][kTlmmGpioIoWord]=0;busyUs(2000);
-    pin[2][0]=cfg89|0x200u;busyUs(50000);
+    pin[2][0]=cfg89|0x200u;
+    pin[2][kTlmmGpioIoWord]=2;busyUs(50000);
     uint32_t lvl=pin[2][kTlmmGpioIoWord]&1u;
     IOLog("NATIVE_TOUCH_SYN: stage=3 reset89 lvl=%u\n",lvl);
     if(!lvl){pin[2][0]=cfg89;dump("reset line stuck");return -3;}
