@@ -33229,3 +33229,39 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 已确认的差异不是 GPIO mux、QUP5 基址、AHB/I2C 时钟门控或 GPIO89 复位时序；这些在 H821 已有通过证据。当前最具体、可区分的差异是 **UEFI 阶段对触摸供电资源的 NPA 客户端投票**。参考实现没有把 L6/L28 当成 XNU 内核驱动自行保证的事实，而是在 `UniXNUDxe` 的 BDS 前请求 `/pmic/client/touch_screen` state=2，并留下了“SDA/SCL 0→1、21 次 I2C 成功”的同 boot 证据。
 
 下一步应只做一个单因素对照：在已校验的 H821 配方上增加同样的最小 NPA 触摸供电投票，保持内核、触摸驱动、显示、cpus 和落点不变；先在 UEFI 日志验证 `cre/req`，再在 XNU 日志验证 GPIO87/88 是否变 1/1、首笔 page-select 是否 ACK、是否出现 F01/F12。若仍为低电平，再区分资源名/PMIC 通道或实际硬件供电；在此之前不写 PMIC、不重复空载 RUN。设备保持 TWRP，本轮未上机。
+
+## 676 (2026-12-03): H822 触摸供电 NPA 生效；H826 到达 RMI 读取，H827 待复核
+
+### H822：只增加 UEFI 触摸供电投票
+
+- 开工重读 §675。实现提交 `0ff31c6`（UniXNU main）；EDK2 为 `da889248ba63e3b76003e016ee8744b34aa91a01`。新增 `UniXNUPkg/Driver/UniXNUDxe/UniXNUTouchPower.c`，在 Boot#### 注册前定位 NPA `79D6C870-725E-489E-A0A1-27E7A5D0CB35`，对 `/pmic/client/touch_screen` 以 type `0x40` 请求 state `2`。H821 kernel、payload 和 boot-args 未改。
+- AI 构建产物：UEFI FD `4ef4ba0d466891598ad4330f5cc99ea53d1f7b30275df49e070bc5e74d85cf09`；UniXNUDxe FFS `40b8c87b46eb51198b267789d2a9951978c4d57abd5e58d4e55fc6cdc2c265f4`；`uefi-cheeseburger.img.gz-dtb` `3318f6afe41c0c7efd7c3485ec8eb6df1dcddaf5ec8ad390a427aa0c8cdd8e53`。FFS PE32 中确认存在 UTF-16 `UniXNU touch NPA: locate=%r create=%r request=%r handle=%p resource=%a` 和 `/pmic/client/touch_screen`。
+- H822 boot `4fd55523b918bd7a8ae2c5e5eecd0b96d5a8b0e662225eed4cda93144cd76781`，81,270,784 B。payload `a8044f37a3df43f7142fd3c8d902223a994d04f654eb62a4577194a3c7d4b0ec` 与 H821 逐字节相同；嵌入 UEFI FD 与新 FD 相同，DTB 相同。因此 kernel、boot-args、payload 均不是本轮行为变量。
+- 10:55:08 在本机唯一 TWRP 设备 `16149951` 上 `fastboot boot` 一次，BOOT-RC=0；10:56:32 出现 VID_1209/COM8。`logs/h822/live.decoded.txt` 在 209.944341 s 记录 `H821 reset before ... in87=1 in88=1`，209.1010083 s 记录 `reset high latch=1 in89=1`；H821 同点曾为 `0/0`。这构成 NPA 供电生效的功能性证据。
+- 边界：UEFI 早于 CDC，`create/request` 的数值返回未进入主机日志，不能伪称已直接捕获 `0/0`；当前由“payload/DTB 相同、唯一行为增量为 NPA、总线由 0/0 变 1/1”判为功能性成功。
+- H822 实时日志 2730 帧、480,952 payload bytes、CRC 0、seq 0..2729、boot_id `0xdc29d124`；`live.decoded.txt` SHA `7EE02FA51CD041CA606B6CAA6583053BC71FD38AE642706129DEDCD2D9EA2A9A`，raw SHA `849226040BF0D69748DAABF876019B34A65B238486FF6FD322AE7EAD89995B92`。日志到约 617 s，未见 NATIVE_PANIC。
+
+### H823-H825：交易路径与构建 UUID 的两个中间问题
+
+- H823 boot `62cd6042184d21b11f03fb479a05a7fd681dc8d47962c2071f6bb543be29c6e3`，payload `b40c3daeca92506ef9b3048c2f82c6b35b2228d6c1c02ae0f4f80e922853430f`，复用 H821 kernel `c1c489cf...`；只把 bootarg 设为 `cheeseburger-touch-bringup=1`。102.578 s 出现 `QUP clock gate i2c=80000000 ahb=8000c220` 和 `QUP read skipped by clock gate`，说明旧 mode1 假定 UEFI 已开时钟，未发 I2C。
+- H824 source `b63369a`，boot `5f66481d...`，payload `680c9028...`，kernel `2d33d702...`：新增 mode7，先开 AHB/I2C 时钟再进现有事务路径。日志显示时钟已就绪、QUP `hw=20070000`，但公共复位路径只置 OE 未置输出锁存，`reset89 lvl=0` 后报 `reset line stuck`；未到 I2C。
+- H824/H825 同时暴露构建环境缺省 UUID 错误：脚本默认 `1A4CE9DF...`，而 payload 内 scratch-data `b83c649c84af4a95aa44c2561ddb73f7525012588b59b678378fd65556615897` 的 APFS UUID 是 `DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE`。H824 于 102.105 s、H825 于 101.517 s 均报 `NATIVE_H82_DATA status=60` 和 `offline scratch Data mount failed: 60 @kern_exec.c:8837`。这是构建期 UUID 不匹配，不是触摸供电或 RMI 代码。
+- H825 source `4d9dd86` boot `806d0c49...` payload `6e01f721...` kernel `a7d25916...`：已修正 RESET89 输出锁存，但因上述 UUID 缺省值，在触摸线程获得执行前即 panic。
+
+### H826：正确 UUID、RESET 成功、首次进入 RMI 读取
+
+- 使用 `XNU_NATIVE_TOUCH=1 XNU_OWNER_DATA_VOLUME_UUID=DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE JOBS=8 bash scripts/macos-build-kernel.sh --clean` 清洁构建；内核 `7d39291fa14ec654121342c8a523cb6af248a2edcdb0345b83163765ac069256`，二进制内确认 UUID 与触摸标记。payload `b25bedbb6e0b402189a4fcc3d7605cb991835d11948f1d0597ce5ea4cec0d556`，scratch `b83c649c...`，FAT kernel offset `0xabc00` residue `0xc00`，boot `721fde741dc5d10b37dc4bd75b055fd7146aedd7f3b370e96c480b45ecbbe130`，UEFI `3318f6af...`。
+- 12:03:02 临时启动 OK；日志中 `NATIVE_H82_DATA status=60`/Data panic 不再出现。103.0 s：RESET89 `lvl=1`，pads idle/drive `1/1`，QUP `sts=0c110000`，TLMM SDA/SCL 均为 1；随后 `ACK pdt0=00000000`、F01 `00/00/00/00`、F12 `00/00/00/00`，worker 继续重复 `page arm state=0000001f clk=0000035d count=6 sts=0c110000->0c110000 sda=1 scl=1`。
+- 边界：写阶段未报 NACK，但读回为零，尚不能称 F01/F12 已发现。离线比对 H821/H826/H827 的 Mach-O 段表一致，`__TEXT_EXEC`、`__BOOTDATA`、`__PRELINK_INFO` 地址和大小完全一致。差异缩小到 page-select 后 `readReg()` 仍发送两字节地址，而参考 RMI-over-I2C 只发单低字节寄存器地址。
+- H826 `live.decoded.txt` 504,220 B，SHA `5991872BCB463B9F56C81D3577919AC606FFB7E72D089B0DA51E01CB2F152DA2`；终态无 Data panic。UXC1 424721 在 582.501 s 收到 ACK 并执行正常重启，设备回 Android。
+
+### H827：单字节 RMI 地址修正已构建，启动观测待复现
+
+- 提交 `e5535a6` 只改 `readReg()`：page-select 后发送单低字节地址，`reg>0xff` 拒绝；其余不变。内核 `b298d4326ce8d322f18f07ca509dc25137eeb91a84148e07aa35733ea8b5768f`，payload `07f8a76d6aa1ab5afc5fe5c651cb02d9195c6ff6961c3ad1697f7142d5678892`，FAT offset `0xabc00` residue `0xc00`，boot `ee7e3e71e6e1bdd80b75046b1e30782752393c65352d6206b4ca64e7f024064e`，UEFI 仍为 `3318f6af...`，scratch 仍为 `b83c649c...`。
+- 12:14:08 在本机唯一 TWRP 设备 `16149951` 上 `fastboot boot`，BOOT-RC=0；300 s CDC watcher 在 12:19:35 超时，期间无 VID_1209，ADB/Fastboot/PNP 为空。没有取得 F01/F12，也没有证明 reset/I2C 是否运行。
+- H826/H827 的 Mach-O 段表一致，H827 唯一代码差异在后续触摸读函数，暂不能把早期无枚举归因于该函数；需要同哈希原样重启一次。若仍无枚举，应回 TWRP 只读回环并按首 110 s 最后事件分类；若正常到 103 s，按 `ACK pdt0`、F01、F12 三项判定。
+
+### 当前状态
+
+- 触摸供电已由 H822 功能验证；H826 已越过供电、RESET 和 page-select，剩余验证点是读地址修正后的真实 RMI 应答。
+- 设备在 H827 尝试后当前无 ADB/Fastboot/CDC 枚举，无法由主机继续重启；需要人工长按电源键恢复到本机 TWRP，随后对同哈希 H827 做一次原样重试。
