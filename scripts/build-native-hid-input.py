@@ -44,6 +44,8 @@ def read(a,n):
     at=backed_offset(m['segments'],a,n,len(b));return b[at:at+n]
 text=read(ext['va'],ext['size'])
 hid_text_sha=hashlib.sha256(text).hexdigest()
+def inrange(address):
+    return ext['va'] <= address < ext['va'] + ext['size']
 # original vtables: scan qword runs until a null terminator
 def ztv(sym):
     a=names.get(sym);return (a+16) if a is not None else None
@@ -91,27 +93,47 @@ def scan(addr,cap=512):
     return vals
 base=scan(ztv('__ZTV9IOService'))
 require(base,'IOService vtable')
-hid_addr=ztv('__ZTV11IOHIDDevice')
-if hid_addr is not None:
-    methods=scan(hid_addr);vt=hid_addr-16
-else:
-    runs,de=find_hid_vtable()
-    require(runs,'no IOHIDDevice-shaped vtable run found')
-    scored=[]
-    for off,n in runs:
-        vals=[read_plain_qword(de,off+k*8) for k in range(n)]
-        d=sum(1 for j in range(min(len(base),n)) if vals[j]!=base[j])
-        scored.append((d,-n,off,vals))
-    scored.sort()
-    d0,_,off0,vals0=scored[0]
-    require(d0<=60,'best vtable candidate delta=%d'%d0)
-    methods=vals0;vt=de['va']+off0-16
-    print('INFO: IOHIDDevice vtable located at %016x (%d slots, delta=%d)'%(de['va']+off0,len(methods),d0))
-c2=names.get('__ZN11IOHIDDeviceC2EPK11OSMetaClass');d2=names.get('__ZN11IOHIDDeviceD2Ev')
-gmc=names.get('__ZN11IOHIDDevice10gMetaClassE')
-require(c2 and d2 and gmc,'IOHIDDevice C2/D2/gMetaClass exports')
-require(inrange(c2) and inrange(d2),'C2/D2 inside IOHIDFamily text')
-
+# The final prelinked kernel retains native IOService symbols but strips the
+# original IOHIDFamily class-local symbols. Identify the unchanged 21H461
+# IOHIDDevice vtable structurally, then derive its class-local entry points.
+expected_changed=[0,1,7,12,14,21,23,76,81,82,86,87,91,92,93,101,132,140]
+expected_hid_text_sha='7e4c5104814f2e773d5be13d092dec53ee44ba5a61a81264b229780406e86b72'
+require(hid_text_sha==expected_hid_text_sha,'carrier IOHIDFamily __TEXT_EXEC is not 21H461')
+pure_addr=names.get('___cxa_pure_virtual') or names.get('__cxa_pure_virtual')
+require(pure_addr,'carrier has no C++ pure-virtual target export')
+runs,data_const=find_hid_vtable()
+require(runs,'no IOHIDDevice-shaped vtable run found')
+scored=[]
+for off,n in runs:
+    vals=[read_plain_qword(data_const,off+k*8) for k in range(n)]
+    delta=sum(1 for j in range(min(len(base),n)) if vals[j]!=base[j])
+    pure=[i for i,a in enumerate(vals) if a==pure_addr]
+    scored.append((delta,-n,off,vals,pure))
+candidates=[x for x in scored if len(x[3])==207 and x[4]==[180]]
+require(len(candidates)==1,'expected one 207-slot IOHIDDevice vtable with pure slot 180, got '+str([(x[2],len(x[3]),x[4]) for x in scored if x[4]]))
+delta,_,off,methods,pure=candidates[0]
+vt=data_const['va']+off
+require(len(base)==168 and all(methods) and delta<=20,'IOHIDDevice vtable shape base=%d hid=%d delta=%d'%(len(base),len(methods),delta))
+changed=[i for i in range(len(base)) if methods[i]!=base[i]]
+require(changed==expected_changed,'IOHIDDevice inherited-slot delta changed: '+str(changed))
+# Itanium vtable header: vptr+16 is the virtual-method table. The class
+# metadata pointer is stored 0x20 bytes before it and must resolve into the
+# module's own __DATA extent after exact relocation.
+data_ext=e.get((KEY,'__DATA'))
+require(data_ext is not None,'carrier kernel.json has no IOHIDFamily __DATA extent')
+gmc=pmap.get(vt-0x20)
+require(gmc is not None and data_ext['va']<=gmc<data_ext['va']+data_ext['size'],'IOHIDDevice gMetaClass binding missing or outside IOHIDFamily __DATA')
+# C2 and D2 are adjacent to slot zero in this exact Apple binary. Verify the
+# constructor, destructor and metaclass size instruction instead of relying on
+# stripped class-local names.
+c2=methods[0]-0x24;d2=methods[0]-4
+require(inrange(c2) and inrange(d2),'C2/D2 outside IOHIDFamily text')
+require(read(c2,32)==bytes.fromhex('fd7bbfa9fd0300912bd90094489100f008011791080000f9fd7bc1a8c0035fd6'),'IOHIDDevice C2 signature mismatch')
+require(read(d2,4)==bytes.fromhex('28d90014'),'IOHIDDevice D2 signature mismatch')
+require(read(c2-0x20,4)==bytes.fromhex('031a8052'),'IOHIDDevice instance size is not 0xd0')
+require(read(methods[181]+0x4c,28)==bytes.fromhex('680240f9081543f9e00313aae20316aae30315aae40314aa00013fd6'),'IOHIDDevice handleReport ABI mismatch')
+# Semantics fixed by the exact 21H461 IOHIDFamily text hash and class shape.
+nr=[180];ntr=[171];npr=[173];hr=[181]
 # build the object first (arm-driver compiles against OUR generated header)
 header='''// Generated from the qualified 21H461 carrier; opaque private storage only.
 #pragma once
@@ -184,7 +206,11 @@ def code(data,image):
 require(code(raw,om)==code(late.read_bytes(),macho(late.read_bytes())),'Owned code unchanged by deferred metaclass registration')
 params={'carrier_sha256':hashlib.sha256(b).hexdigest(),'hid_text_sha256':hid_text_sha,
         'base_slots':len(base),'abstract_slots':len(methods),'changed':changed,'pure':pure,
-        'owned':owned,'bindings':bindings}
+        'vtable':hex(vt),'constructor':hex(c2),'destructor':hex(d2),'metaclass':hex(gmc),
+        'instance_size':0xd0,'semantic_slots':{'newTransportString':ntr,'newProductString':npr,
+        'newReportDescriptor':nr,'handleReport':hr},'owned':owned,'bindings':bindings,
+        'source_sha256':hashlib.sha256((ROOT/'drivers/NativeHidInput/NativeHidInput.cpp').read_bytes()).hexdigest(),
+        'runtime_qualified':False}
 (OUT/'abi-audit.json').write_text(json.dumps(params,indent=2)+'\n')
 print('PASS: 21H461-derived HID qualification (base=%d abstract=%d changed=%d pure=%s owned=%s)'%(
     len(base),len(methods),len(changed),pure,owned))
