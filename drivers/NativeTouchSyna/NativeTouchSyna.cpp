@@ -52,7 +52,8 @@ static void busyUs(uint64_t us){uint64_t t0,t;
 class NativeTouchSyna;
 static NativeTouchSyna *gTouch=nullptr;
 static bool gHidStarted=false;
-static int gHidLoad=-999,gHidEventLoad=-999;
+static int gHidLoad=-999,gHidEventLoad=-999,gHidMetaStatus=-999;
+static uint32_t gHidClassSize=0;
 static int native_touch_hid_start(void);
 extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak));
 
@@ -496,6 +497,10 @@ IOService *native_hid_touch_allocate(void){return nullptr;}
 extern "C" int OSKextLoadKextWithIdentifier(const char *);
 static int native_touch_hid_start(void) {
     if(gHidStarted)return 0;
+    if(gHidMetaStatus!=0 || gHidClassSize!=0xd0) {
+        IOLog("NATIVE_TOUCH_SYN: HID metaclass gate meta=%d size=%u\n",gHidMetaStatus,gHidClassSize);
+        return -7;
+    }
     if(gHidLoad!=0)gHidLoad=OSKextLoadKextWithIdentifier("com.apple.iokit.IOHIDFamily");
     if(gHidLoad==0 && gHidEventLoad!=0)gHidEventLoad=OSKext::loadKextWithIdentifier("com.apple.iokit.IOHIDEventDriver",
         true,false,kOSKextExcludeNone,kOSKextExcludeNone,nullptr);
@@ -526,7 +531,12 @@ extern "C" void native_touch_syna_probe(void){
     if(!handle){IOLog("NATIVE_TOUCH_SYN: preModLoad failed\n");return;}
     native_touch_syna_static_init();
     native_hid_static_init();
-    OSMetaClass::postModLoad(handle);
+    gHidMetaStatus=OSMetaClass::postModLoad(handle);
+    const OSSymbol *hidName=OSSymbol::withCString("IOHIDDevice");
+    const OSMetaClass *hidMeta=hidName?OSMetaClass::getMetaClassWithName(hidName):nullptr;
+    gHidClassSize=hidMeta?hidMeta->getClassSize():0;
+    OSSafeReleaseNULL(hidName);
+    IOLog("NATIVE_TOUCH_SYN: hid meta=%d class-size=%u\n",gHidMetaStatus,gHidClassSize);
 
     IOService *touchResource=IOService::getResourceService();
     if(!touchResource){IOLog("NATIVE_TOUCH_SYN: no resource service\n");return;}
