@@ -33272,3 +33272,12 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - 已针对这一覆盖缺口提交 `e5da4d0`：page-select 诊断最多输出前 8 次，其余采样保持原行为但不打印，以免淹没早期触摸结果。H828 内核 `eb1b58eab466cc02daa056bb5c36383f554bd09bd2f461840a3c796321c3f472`，payload `865789f58651e7b1d9f6670f0851ed38979835dba6c4f4a05e08952d290c1ae1`，boot `c27d4255cc04fa02fe5a45ce4aa9caca22f2f010168be2a608a69aa2ec44b11e`；沿用 H822 UEFI `3318f6af...`、H775c scratch `b83c649c...`、正确 UUID `DB36FCCD-...`、`cheeseburger-touch-bringup=7`，FAT kernel offset `0xabc00` residue `0xc00`，内核回读一致。
 - H827 同哈希第二次启动同样未出现 CDC：12:28:03 BOOT-RC=0，12:33:14 watcher 在 300 s 到期；随后到 12:37:36 ADB/Fastboot/CDC 仍为空，需人工再次复位取 H827 retry 环。该两次无 CDC 与第一次可存活到 700 s 的环证据合并后，USB 主机枚举失败仍是独立现象，不能作为 H827 内核未运行的证据。
 - 下一步：人工复位回 TWRP，只读回捞 H827-retry，然后临时启动已校验 H828；H828 的验收仍是 `ACK pdt0`、F01/F12 非零，以及同一事务后的 `sda/scl=1/1`。若 USB 再失败，限流后的 H827/H828 环应能保留 103 s 的触摸关键行。
+## 678 (2026-12-03): H828 首次取得非零 PDT/F01/F12；真实触点仍待用户输入
+
+- 设备从 Android（唯一 `16149951`、`OnePlus5`、`sys.boot_completed=1`）经授权重启到 TWRP，再核对 `ro.bootmode=recovery`、`product=cheeseburger`、序列号一致。
+- 先只读回捞 H827 第二次启动环：boot_id=`15465912663`、slot_boot=`1f449d1b`、uptime≈805 s、slots_written=205、msg_bytes=1682、state=3、write_errors=315。尾行 805.501 s 仍为 SpringBoard/backboardd/IPC 状态，证明 H827 第二次同样越过早期窗口并继续运行；无 CDC 仍是主机枚举缺口，不是内核早死。环报告 SHA `73D0BC442686994C...`、窗口 SHA `00198F6A54FD75D9...`；该环仍只覆盖尾部，不覆盖前 103 s。
+- H828 启动前复核：kernel `eb1b58eab466cc02daa056bb5c36383f554bd09bd2f461840a3c796321c3f472`、payload `865789f58651e7b1d9f6670f0851ed38979835dba6c4f4a05e08952d290c1ae1`、boot `c27d4255cc04fa02fe5a45ce4aa9caca22f2f010168be2a608a69aa2ec44b11e`，FAT kernel offset `0xabc00` residue `0xc00`。H827/H828 除 `__LINKEDIT.filesize` 7449392→7449488（仍在同一 `vmsize=0x71c000` 内）外，段地址/大小相同。
+- 12:48:35 在本机唯一 TWRP 设备上仅 `fastboot boot` H828 一次，BOOT-RC=0；12:50:00 出现 VID_1209/COM8。
+- H828 触摸初始化成功：102.924 s RESET89 `lvl=1`。102.960 s pad idle `87/88=1/1`，103.058 s page-select 日志 `sts=0c110000->0c110000 sda=1 scl=1`，未报 NACK/错误。103.101 s 读到非零 `pdt0=35007f01`；103.138 s `F01 q/c/ctl/data=2a/25/0e/04`；103.177 s `F12 q/c/ctl/data=47/00/15/06`；103.213 s `bringUp rc=0`。这些值与参考原厂 dmesg 的 F01=2a/25/0e/04、F12=47/00/15/06 对应。
+- 实时心跳 `alive hb=1/13/25/38/50/75/100/150/200 fail=0`，后续 `attn seq=1..256 n=0`；目前只能确认 F01/F12 描述符已有效读取，尚无真实触点/HID 发布。日志当前 324 行、35,384 B，`live.decoded.txt` SHA `FC12F54F02EA266C5FA94904B35B0F58871AB1023166A5D3F3025CDD546070A4`（采样时刻）。
+- 采集进程仍在运行，当前未触发 Data panic。下一步：请用户在屏幕上完成一次点按/滑动；以新增 `attn seq` 的 `n>0`、`status0`、坐标变化、抬手 `released seq` 作为真实触点证据，再检查 HID 计数。页选择成功与非零寄存器读取已由本轮闭环，不能把当前 `n=0` 解释成触摸失败。
