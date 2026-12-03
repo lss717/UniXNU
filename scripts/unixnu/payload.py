@@ -8,14 +8,17 @@ Inputs that are not in a repository are options: the prelinked kernel (default: 
 "build kernel"), --trust-cache, --data-ramdisk and the platform seed --unique-chip-id.
 The volume is written with mtools, without mounting, so it is the same on every run.
 """
+import hashlib
 import json
 import os
 import re
 import shutil
+import struct
 import tempfile
 from pathlib import Path
 
 from . import padgate
+from .owner_data import verify_payload_inputs
 from .util import Error, expand, log, run, sha256_file, tool
 
 EPOCH = 315532800   # 1980-01-01, the first FAT timestamp; keeps the volume reproducible
@@ -51,6 +54,60 @@ def check_native_root(kernel, arguments):
     symbols = run([tool('llvm-nm', 'brew install llvm'), '--defined-only', kernel], capture=True)
     if not any(line.split()[-1:] == ['_sheng_pmgr_run'] for line in symbols.splitlines()):
         raise Error('the native UFS root kernel lacks the linked sheng PMGR integration')
+
+
+def kernel_segments(kernel):
+    data = kernel.read_bytes()
+    if len(data) < 32 or struct.unpack_from('<I', data, 0)[0] != 0xfeedfacf:
+        raise Error(f'{kernel} is not a little-endian 64-bit Mach-O')
+    ncmds = struct.unpack_from('<I', data, 16)[0]
+    cursor = 32
+    result = []
+    for _ in range(ncmds):
+        if cursor + 8 > len(data):
+            raise Error(f'{kernel} has a truncated Mach-O load-command table')
+        command, size = struct.unpack_from('<II', data, cursor)
+        if size < 8 or cursor + size > len(data):
+            raise Error(f'{kernel} has a malformed Mach-O load command')
+        if command == 0x19:
+            if size < 72:
+                raise Error(f'{kernel} has a truncated LC_SEGMENT_64 command')
+            name = data[cursor + 8:cursor + 24].split(b'\0', 1)[0].decode('ascii')
+            values = struct.unpack_from('<QQQQ', data, cursor + 24)
+            result.append((name, hex(values[0]), *values[1:]))
+        cursor += size
+    return result
+
+
+def check_board_kernel_baseline(spec, kernel, arguments, line):
+    """Enforce the board's versioned kernel, argument and segment baseline."""
+    data = kernel.read_bytes()
+    for marker, wanted in spec.get('required_kernel_marker_counts', {}).items():
+        count = data.count(marker.encode('ascii'))
+        if count != wanted:
+            raise Error(f'kernel marker {marker!r} occurs {count} times; board baseline requires {wanted}')
+    values = {}
+    for argument in arguments:
+        key, separator, value = argument.partition('=')
+        values.setdefault(key, []).append(value if separator else None)
+    for key, wanted in spec.get('required_kernel_arg_values', {}).items():
+        actual = values.get(key, [])
+        if actual != [wanted]:
+            raise Error(f'kernel argument {key!r} is {actual!r}; board baseline requires exactly {wanted!r}')
+    expected_args = spec.get('kernel_args_sha256')
+    args_digest = hashlib.sha256(line.encode()).hexdigest()
+    if expected_args and args_digest != expected_args:
+        raise Error(f'kernel argument baseline hash {args_digest} != {expected_args}')
+    expected_segments = spec.get('kernel_segments_sha256')
+    segments = kernel_segments(kernel)
+    segments_digest = hashlib.sha256(json.dumps(segments, separators=(',', ':')).encode()).hexdigest()
+    if expected_segments and segments_digest != expected_segments:
+        raise Error(f'kernel segment baseline hash {segments_digest} != {expected_segments}')
+    return {
+        'kernel_args_sha256': args_digest,
+        'kernel_segments_sha256': segments_digest,
+        'required_kernel_marker_counts': spec.get('required_kernel_marker_counts', {}),
+    }
 
 
 def write_volume(stage, image, label, size_mib):
@@ -101,6 +158,7 @@ def build(ctx, kernel=None):
     names.update(deleted)
     arguments = [item for item in spec.get('kernel_args', []) if item.split('=', 1)[0] not in names] + extra
     line = check_args(arguments)
+    baseline_evidence = check_board_kernel_baseline(spec, kernel, arguments, line)
     check_native_root(kernel, arguments)
     owner_trust = getattr(args, 'owner_trust_cache', None)
     trust = expand(owner_trust or args.trust_cache) if (owner_trust or getattr(args, 'trust_cache', None)) else None
@@ -113,6 +171,12 @@ def build(ctx, kernel=None):
     data = expand(args.data_ramdisk) if getattr(args, 'data_ramdisk', None) else None
     if data and not data.is_file():
         raise Error(f'Data ramdisk not found: {data}')
+    owner_data_evidence = None
+    if data:
+        try:
+            owner_data_evidence = verify_payload_inputs(data, kernel)
+        except (OSError, RuntimeError, ValueError) as error:
+            raise Error(f'owner Data UUID gate failed: {error}') from error
     if getattr(args, 'skip_setup', False):
         if not data:
             raise Error('--skip-setup edits the Data seed: pass the original one with --data-ramdisk FILE')
@@ -167,6 +231,14 @@ def build(ctx, kernel=None):
             raise Error(f'malformed text fixup in board.toml [payload] text_fixups: {fixup}')
         command += ['--text-fixup', fixup]
     run(command, cwd=ctx.tree, env=dict(os.environ, UNIXNU_UEFI=str(ctx.uefi or '')), log_file=ctx.logs / 'payload-adt.log')
+    if data:
+        try:
+            packed_evidence = verify_payload_inputs(payloads / 'scratch-data.img', payloads / 'kernel.macho')
+        except (OSError, RuntimeError, ValueError) as error:
+            raise Error(f'packed owner Data UUID readback failed: {error}') from error
+        if packed_evidence['logical_sha256'] != owner_data_evidence['logical_sha256']:
+            raise Error('packed owner Data logical hash differs from the input volume')
+        owner_data_evidence.update(packed=packed_evidence)
     initrd = 'initrd = "Payloads/scratch-data.img"\n' if data else ''
     loader = '' if spec.get('loader', 'firmware') == 'firmware' else '[[driver]]\npath = "Payloads/DarwinBoot.efi"\n'
     menu = spec.get('menu', [])
@@ -188,6 +260,12 @@ def build(ctx, kernel=None):
     # Kernel load-offset safety gate (STATUS 563-571): pin the kernel.macho
     # FAT residue off 0x0 before anything can boot from this volume.
     target = padgate.parse_target(os.environ.get('UNIXNU_PAD_TARGET'))
+    configured_residue = spec.get('kernel_fat_residue')
+    configured_offset = spec.get('kernel_fat_offset')
+    if configured_residue is not None:
+        expected_target = int(str(configured_residue), 0)
+        if target != expected_target:
+            raise Error(f'kernel FAT residue target must be {configured_residue}; got {os.environ.get("UNIXNU_PAD_TARGET", "default")}')
     manual = int(os.environ.get('UNIXNU_PAD_BYTES', '0'))
     pad_bytes = residue = None
     if target is not None:
@@ -198,11 +276,18 @@ def build(ctx, kernel=None):
     else:
         padgate.write_pad(payloads, manual)
         write_volume(stage, image, label, size)
+    kernel_offset = padgate.find_kernel_offset(image)
+    if configured_offset is not None and kernel_offset != int(str(configured_offset), 0):
+        raise Error(f'kernel FAT offset is {kernel_offset:#x}; board baseline requires {configured_offset}')
+    if configured_residue is not None and residue != int(str(configured_residue), 0):
+        raise Error(f'kernel FAT residue is {residue}; board baseline requires {configured_residue}')
     data_report = {'kernel_sha256': sha256_file(kernel), 'payload_kernel_sha256': sha256_file(payloads / 'kernel.macho'),
                    'adt_sha256': sha256_file(payloads / 'kernel.macho.adt'), 'kernel_args': line,
                    'trust_cache_sha256': sha256_file(trust) if trust else None, 'gpu_addon_sha256': sha256_file(addon) if addon else None,
                    'data_ramdisk_sha256': sha256_file(data) if data else None, 'skip_setup': bool(getattr(args, 'skip_setup', False)), 'panic_screen': bool(spec.get('panic_screen')),
                    'payload_sha256': sha256_file(image), 'payload_bytes': image.stat().st_size, 'hardware_tested': False,
+                   'owner_data_uuid_evidence': owner_data_evidence,
+                   'board_kernel_baseline': baseline_evidence,
                    'pad_bytes': pad_bytes, 'kernel_offset_residue': hex(residue) if residue is not None else None,
                    'pad_target': hex(target) if target is not None else 'off'}
     report.write_text(json.dumps(data_report, indent=2) + '\n')

@@ -156,7 +156,7 @@ export XNU_NATIVE_UFS=0
 export XNU_NATIVE_UFS_PROBE=1
 export XNU_NATIVE_USB_PROBE=1
 export XNU_NATIVE_KEYSTORE=1
-export XNU_NATIVE_TOUCH=${XNU_NATIVE_TOUCH:-0}
+export XNU_NATIVE_TOUCH=${XNU_NATIVE_TOUCH:-1}
 export TOUCH_SKIP_HID=${TOUCH_SKIP_HID:-1}   # H764-T: HID qualification port pending
 export XNU_OWNER_ROOT_AUDIT=0
 export XNU_VERIFIED_ROOT_PROBE=0
@@ -176,10 +176,17 @@ export XNU_DT_PANIC_REGION=1
 export XNU_BOOT_PROGRESS=0
 export XNU_SOURCE_MOCKFS=1
 export XNU_CRYPTO_BOOTSTRAP=source
-# Keep this aligned with the payload's packed Data seed.  The old default
-# passed every image-level gate but made native_ram_block_volume_seed() wait
-# for the wrong APFS UUID and panic with ETIMEDOUT (60) during launch.
-export XNU_OWNER_DATA_VOLUME_UUID="${XNU_OWNER_DATA_VOLUME_UUID:-DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE}"
+# Derive the compile-time UUID from the actual owner Data image.  A second
+# check in scripts/unixnu/payload.py verifies the packed payload readback.
+if [ -z "${XNU_OWNER_DATA_SEED:-}" ]; then
+  echo "XNU_OWNER_DATA_SEED must name the raw or DBRDISK1 owner Data image" >&2
+  exit 1
+fi
+OWNER_DATA_EVIDENCE="$("$PYTHON" "$SOURCE_ROOT/scripts/check-owner-data-uuid.py" \
+  --data-ramdisk "$XNU_OWNER_DATA_SEED")"
+export XNU_OWNER_DATA_VOLUME_UUID="$("$PYTHON" -c \
+  'import json,sys; print(json.load(sys.stdin)["volume_uuid"])' \
+  <<<"$OWNER_DATA_EVIDENCE")"
 export XNU_SHENG_PMGR=1
 
 # Keep the display archive in step with its sources. The A540 C3 / Legacy
