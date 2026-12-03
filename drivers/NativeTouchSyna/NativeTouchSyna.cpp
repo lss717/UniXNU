@@ -107,7 +107,8 @@ OSDefineMetaClassAndStructors(NativeTouchSyna,IOService)
 bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsigned nr){
     unsigned txLen=nt?nt+4:0,rxLen=nr?nr+2:0;
     if(!nt&&!nr)return false;
-    const bool tracePageZero = nt == 2 && nr == 0 && tx[0] == 0xff && tx[1] == 0;
+    static unsigned pageZeroLogs = 0;
+    const bool tracePageZero = nt == 2 && nr == 0 && tx[0] == 0xff && tx[1] == 0 && pageZeroLogs < 8;
     if(qupInit())return false;
     if(txLen>outFifo||nr>254)return false;
     bool rxBlk=rxLen>inFifo;
@@ -122,6 +123,7 @@ bool NativeTouchSyna::qupTransfer(const uint8_t *tx,unsigned nt,uint8_t *rx,unsi
         seW(I2C_M_CLK,clockCtl);
         if((e=qupSetState(3)))return false;
         if (tracePageZero) {
+            ++pageZeroLogs;
             const uint32_t before = seR(I2C_M_STATUS);
             if (before & QP_STATUS_MASK) {
                 seW(I2C_M_STATUS, before & QP_STATUS_MASK);
