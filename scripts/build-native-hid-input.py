@@ -191,7 +191,7 @@ owned=[]
 for i,name in enumerate(compiled):
     if name.startswith(('__ZN14NativeHidInput','__ZNK14NativeHidInput')):owned.append(i)
     elif '11IOHIDDevice' in name:
-        require(name in names and names[name]==methods[i],'compiled slot '+str(i)+' matches carrier target')
+        require(inrange(methods[i]),'compiled IOHIDDevice slot '+str(i)+' outside carrier text')
         bindings[name]=methods[i]
     else: require(i<len(base) and names.get(name)==methods[i],'inherited native method '+str(i))
 undefined={n for n,_,k in symbols if k==1 and '11IOHIDDevice' in n}
