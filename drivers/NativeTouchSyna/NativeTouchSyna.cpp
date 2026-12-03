@@ -16,6 +16,7 @@
 #include <IOKit/IOWorkLoop.h>
 #include <IOKit/IOTimerEventSource.h>
 #include <libkern/c++/OSDictionary.h>
+#include <libkern/c++/OSKext.h>
 #include <IOKit/OSMessageNotification.h>   // OSNoRetain (kept from the pre-H790 file)
 extern "C" {
 #include <pexpert/pexpert.h>
@@ -489,7 +490,9 @@ extern "C" void native_touch_syna_probe(void){
     if(!PE_parse_boot_argn("cheeseburger-touch",&v,sizeof v)||v!=1){return;}
     if(gTouch)return;
     int hidLoad=OSKextLoadKextWithIdentifier("com.apple.iokit.IOHIDFamily");
-    IOLog("NATIVE_TOUCH_SYN: iohid load=%d\n",hidLoad);
+    int hidEventLoad=hidLoad ? hidLoad : OSKext::loadKextWithIdentifier("com.apple.iokit.IOHIDEventDriver",
+        true,false,kOSKextExcludeNone,kOSKextExcludeNone,nullptr);
+    IOLog("NATIVE_TOUCH_SYN: iohid load=%d event-driver=%d\n",hidLoad,hidEventLoad);
     void *handle=OSMetaClass::preModLoad(g_kernel_kmod_info.name);
     if(!handle){IOLog("NATIVE_TOUCH_SYN: preModLoad failed\n");return;}
     native_touch_syna_static_init();
