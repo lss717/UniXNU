@@ -112,7 +112,8 @@ for off,n in runs:
 candidates=[x for x in scored if len(x[3])==207 and x[4]==[180]]
 require(len(candidates)==1,'expected one 207-slot IOHIDDevice vtable with pure slot 180, got '+str([(x[2],len(x[3]),x[4]) for x in scored if x[4]]))
 delta,_,off,methods,pure=candidates[0]
-vt=data_const['va']+off
+vptr=data_const['va']+off
+zTV=vptr-16
 require(len(base)==168 and all(methods) and delta<=20,'IOHIDDevice vtable shape base=%d hid=%d delta=%d'%(len(base),len(methods),delta))
 changed=[i for i in range(len(base)) if methods[i]!=base[i]]
 require(changed==expected_changed,'IOHIDDevice inherited-slot delta changed: '+str(changed))
@@ -121,7 +122,7 @@ require(changed==expected_changed,'IOHIDDevice inherited-slot delta changed: '+s
 # module's own __DATA extent after exact relocation.
 data_ext=e.get((KEY,'__DATA'))
 require(data_ext is not None,'carrier kernel.json has no IOHIDFamily __DATA extent')
-gmc=pmap.get(vt-0x20)
+gmc=pmap.get(vptr-0x20)
 require(gmc is not None and data_ext['va']<=gmc<data_ext['va']+data_ext['size'],'IOHIDDevice gMetaClass binding missing or outside IOHIDFamily __DATA')
 # C2 and D2 are adjacent to slot zero in this exact Apple binary. Verify the
 # constructor, destructor and metaclass size instruction instead of relying on
@@ -186,7 +187,7 @@ for segment in om['segments']:
                 if bits>>27&1 and bits>>28==0 and bits>>25&3==3:relocations[sec['va']+offset]=symbols[bits&0xffffff][0]
 compiled=[relocations.get(vt_o+16+i*8) for i in range(len(methods))]
 require(all(compiled) and vt_o+16+len(methods)*8 not in relocations,'Compiled exact '+str(len(methods))+'-slot vtable')
-bindings={'__ZN11IOHIDDeviceC2EPK11OSMetaClass':c2,'__ZN11IOHIDDeviceD2Ev':d2,'__ZN11IOHIDDevice10gMetaClassE':gmc,'__ZTV11IOHIDDevice':vt}
+bindings={'__ZN11IOHIDDeviceC2EPK11OSMetaClass':c2,'__ZN11IOHIDDeviceD2Ev':d2,'__ZN11IOHIDDevice10gMetaClassE':gmc,'__ZTV11IOHIDDevice':zTV}
 owned=[]
 for i,name in enumerate(compiled):
     if name.startswith(('__ZN14NativeHidInput','__ZNK14NativeHidInput')):owned.append(i)
@@ -208,7 +209,7 @@ def code(data,image):
 require(code(raw,om)==code(late.read_bytes(),macho(late.read_bytes())),'Owned code unchanged by deferred metaclass registration')
 params={'carrier_sha256':hashlib.sha256(b).hexdigest(),'hid_text_sha256':hid_text_sha,
         'base_slots':len(base),'abstract_slots':len(methods),'changed':changed,'pure':pure,
-        'vtable':hex(vt),'constructor':hex(c2),'destructor':hex(d2),'metaclass':hex(gmc),
+        'vtable':hex(vptr),'constructor':hex(c2),'destructor':hex(d2),'metaclass':hex(gmc),
         'instance_size':0xd0,'semantic_slots':{'newTransportString':ntr,'newProductString':npr,
         'newReportDescriptor':nr,'handleReport':hr},'owned':owned,'bindings':bindings,
         'source_sha256':hashlib.sha256((ROOT/'drivers/NativeHidInput/NativeHidInput.cpp').read_bytes()).hexdigest(),
