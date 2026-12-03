@@ -188,7 +188,7 @@ int NativeTouchSyna::bringUp(){
     // Modes 3 and 4 isolate clock enables; mode 5 also reads QUP HW_VERSION.
     int runBringUp = 6;
     PE_parse_boot_argn("cheeseburger-touch-bringup", &runBringUp, sizeof runBringUp);
-    if (runBringUp >= 3 && runBringUp <= 6) {
+    if (runBringUp >= 3 && runBringUp <= 7) {
         constexpr unsigned voteOffset = 0x52004 / 4;
         constexpr unsigned statusOffset = 0x17004 / 4;
         constexpr uint32_t voteBit = 1u << 17;
@@ -268,9 +268,9 @@ int NativeTouchSyna::bringUp(){
                 }
             }
         }
-        return -1;
+        if (runBringUp != 7) return -1;
     }
-    if (runBringUp != 1 && runBringUp != 2) {
+    if (runBringUp != 1 && runBringUp != 2 && runBringUp != 7) {
         IOLog("NATIVE_TOUCH_SYN: bringUp skipped by boot configuration\n");
         return -1;
     }
