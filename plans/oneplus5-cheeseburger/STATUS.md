@@ -33281,3 +33281,12 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H828 触摸初始化成功：102.924 s RESET89 `lvl=1`。102.960 s pad idle `87/88=1/1`，103.058 s page-select 日志 `sts=0c110000->0c110000 sda=1 scl=1`，未报 NACK/错误。103.101 s 读到非零 `pdt0=35007f01`；103.138 s `F01 q/c/ctl/data=2a/25/0e/04`；103.177 s `F12 q/c/ctl/data=47/00/15/06`；103.213 s `bringUp rc=0`。这些值与参考原厂 dmesg 的 F01=2a/25/0e/04、F12=47/00/15/06 对应。
 - 实时心跳 `alive hb=1/13/25/38/50/75/100/150/200 fail=0`，后续 `attn seq=1..256 n=0`；目前只能确认 F01/F12 描述符已有效读取，尚无真实触点/HID 发布。日志当前 324 行、35,384 B，`live.decoded.txt` SHA `FC12F54F02EA266C5FA94904B35B0F58871AB1023166A5D3F3025CDD546070A4`（采样时刻）。
 - 采集进程仍在运行，当前未触发 Data panic。下一步：请用户在屏幕上完成一次点按/滑动；以新增 `attn seq` 的 `n>0`、`status0`、坐标变化、抬手 `released seq` 作为真实触点证据，再检查 HID 计数。页选择成功与非零寄存器读取已由本轮闭环，不能把当前 `n=0` 解释成触摸失败。
+## 679 (2026-12-03): H828 捕获真实 S3320 触点；HID 尚未验证
+
+- 用户按请求在 H828 运行中执行触摸。第二个独立采集器 logs/h828/touch2.decoded.txt（13:02:38-13:05:39）直接捕获到非零触点，不再只是 stale 坐标：
+  - 867.083931 s: NATIVE_TOUCH_SYN: attn seq=13568 n=1 x0=3843 y0=1027 status0=64
+  - 933.753717 s: NATIVE_TOUCH_SYN: attn seq=14720 n=1 x0=514 y0=3076 status0=93
+- 两个事件之间及之后出现 n=0，其中坐标字段保留上一次非零值，说明零计数行不能清空或替代实际触点的历史；最终样本到 1027.819043 s。没有 panic。
+- touch2.decoded.txt 573,227 B、5927 行，SHA EFC3E025B0677F0F8104B58E8818BF26779F2DAC679BF5967076A4356B9BB296；原始帧 708,267 B，SHA 0B96D2CE630E2657AB361F347642A9B571A3BED359C693AD8F2AD453C4D70B5B。
+- 结论分层：供电已验证；page-select 未报 NACK；PDT/F01/F12 为非零且与参考相符；真实触点已经由两项 n=1 的直接采样证明。仍不能声称用户态 HID/激活界面已经收到输入：H828 构建沿用 TOUCH_SKIP_HID=1，日志没有 TOUCH19 或 sink/send/report 行，不能把硬件触点等同于 HID 发布。
+- H828 仍运行，采集器已按 180 s 正常退出；设备仍在 UniXNU，未重启。下一步独立轮只启用 HID 资格化/发布路径，保持触摸采样、UEFI NPA、内核布局与现有显示行为不变，验收 TOUCH19 的 sink/send/report 与真实触点同时间对应，再讨论激活界面响应。
