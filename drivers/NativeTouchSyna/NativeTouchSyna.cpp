@@ -51,6 +51,10 @@ static void busyUs(uint64_t us){uint64_t t0,t;
 
 class NativeTouchSyna;
 static NativeTouchSyna *gTouch=nullptr;
+static bool gHidStarted=false;
+static int gHidLoad=-999,gHidEventLoad=-999;
+static int native_touch_hid_start(void);
+extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak));
 
 class NativeTouchSyna : public IOService {
     OSDeclareDefaultStructors(NativeTouchSyna)
@@ -373,6 +377,12 @@ void NativeTouchSyna::scanOtherSEs(){
 }
 
 void NativeTouchSyna::poll(){
+    static uint32_t lastHidAttempt=0;
+    if(!gHidStarted && hbTicks>=260 && hbTicks!=lastHidAttempt) {
+        lastHidAttempt=hbTicks;
+        int hidStart=native_touch_hid_start();
+        if(hidStart==0)IOLog("NATIVE_TOUCH_SYN: HID start rc=0 hb=%u\n",hbTicks);
+    }
     // H791 bounded heartbeat: proves the timer (and thus bringUp rc==0) on the
     // live channels; ~9 lines total, then silence.
     hbTicks=hbTicks+1;
@@ -482,32 +492,42 @@ void NativeTouchSyna::stop(IOService *provider){
 extern "C" void native_hid_static_init(void) __asm__("__GLOBAL__sub_I_NativeHidInput.cpp") __attribute__((weak));
 void native_hid_static_init(void){}
 extern "C" void native_touch_syna_static_init(void) __asm__("__GLOBAL__sub_I_NativeTouchSyna.cpp");
-extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak));
 IOService *native_hid_touch_allocate(void){return nullptr;}
 extern "C" int OSKextLoadKextWithIdentifier(const char *);
+static int native_touch_hid_start(void) {
+    if(gHidStarted)return 0;
+    if(gHidLoad!=0)gHidLoad=OSKextLoadKextWithIdentifier("com.apple.iokit.IOHIDFamily");
+    if(gHidLoad==0 && gHidEventLoad!=0)gHidEventLoad=OSKext::loadKextWithIdentifier("com.apple.iokit.IOHIDEventDriver",
+        true,false,kOSKextExcludeNone,kOSKextExcludeNone,nullptr);
+    OSDictionary *hidMatch=IOService::serviceMatching("IOHIDResource");
+    IOService *provider=hidMatch?IOService::waitForMatchingService(hidMatch,0):nullptr;
+    if(!provider){OSSafeReleaseNULL(hidMatch);return -2;}
+    IOService *hid=native_hid_touch_allocate();
+    if(!hid){OSSafeReleaseNULL(provider);OSSafeReleaseNULL(hidMatch);return -3;}
+    if(!hid->init()){hid->release();OSSafeReleaseNULL(provider);OSSafeReleaseNULL(hidMatch);return -4;}
+    if(!hid->attach(provider)){hid->release();OSSafeReleaseNULL(provider);OSSafeReleaseNULL(hidMatch);
+        IOLog("NATIVE_TOUCH_SYN: deferred hid attach failed\n");return -5;}
+    if(!hid->start(provider)){hid->detach(provider);hid->release();OSSafeReleaseNULL(provider);OSSafeReleaseNULL(hidMatch);
+        IOLog("NATIVE_TOUCH_SYN: deferred hid start failed\n");return -6;}
+    gHidStarted=true;
+    OSSafeReleaseNULL(provider);OSSafeReleaseNULL(hidMatch);
+    IOLog("NATIVE_TOUCH_SYN: deferred HID attached to IOHIDResource\n");
+    return 0;
+}
 extern "C" void native_touch_syna_probe(void){
     unsigned v=0;
     if(!PE_parse_boot_argn("cheeseburger-touch",&v,sizeof v)||v!=1){return;}
     if(gTouch)return;
-    int hidLoad=OSKextLoadKextWithIdentifier("com.apple.iokit.IOHIDFamily");
-    int hidEventLoad=hidLoad ? hidLoad : OSKext::loadKextWithIdentifier("com.apple.iokit.IOHIDEventDriver",
+    gHidLoad=OSKextLoadKextWithIdentifier("com.apple.iokit.IOHIDFamily");
+    gHidEventLoad=gHidLoad ? gHidLoad : OSKext::loadKextWithIdentifier("com.apple.iokit.IOHIDEventDriver",
         true,false,kOSKextExcludeNone,kOSKextExcludeNone,nullptr);
-    IOLog("NATIVE_TOUCH_SYN: iohid load=%d event-driver=%d\n",hidLoad,hidEventLoad);
+    IOLog("NATIVE_TOUCH_SYN: iohid load=%d event-driver=%d\n",gHidLoad,gHidEventLoad);
     void *handle=OSMetaClass::preModLoad(g_kernel_kmod_info.name);
     if(!handle){IOLog("NATIVE_TOUCH_SYN: preModLoad failed\n");return;}
     native_touch_syna_static_init();
     native_hid_static_init();
     OSMetaClass::postModLoad(handle);
-    OSDictionary *hidMatch=IOService::serviceMatching("IOHIDResource");
-    IOService *resource=hidMatch?IOService::waitForMatchingService(hidMatch,5000000000ULL):nullptr;
-    if(!resource)IOLog("NATIVE_TOUCH_SYN: no IOHIDResource service\n");
-    IOService *hid=resource?native_hid_touch_allocate():nullptr;
-    IOLog("NATIVE_TOUCH_SYN: hid allocate=%s\n",hid?"ok":"absent (HID archive not linked)");
-    if(hid&&hid->init()){
-        if(hid->attach(resource))hid->start(resource);
-        else {IOLog("NATIVE_TOUCH_SYN: hid attach failed\n");hid->release();}
-    } else if(hid) IOLog("NATIVE_TOUCH_SYN: hid init failed\n");
-    OSSafeReleaseNULL(resource);OSSafeReleaseNULL(hidMatch);
+
     IOService *touchResource=IOService::getResourceService();
     if(!touchResource){IOLog("NATIVE_TOUCH_SYN: no resource service\n");return;}
     NativeTouchSyna *d=new NativeTouchSyna;
