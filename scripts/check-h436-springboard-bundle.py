@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "scripts/build-h436-springboard-bundle.py"
 OBSERVER_SOURCE = ROOT / "drivers/NativeMetal/SpringBoardSceneObserver.mm"
 BACKBOARD_OBSERVER_SOURCE = ROOT / "drivers/NativeMetal/BackBoardServiceObserver.cpp"
+ADDON_MOUNT_PATCH = ROOT / "patches/xnu/native-gpu-addon-mount.patch"
+NATIVE_UFS_PROBE = ROOT / "drivers/NativeUfsProbe/NativeUfsProbe.cpp"
 
 
 def require(condition, message):
@@ -26,7 +28,7 @@ def main():
         'environment["DYLD_INSERT_LIBRARIES"]',
         '"/private/var/ngpu/lib/SpringBoardSceneObserver.dylib"',
         '"/private/var/ngpu/lib/BackBoardServiceObserver.dylib"',
-        '"/private/var/ngpu/bin/backboardd"',
+        '"/usr/libexec/backboardd"',
         'is inside the builder output tree',
         'environment["DYLD_FORCE_FLAT_NAMESPACE"] = "1"',
         "plistlib.FMT_BINARY",
@@ -39,7 +41,8 @@ def main():
         '("xpc/lsd.real"',
         '("lib/LsdRecoveryAsync.dylib"',
         '("lib/BackBoardServiceObserver.dylib"',
-        '("bin/backboardd"',
+        'BACKBOARD_ADDON_DIR = "backboardd-h860"',
+        'f"{BACKBOARD_ADDON_DIR}/backboardd"',
         '"/System/Library/xpc/lsdwrap"',
         'b"build=H858"',
         'b"event=h858_constructor_stage"',
@@ -142,6 +145,10 @@ def main():
     require("fastboot" not in text, "build script must not touch the device")
     require("partition" not in text, "build script must not touch a partition")
     require('"/bin/sh"' not in text, "H436 must not use a shell trampoline")
+    require('"/private/var/ngpu/bin/backboardd"' not in text,
+            "H860 must retain the launchd job's original executable path")
+    require('backboardd_job["ProgramArguments"] =' not in text,
+            "H860 must not rewrite the backboardd launchd job")
 
     backboard = BACKBOARD_OBSERVER_SOURCE.read_text(encoding="utf-8")
     for marker in (
@@ -168,6 +175,28 @@ def main():
             "H859 must not reintroduce a TLS/TLV dependency")
     require("#include <dispatch/private/mach_private.h>" not in backboard,
             "H859 should not depend on mutable private dispatch headers")
+
+    mount_patch = ADDON_MOUNT_PATCH.read_text(encoding="utf-8")
+    for marker in (
+        'backboardd_source[] = "/private/var/ngpu/backboardd-h860"',
+        'backboardd_point[] = "/usr/libexec"',
+        'MNT_RDONLY | MNT_UNION',
+        '"/usr/libexec/runningboardd"',
+        '"/usr/libexec/backboardd"',
+        'vnode_vtype(probe) != VDIR',
+        'NATIVE_H860_BACKBOARD_OVERLAY',
+        '&native_gpu_addon4_stage, &native_gpu_addon4_status',
+        'lookup_traverse_union',
+        'lower_mount == overlay_mount || own_mount != overlay_mount',
+    ):
+        require(marker in mount_patch, f"H860 overlay patch missing: {marker}")
+    require("/private/var/ngpu/bin/backboardd" not in mount_patch,
+            "H860 must not use the rejected owner Data launchd path")
+
+    native_ufs = NATIVE_UFS_PROBE.read_text(encoding="utf-8")
+    require("native_gpu_addon4_stage" in native_ufs and
+            "native_gpu_addon4_status" in native_ufs,
+            "H860 overlay state is not exported by NativeUfsProbe")
     demux_call = backboard.index(
         "const bool result = dispatch_mach_mig_demux(context, subsystems, count, message);")
     demux_call_text = "const bool result = dispatch_mach_mig_demux(context, subsystems, count, message);"

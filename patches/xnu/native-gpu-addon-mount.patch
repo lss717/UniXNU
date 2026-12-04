@@ -2,7 +2,7 @@ diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
 index a5ff474..4704203 100644
 --- a/bsd/kern/kern_exec.c
 +++ b/bsd/kern/kern_exec.c
-@@ -7193,6 +7193,326 @@ uint64_t native_owner_data_seed_base, native_owner_data_seed_size;
+@@ -7193,6 +7193,397 @@ uint64_t native_owner_data_seed_base, native_owner_data_seed_size;
  uint8_t native_owner_data_seed_sha256[32];
  char native_owner_data_device_path[64];
  
@@ -19,20 +19,51 @@ index a5ff474..4704203 100644
 +volatile int native_gpu_addon2_status = -1;
 +volatile int native_gpu_addon3_stage = 0;
 +volatile int native_gpu_addon3_status = -1;
++volatile int native_gpu_addon4_stage = 0;
++volatile int native_gpu_addon4_status = -1;
 +static void
 +native_gpu_addon_mount(proc_t p, user_addr_t scratch, user_addr_t offset, const char *source, size_t source_size,
-+    const char *point, size_t point_size, const char *visible, const char *own, volatile int *stage, volatile int *status)
++    const char *point, size_t point_size, const char *visible, const char *own, volatile int *stage, volatile int *status,
++    int strict_union, const char *strict_source_leaf)
 +{
 +	vnode_t probe = NULLVP;
 +	int error;
++	uint64_t strict_source_size = 0;
++	uint32_t strict_source_mode = 0;
 +	*stage = 1;
 +	error = vnode_lookup(source, 0, &probe, vfs_context_current());
 +	if (error) {
 +		*status = error;
 +		return;
 +	}
++	if (strict_union && vnode_vtype(probe) != VDIR) {
++		vnode_put(probe);
++		*status = ENOTDIR;
++		return;
++	}
 +	vnode_put(probe);
 +	probe = NULLVP;
++	if (strict_union) {
++		error = vnode_lookup(strict_source_leaf, 0, &probe, vfs_context_current());
++		if (error || vnode_vtype(probe) != VREG) {
++			if (probe) vnode_put(probe);
++			*status = error ? error : EINVAL;
++			return;
++		}
++		struct vnode_attr source_attr;
++		VATTR_INIT(&source_attr);
++		VATTR_WANTED(&source_attr, va_data_size);
++		VATTR_WANTED(&source_attr, va_mode);
++		error = vnode_getattr(probe, &source_attr, vfs_context_current());
++		vnode_put(probe);
++		probe = NULLVP;
++		if (error) {
++			*status = error;
++			return;
++		}
++		strict_source_size = source_attr.va_data_size;
++		strict_source_mode = source_attr.va_mode & 07777;
++	}
 +	*stage = 2;
 +	struct mount_args request = {.type = scratch + offset, .path = scratch + offset + 0x20,
 +	    .flags = MNT_RDONLY | MNT_UNION, .data = scratch + offset + 0x100};
@@ -50,18 +81,48 @@ index a5ff474..4704203 100644
 +		return;
 +	}
 +	*stage = 3;
-+	/* The union must still show a sealed lower entry next to the owner's. */
++	/* VFS union lookup retries the covered mount after ENOENT (vfs_lookup.c lookup_traverse_union), and mount
++	 * insertion advances mount_generation so name-cache entries cannot retain the pre-mount lookup. */
++	mount_t overlay_mount = NULL;
++	if (strict_union) {
++		error = vnode_lookup(point, 0, &probe, vfs_context_current());
++		if (error || vnode_vtype(probe) != VDIR) {
++			if (probe) vnode_put(probe);
++			*status = error ? error : EINVAL;
++			return;
++		}
++		overlay_mount = vnode_mount(probe);
++		vnode_put(probe);
++		probe = NULLVP;
++	}
 +	error = vnode_lookup(visible, 0, &probe, vfs_context_current());
 +	if (!error) {
++		mount_t lower_mount = vnode_mount(probe);
 +		vnode_put(probe);
 +		probe = NULLVP;
 +		*stage = 4;
 +		/* ... and the owner's own entry must be visible through it (stage 5). */
 +		error = vnode_lookup(own, 0, &probe, vfs_context_current());
 +		if (!error) {
++			mount_t own_mount = vnode_mount(probe);
++			struct vnode_attr own_attr;
++			VATTR_INIT(&own_attr);
++			VATTR_WANTED(&own_attr, va_data_size);
++			VATTR_WANTED(&own_attr, va_mode);
++			if (strict_union) error = vnode_getattr(probe, &own_attr, vfs_context_current());
 +			vnode_put(probe);
 +			probe = NULLVP;
 +			*stage = 5;
++			/* H860 only: prove the lower-only leaf and owner target straddle this new bindfs root. bindfs
++			 * child lookups allocate wrapper vnodes on the bind mount; a genuine lower fallback keeps the
++			 * covered filesystem's mount. Existing callers keep their prior stage-5 behavior. */
++			if (!error && strict_union &&
++			    (lower_mount == overlay_mount || own_mount != overlay_mount ||
++			     own_attr.va_data_size != strict_source_size ||
++			     (own_attr.va_mode & 07777) != strict_source_mode)) {
++				error = EINVAL;
++			}
++			if (!error && strict_union) *stage = 6;
 +		}
 +	}
 +	*status = error;
@@ -177,8 +238,8 @@ index a5ff474..4704203 100644
 +	int close_error = vnode_close(vp, FWRITE, ctx);
 +	return error ? error : close_error;
 +}
-+/* Creates the missing parent directories of an addon path with the mkdir syscall. The scratch is one 4 KiB page; the mount arguments
-+ * end below 0xc00. */
++/* Creates the missing parent directories of an addon path with the mkdir syscall. The scratch is one 4 KiB page; all mount arguments
++ * remain below the end of that page. */
 +static int
 +native_gpu_addon_parents(proc_t p, user_addr_t scratch, const char *path)
 +{
@@ -305,10 +366,10 @@ index a5ff474..4704203 100644
 +	native_gpu_addon_mount(p, scratch, 0x400, extensions_source, sizeof(extensions_source), extensions_point,
 +	    sizeof(extensions_point), "/System/Library/Extensions/AGXMetalA10.bundle",
 +	    "/System/Library/Extensions/NativeAdrenoMetal.bundle/Info.plist", &native_gpu_addon_stage,
-+	    &native_gpu_addon_status);
++	    &native_gpu_addon_status, 0, NULL);
 +	native_gpu_addon_mount(p, scratch, 0x600, daemons_source, sizeof(daemons_source), daemons_point, sizeof(daemons_point),
 +	    "/System/Library/xpc/launchd.plist",
-+	    "/System/Library/xpc/launchd.plist", &native_gpu_addon2_stage, &native_gpu_addon2_status);
++	    "/System/Library/xpc/launchd.plist", &native_gpu_addon2_stage, &native_gpu_addon2_status, 0, NULL);
 +	/* The default iPadOS 17 wallpaper's layered animation with PNG images in place of its HEIC ones (no hardware HEVC decoder here).
 +	 * The overlay carries the animation's documents and the PNG images; the sealed assets directory stays visible below it. */
 +	static const char wallpaper_source[] = "/private/var/ngpu/wallpaper",
@@ -318,12 +379,22 @@ index a5ff474..4704203 100644
 +	    "/Library/Wallpaper/Collections/iPadOS_17~ipad.wallpaperCollection/Wallpapers/7570.iPadOS_17_Flat-1024w-1366h@2x~ipad.wallpaper/"
 +	    "7570.iPadOS_17_Flat_Background-1024w-1366h@2x~ipad.ca/assets/J120.HEIC",
 +	    "/Library/Wallpaper/Collections/iPadOS_17~ipad.wallpaperCollection/Wallpapers/7570.iPadOS_17_Flat-1024w-1366h@2x~ipad.wallpaper/"
-+	    "7570.iPadOS_17_Flat_Background-1024w-1366h@2x~ipad.ca/J120.png", &native_gpu_addon3_stage, &native_gpu_addon3_status);
++	    "7570.iPadOS_17_Flat_Background-1024w-1366h@2x~ipad.ca/J120.png", &native_gpu_addon3_stage, &native_gpu_addon3_status, 0, NULL);
 +	static const char springboard_source[] = "/private/var/ngpu/springboard",
 +	    springboard_point[] = "/System/Library/CoreServices/SpringBoard.app";
 +	native_gpu_addon_mount(p, scratch, 0xa00, springboard_source, sizeof(springboard_source), springboard_point, sizeof(springboard_point),
 +	    "/System/Library/CoreServices/SpringBoard.app/Info.plist",
-+	    "/System/Library/CoreServices/SpringBoard.app/SpringBoard", &native_gpu_addon3_stage, &native_gpu_addon3_status);
++	    "/System/Library/CoreServices/SpringBoard.app/SpringBoard", &native_gpu_addon3_stage, &native_gpu_addon3_status, 0, NULL);
++	/* H860: keep launchd's original executable path and overlay exactly one owner file. Preflight rejects a missing/non-directory
++	 * source before graft. MNT_UNION exposes the sealed lower directory when the overlay lacks a name; stages 4/5 verify a known
++	 * lower sibling and the owner path, and strict stage 6 also checks mount provenance and source size/mode. A rejected preflight
++	 * never mounts; a post-graft diagnostic failure is reported and is not described as rollback. */
++	static const char backboardd_source[] = "/private/var/ngpu/backboardd-h860",
++	    backboardd_point[] = "/usr/libexec";
++	native_gpu_addon_mount(p, scratch, 0xc00, backboardd_source, sizeof(backboardd_source), backboardd_point, sizeof(backboardd_point),
++	    "/usr/libexec/runningboardd", "/usr/libexec/backboardd", &native_gpu_addon4_stage, &native_gpu_addon4_status,
++	    1, "/private/var/ngpu/backboardd-h860/backboardd");
++	IOLog("NATIVE_H860_BACKBOARD_OVERLAY: stage=%d status=%d\n", native_gpu_addon4_stage, native_gpu_addon4_status);
 +}
 +
  static int

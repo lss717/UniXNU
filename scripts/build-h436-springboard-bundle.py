@@ -41,7 +41,7 @@ SPRINGBOARD_JOB = (
     "/System/Library/LaunchDaemons/com.apple.SpringBoard.plist"
 )
 BACKBOARD_JOB = "/System/Library/LaunchDaemons/com.apple.backboardd.plist"
-BACKBOARD_RUNTIME_PATH = "/private/var/ngpu/bin/backboardd"
+BACKBOARD_ADDON_DIR = "backboardd-h860"
 LSD_JOB = "/System/Library/LaunchDaemons/com.apple.lsd.plist"
 
 
@@ -349,7 +349,11 @@ def main() -> int:
             "observer_cdhash": backboard_observer_cdhash,
             "observer_load_command": True,
             "job_before_program_arguments": ["/usr/libexec/backboardd"],
-            "job_after_program_arguments": [BACKBOARD_RUNTIME_PATH],
+            "job_after_program_arguments": ["/usr/libexec/backboardd"],
+            "launchd_job_modified": False,
+            "overlay_source": f"/private/var/ngpu/{BACKBOARD_ADDON_DIR}/backboardd",
+            "overlay_point": "/usr/libexec/backboardd",
+            "mount_policy": "MNT_RDONLY|MNT_UNION; verify a sealed lower sibling before launchd",
         }
 
     subprocess.run(
@@ -486,8 +490,6 @@ def main() -> int:
             raise SystemExit("launchd cache has no backboardd job")
         if backboardd_job.get("ProgramArguments") != ["/usr/libexec/backboardd"]:
             raise SystemExit("cached backboardd job has an unexpected executable")
-        backboardd_job["ProgramArguments"] = [BACKBOARD_RUNTIME_PATH]
-        changed_jobs.add(BACKBOARD_JOB)
     modified = plistlib.dumps(cache, fmt=plistlib.FMT_BINARY, sort_keys=False)
     modified_cache = plistlib.loads(modified)
     for key, value in daemons.items():
@@ -566,7 +568,8 @@ def main() -> int:
     if backboardd_source is not None:
         files.append(("lib/BackBoardServiceObserver.dylib", 0o755,
                       BACKBOARD_OBSERVER.read_bytes()))
-        files.append(("bin/backboardd", 0o755, BACKBOARD_BINARY.read_bytes()))
+        files.append((f"{BACKBOARD_ADDON_DIR}/backboardd", 0o755,
+                      BACKBOARD_BINARY.read_bytes()))
     files.append(("bin/scenebootstrap", 0o755, BOOTSTRAP.read_bytes()))
     files.append(("xpc/launchd.plist", 0o644, modified))
     # The H483 launchd environment did not inject the observer on 21H461.

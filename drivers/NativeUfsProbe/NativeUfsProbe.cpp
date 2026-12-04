@@ -60,6 +60,8 @@ extern volatile int native_gpu_addon2_stage;
 extern volatile int native_gpu_addon2_status;
 extern volatile int native_gpu_addon3_stage;
 extern volatile int native_gpu_addon3_status;
+extern volatile int native_gpu_addon4_stage;
+extern volatile int native_gpu_addon4_status;
 // H203: A540 accelerator ABI state (NativeA540AcceleratorProbe.cpp), printed by the heartbeat.
 extern volatile int native_a540_abi_calls;
 extern volatile int native_a540_abi_last_method;
@@ -1155,7 +1157,7 @@ heartbeatThread (void *, wait_result_t)
     if (beat == 1 || (beat % 10) == 0) {
     IOLog ("NATIVE_UFS_ALIVE: winFlight=%llu ufsFlight=%llu cmds=%llu "
            "winReq=%llu winBytes=%llu lastCmd=%llx/%llu req=%llx/%llu "
-           "addon=%d/%d/%d/%d/%d/%d owner=%d/%d ext=%d/%d dm=%d/%d wp=%d/%d "
+           "addon=%d/%d/%d/%d/%d/%d owner=%d/%d ext=%d/%d dm=%d/%d wp=%d/%d ovly=%d/%d "
            "abi=%d/%d/%d rep=%.31s gpup=%llx crcbad=%u accel=%u/%u/%u/%u\n",
            (unsigned long long) gWindowInFlight,
            (unsigned long long) gUfsInFlight,
@@ -1180,6 +1182,8 @@ heartbeatThread (void *, wait_result_t)
            (int) native_gpu_addon2_status,
            (int) native_gpu_addon3_stage,
            (int) native_gpu_addon3_status,
+           (int) native_gpu_addon4_stage,
+           (int) native_gpu_addon4_status,
            (int) native_a540_abi_calls,
            (int) native_a540_abi_last_method,
            (int) native_a540_abi_reports,
