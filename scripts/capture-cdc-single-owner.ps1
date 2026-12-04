@@ -38,23 +38,30 @@ $serial.DtrEnable = $true
 $serial.RtsEnable = $true
 $openDeadline = (Get-Date).AddSeconds(120)
 $attempt = 0
+$pnpQuery = New-Object System.Management.WqlEventQuery "SELECT * FROM __InstanceOperationEvent WITHIN 1 WHERE TargetInstance ISA 'Win32_PnPEntity'"
+$pnpScope = New-Object System.Management.ManagementScope 'root\cimv2'
+$pnpWatcher = New-Object System.Management.ManagementEventWatcher $pnpScope,$pnpQuery
+$pnpWatcher.Options.Timeout = [TimeSpan]::FromSeconds(5)
 Write-Event "OPEN_BEGIN" "port=$Port dtr_requested=1 rts_requested=1"
 while ($true) {
     ++$attempt
     try {
         $serial.Open()
         Write-Event "OPEN_OK" "port=$Port attempt=$attempt dtr=$($serial.DtrEnable) rts=$($serial.RtsEnable)"
+        $pnpWatcher.Dispose()
         break
     } catch {
         if ((Get-Date) -ge $openDeadline) {
             Write-Event "OPEN_FAILED" "port=$Port attempts=$attempt error=$($_.Exception.Message)"
+            $pnpWatcher.Dispose()
             $serial.Dispose()
             throw
         }
         if (($attempt % 20) -eq 1) {
             Write-Event "OPEN_RETRY" "port=$Port attempt=$attempt error=$($_.Exception.Message)"
         }
-        Start-Sleep -Milliseconds 100
+        try { $null = $pnpWatcher.WaitForNextEvent() }
+        catch [System.Management.ManagementException] { }
     }
 }
 
