@@ -9,16 +9,15 @@ diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
  volatile int native_gpu_addon_written = 0;
  volatile int native_gpu_addon_same = 0;
  volatile int native_gpu_addon_failed = 0;
-@@ -7485,14 +7486,18 @@
+@@ -7485,14 +7486,17 @@
  	int close_error = vnode_close(vp, FWRITE, ctx);
  	return error ? error : close_error;
  }
-  /* Creates the missing parent directories of an addon path with the mkdir syscall. The scratch is one 4 KiB page; all mount arguments
-  * remain below the end of that page. */
+ /* Creates the missing parent directories of an addon path with the mkdir syscall. The scratch is one 4 KiB page; all mount arguments
+ * remain below the end of that page. */
 +/* Creates the missing parent directories of an addon path with the mkdir syscall, including /private/var/ngpu itself: the Data
 + * volume carries no ngpu directory, so starting below it left every addon write with ENOENT (H183 heartbeat addon=3/0/0/3/2/1).
-++ * The scratch is one 4 KiB page; all mount arguments remain below the end of that page. */
-+ * The scratch is one 4 KiB page; the mount arguments end below 0xc00. */
++ * The scratch is one 4 KiB page; all mount arguments remain below the end of that page. */
  static int
  native_gpu_addon_parents(proc_t p, user_addr_t scratch, const char *path)
  {
