@@ -1,6 +1,6 @@
 --- a/osfmk/kern/task.c
 +++ b/osfmk/kern/task.c
-@@ -10831,6 +10831,20 @@
+@@ -11056,1 +11056,15 @@
  	native_sb_service[0] = '-'; native_sb_service[1] = 0;
 +	static int native_sb_pc_gate = -1;
 +	if (native_sb_pc_gate < 0) {
@@ -16,8 +16,3 @@
 +	if (!native_sb_pc_gate) {
 +		return;
 +	}
- 	memset(&native_sb_rcv, 0, sizeof native_sb_rcv);
- 	memset(&native_sb_req, 0, sizeof native_sb_req);
- 	memset(&native_sb_local, 0, sizeof native_sb_local);
- 	memset(native_sb_hdr, 0, sizeof native_sb_hdr);
- 	native_sb_alln = 0;
