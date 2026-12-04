@@ -141,8 +141,9 @@ def main() -> int:
         OBSERVER,
         (
             b"observer load process=",
-            b"build=H848",
+            b"build=H850",
             b"event=h848_stage_hooks",
+            b"pthreadKey=%d",
             b"H848S-",
             b"event=h700_return_snapshot",
             b"event=h639_ctx_census site=",
