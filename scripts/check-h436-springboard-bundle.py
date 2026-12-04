@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "scripts/build-h436-springboard-bundle.py"
 OBSERVER_SOURCE = ROOT / "drivers/NativeMetal/SpringBoardSceneObserver.mm"
+BACKBOARD_OBSERVER_SOURCE = ROOT / "drivers/NativeMetal/BackBoardServiceObserver.cpp"
 
 
 def require(condition, message):
@@ -19,10 +20,13 @@ def main():
     for marker in (
         "cache.get(\"LaunchDaemons\")",
         '"/System/Library/LaunchDaemons/com.apple.SpringBoard.plist"',
+        '"/System/Library/LaunchDaemons/com.apple.backboardd.plist"',
         '"/System/Library/LaunchDaemons/com.apple.lsd.plist"',
         '"/System/Library/CoreServices/SpringBoard.app/SpringBoard"',
         'environment["DYLD_INSERT_LIBRARIES"]',
         '"/private/var/ngpu/lib/SpringBoardSceneObserver.dylib"',
+        '"/private/var/ngpu/lib/BackBoardServiceObserver.dylib"',
+        '"/private/var/ngpu/bin/backboardd"',
         'environment["DYLD_FORCE_FLAT_NAMESPACE"] = "1"',
         "plistlib.FMT_BINARY",
         '("xpc/launchd.plist"',
@@ -33,6 +37,8 @@ def main():
         '("xpc/lsdwrap"',
         '("xpc/lsd.real"',
         '("lib/LsdRecoveryAsync.dylib"',
+        '("lib/BackBoardServiceObserver.dylib"',
+        '("bin/backboardd"',
         '"/System/Library/xpc/lsdwrap"',
         'b"build=H858"',
         'b"event=h858_constructor_stage"',
@@ -120,6 +126,9 @@ def main():
         '"/private/var/ngpu/lib/LsdRecoveryAsync.dylib"',
         '"lsd_source_sha256"',
         '"observer_cdhash"',
+        '"cdhashes"',
+        '"backboard_observer_cdhash"',
+        '"backboardd"',
         '"bootstrap_cdhash"',
         '"springboard_cdhash"',
         '"springboard_observer_load_command"',
@@ -132,6 +141,42 @@ def main():
     require("fastboot" not in text, "build script must not touch the device")
     require("partition" not in text, "build script must not touch a partition")
     require('"/bin/sh"' not in text, "H436 must not use a shell trampoline")
+
+    backboard = BACKBOARD_OBSERVER_SOURCE.read_text(encoding="utf-8")
+    for marker in (
+        'constexpr const char kBuild[] = "H859_BBSVC"',
+        'constexpr const char kService[] = "com.apple.backboard.display.services"',
+        'constexpr uint32_t kTargetMessageId = 0x5b9173',
+        'section("__DATA,__interpose")',
+        'GSRegisterPurpleNamedPort(service)',
+        'dispatch_mach_connect(channel, receive, send, checkin)',
+        'header->msgh_id == kTargetMessageId',
+        'dispatch_mach_mig_demux(context, subsystems, count, message)',
+        'kEventRegisterEnter',
+        'kEventRegisterReturn',
+        'kEventConnectEnter',
+        'kEventConnectReturn',
+        'kEventDemuxEnter',
+        'kEventDemuxReturn',
+        'pthread_create(&thread, nullptr, reporter_thread, nullptr)',
+    ):
+        require(marker in backboard, f"H859 backboardd observer missing: {marker}")
+    require("mach_port_kobject" not in backboard,
+            "H859 must not treat mach_port_kobject as the queue association")
+    require("__thread" not in backboard,
+            "H859 must not reintroduce a TLS/TLV dependency")
+    require("#include <dispatch/private/mach_private.h>" not in backboard,
+            "H859 should not depend on mutable private dispatch headers")
+    demux_call = backboard.index(
+        "const bool result = dispatch_mach_mig_demux(context, subsystems, count, message);")
+    demux_call_text = "const bool result = dispatch_mach_mig_demux(context, subsystems, count, message);"
+    demux_tail = backboard[demux_call + len(demux_call_text):]
+    require("header->" not in demux_tail,
+            "H859 must snapshot the mach header before handing it to the original demux")
+    require('report_setup_failure("pipe_nonblocking")' in backboard,
+            "H859 must not publish a potentially blocking wake pipe")
+    require('report_setup_failure("reporter_thread")' in backboard,
+            "H859 reporter creation failure must be observable")
 
     observer = OBSERVER_SOURCE.read_text(encoding="utf-8")
     start = observer.index("static void trace_springboard_application_did_finish")

@@ -3,6 +3,7 @@
 
 Usage:
   build-h436-springboard-bundle.py LAUNCHD-CACHE.plist SPRINGBOARD OUTPUT [LSD]
+      [--backboardd-source BACKBOARDD]
 
 The input is /System/Library/xpc/launchd.plist, the binary job cache consumed by
 launchd_cache_loader. The cached job keeps its original standard executable
@@ -28,6 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/h436-springboard-bundle"
 BUNDLE = OUT / "A540Trace.bundle"
 OBSERVER = OUT / "SpringBoardSceneObserver.dylib"
+BACKBOARD_OBSERVER = OUT / "BackBoardServiceObserver.dylib"
+BACKBOARD_BINARY = OUT / "backboardd.patched"
 BOOTSTRAP = OUT / "scenebootstrap"
 LSD_BOOTSTRAP = OUT / "lsdwrap"
 LSD_SHIM = OUT / "LsdRecoveryAsync.dylib"
@@ -37,6 +40,8 @@ SPRINGBOARD_DIR = OUT / "springboard"
 SPRINGBOARD_JOB = (
     "/System/Library/LaunchDaemons/com.apple.SpringBoard.plist"
 )
+BACKBOARD_JOB = "/System/Library/LaunchDaemons/com.apple.backboardd.plist"
+BACKBOARD_RUNTIME_PATH = "/private/var/ngpu/bin/backboardd"
 LSD_JOB = "/System/Library/LaunchDaemons/com.apple.lsd.plist"
 
 
@@ -80,12 +85,20 @@ def require_binary_markers(path: Path, markers: tuple[bytes, ...]) -> None:
 
 
 def main() -> int:
-    if len(sys.argv) not in (4, 5):
+    args = list(sys.argv[1:])
+    backboardd_source = None
+    if "--backboardd-source" in args:
+        at = args.index("--backboardd-source")
+        if at + 1 >= len(args):
+            raise SystemExit("--backboardd-source takes a path")
+        backboardd_source = Path(args[at + 1]).resolve()
+        del args[at:at + 2]
+    if len(args) not in (3, 4):
         raise SystemExit(__doc__)
-    cache_source = Path(sys.argv[1]).resolve()
-    springboard_source = Path(sys.argv[2]).resolve()
-    output = Path(sys.argv[3]).resolve()
-    lsd_source = Path(sys.argv[4]).resolve() if len(sys.argv) == 5 else None
+    cache_source = Path(args[0]).resolve()
+    springboard_source = Path(args[1]).resolve()
+    output = Path(args[2]).resolve()
+    lsd_source = Path(args[3]).resolve() if len(args) == 4 else None
     if output.exists():
         raise SystemExit("Refuse to overwrite " + str(output))
 
@@ -240,6 +253,87 @@ def main() -> int:
     )
 
     subprocess.run(
+        [*common, "-std=c++17", "-fno-exceptions", "-fno-rtti",
+         "-dynamiclib", "-Wl,-undefined,dynamic_lookup",
+         str(ROOT / "drivers/NativeMetal/BackBoardServiceObserver.cpp"),
+         "-o", str(BACKBOARD_OBSERVER)],
+        check=True,
+    )
+    subprocess.run(["strip", "-x", str(BACKBOARD_OBSERVER)], check=True)
+    require_binary_markers(
+        BACKBOARD_OBSERVER,
+        (
+            b"H859_BBSVC",
+            b"com.apple.backboard.display.services",
+            b"register_enter",
+            b"register_return",
+            b"connect_enter",
+            b"connect_return",
+            b"demux_enter",
+            b"demux_return",
+        ),
+    )
+    backboard_observer_cdhash = compact_signed_bundle(
+        BACKBOARD_OBSERVER, "org.blu-sharky.BackBoardServiceObserver"
+    )
+
+    backboardd_report = None
+    if backboardd_source is not None:
+        if not backboardd_source.is_file():
+            raise SystemExit("backboardd input is missing")
+        expected_backboardd_sha256 = (
+            "6e362a46a2b46eb2741ecc6fcb50ffecb2fbc299641159045475361e62b34634"
+        )
+        actual_backboardd_sha256 = hashlib.sha256(
+            backboardd_source.read_bytes()
+        ).hexdigest()
+        if actual_backboardd_sha256 != expected_backboardd_sha256:
+            raise SystemExit(
+                f"backboardd input SHA-256 {actual_backboardd_sha256} "
+                f"does not match 21H461 {expected_backboardd_sha256}"
+            )
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts/add-macho-load-dylib.py"),
+                str(backboardd_source),
+                "/private/var/ngpu/lib/BackBoardServiceObserver.dylib",
+                str(BACKBOARD_BINARY),
+            ],
+            check=True,
+        )
+        os.chmod(BACKBOARD_BINARY, 0o755)
+        backboardd_entitlements = subprocess.run(
+            ["codesign", "-d", "--entitlements", ":-", str(backboardd_source)],
+            capture_output=True,
+            check=True,
+        )
+        if b"<plist" not in backboardd_entitlements.stdout:
+            raise SystemExit("Original backboardd had no readable entitlements")
+        backboardd_entitlements_path = OUT / "backboardd-entitlements.plist"
+        backboardd_entitlements_path.write_bytes(backboardd_entitlements.stdout)
+        backboardd_cdhash = compact_signed_bundle(
+            BACKBOARD_BINARY, "com.apple.backboardd", backboardd_entitlements_path
+        )
+        backboardd_load_commands = subprocess.check_output(
+            ["otool", "-l", str(BACKBOARD_BINARY)], text=True
+        )
+        if "/private/var/ngpu/lib/BackBoardServiceObserver.dylib" not in \
+                backboardd_load_commands:
+            raise SystemExit(
+                "Patched backboardd is missing the H859 observer LC_LOAD_DYLIB"
+            )
+        backboardd_report = {
+            "source_sha256": actual_backboardd_sha256,
+            "patched_sha256": hashlib.sha256(BACKBOARD_BINARY.read_bytes()).hexdigest(),
+            "patched_cdhash": backboardd_cdhash,
+            "observer_cdhash": backboard_observer_cdhash,
+            "observer_load_command": True,
+            "job_before_program_arguments": ["/usr/libexec/backboardd"],
+            "job_after_program_arguments": [BACKBOARD_RUNTIME_PATH],
+        }
+
+    subprocess.run(
         [*common, "-std=c++17", "-fobjc-arc",
          "-framework", "Foundation", "-framework", "IOKit",
          str(ROOT / "drivers/NativeMetal/SceneBootstrap.mm"),
@@ -366,10 +460,19 @@ def main() -> int:
     )
     environment["DYLD_FORCE_FLAT_NAMESPACE"] = "1"
     job["EnvironmentVariables"] = environment
+    changed_jobs = {SPRINGBOARD_JOB}
+    if backboardd_source is not None:
+        backboardd_job = daemons.get(BACKBOARD_JOB)
+        if not isinstance(backboardd_job, dict):
+            raise SystemExit("launchd cache has no backboardd job")
+        if backboardd_job.get("ProgramArguments") != ["/usr/libexec/backboardd"]:
+            raise SystemExit("cached backboardd job has an unexpected executable")
+        backboardd_job["ProgramArguments"] = [BACKBOARD_RUNTIME_PATH]
+        changed_jobs.add(BACKBOARD_JOB)
     modified = plistlib.dumps(cache, fmt=plistlib.FMT_BINARY, sort_keys=False)
     modified_cache = plistlib.loads(modified)
     for key, value in daemons.items():
-        if key != SPRINGBOARD_JOB and modified_cache["LaunchDaemons"].get(key) != value:
+        if key not in changed_jobs and modified_cache["LaunchDaemons"].get(key) != value:
             raise SystemExit("launchd cache changed unrelated job " + key)
     if modified_cache["LaunchDaemons"][SPRINGBOARD_JOB] != job:
         raise SystemExit("launchd cache SpringBoard job did not round-trip")
@@ -381,6 +484,7 @@ def main() -> int:
         if lsd_job.get("ProgramArguments") != ["/usr/libexec/lsd"]:
             raise SystemExit("cached lsd job has an unexpected executable")
         lsd_job["ProgramArguments"] = ["/System/Library/xpc/lsdwrap"]
+        changed_jobs.add(LSD_JOB)
         lsd_report["lsd_job_before_program_arguments"] = before_lsd["ProgramArguments"]
         lsd_report["lsd_job_after_program_arguments"] = lsd_job["ProgramArguments"]
         modified = plistlib.dumps(cache, fmt=plistlib.FMT_BINARY, sort_keys=False)
@@ -388,7 +492,7 @@ def main() -> int:
         if modified_cache["LaunchDaemons"][LSD_JOB] != lsd_job:
             raise SystemExit("launchd cache lsd job did not round-trip")
         for key, value in daemons.items():
-            if key not in (SPRINGBOARD_JOB, LSD_JOB) and \
+            if key not in changed_jobs and \
                     modified_cache["LaunchDaemons"].get(key) != value:
                 raise SystemExit("launchd cache changed unrelated job " + key)
     (XPC / "launchd.plist").write_bytes(modified)
@@ -440,6 +544,10 @@ def main() -> int:
                       mode, path.read_bytes()))
     files.append(("addons/A540Trace.scene-observer", 0o644, b"H436\n"))
     files.append(("lib/SpringBoardSceneObserver.dylib", 0o755, OBSERVER.read_bytes()))
+    if backboardd_source is not None:
+        files.append(("lib/BackBoardServiceObserver.dylib", 0o755,
+                      BACKBOARD_OBSERVER.read_bytes()))
+        files.append(("bin/backboardd", 0o755, BACKBOARD_BINARY.read_bytes()))
     files.append(("bin/scenebootstrap", 0o755, BOOTSTRAP.read_bytes()))
     files.append(("xpc/launchd.plist", 0o644, modified))
     # The H483 launchd environment did not inject the observer on 21H461.
@@ -472,9 +580,27 @@ def main() -> int:
         b"NGPUADD2" + struct.pack("<IIQ", len(files), 0, 24 + len(body)) + body
     )
 
+    owner_cdhashes = {
+        trace_cdhash,
+        observer_cdhash,
+        backboard_observer_cdhash,
+        bootstrap_cdhash,
+        springboard_cdhash,
+    }
+    if lsd_source is not None:
+        owner_cdhashes.update({
+            lsd_binary_cdhash,
+            lsd_bootstrap_cdhash,
+            lsd_shim_cdhash,
+        })
+    if backboardd_source is not None:
+        owner_cdhashes.add(backboardd_cdhash)
+
     report = {
+        "cdhashes": sorted(owner_cdhashes),
         "trace_cdhash": trace_cdhash,
         "observer_cdhash": observer_cdhash,
+        "backboard_observer_cdhash": backboard_observer_cdhash,
         "bootstrap_cdhash": bootstrap_cdhash,
         "launchd_cache_sha256_source": hashlib.sha256(original).hexdigest(),
         "launchd_cache_sha256_modified": hashlib.sha256(modified).hexdigest(),
@@ -494,6 +620,7 @@ def main() -> int:
         },
         "springboard_program_arguments": job["ProgramArguments"],
         "lsd": lsd_report,
+        "backboardd": backboardd_report,
         "files": [name for name, _, _ in files],
     }
     (OUT / "trust.json").write_text(json.dumps(report, indent=2) + "\n")
