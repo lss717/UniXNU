@@ -2,7 +2,7 @@
   "schema_version": 1,
   "campaign": "H855",
   "date": "2026-12-05",
-  "result": "one temporary boot completed; the host saw CDC only briefly and captured zero bytes; after physical restart the device did not enumerate, so the device-side core-reset result is unverified",
+  "result": "the host capture remained empty, but the correctly attributed H855 persistent ring proves USB stayed faulted with started=0/fault=1 and never returned to controller-ready; the exact recovery step was evicted before the retained ring window",
   "source": {
     "unixnu_build_commit": "249ce876aca402ee31288d9ec289def875bd9a01",
     "cheeseburger_build_commit": "cbfdc5f3016dd1f77fe17ba1ed1c352ff5ccbffd",
@@ -71,7 +71,34 @@
     "target_identity_present": false,
     "capture_or_com_owner_present": false
   },
-  "persistent_ring": null,
+  "persistent_ring": {
+    "partition_bytes": 52840607744,
+    "window_offset_hex": "0xc4b8bb000",
+    "window_bytes": 33554432,
+    "header_boot_id": "0x5262b4d5e",
+    "uptime_s": 1112,
+    "slots_written": 304,
+    "slot_count": 247,
+    "same_boot_slots": 247,
+    "raw_sha256": "4bd9c5e9f73116eaa63414afb9eaa7e0685e1f5b48762aaf43e2336ee41d54cc",
+    "decoded_sha256": "ddebcac341f5936c70ee788b31a3440f9a0e1103e12a91fa578e6d1463e92388",
+    "decoded_time_range_s": [118.785193, 1151.819210],
+    "status_rows": 33,
+    "status_after_first_retained_row": "started=0 connected=1 active=0 fault=1",
+    "status_after_last_retained_row": "started=0 connected=1 active=0 fault=1",
+    "recovery_rows_retained": 0,
+    "recovery_rows_lost_reason": "the recovery log occurred near 104 s before the retained slots begin at 118.785 s",
+    "springboard_stage_last_s": 1144.490663,
+    "springboard_stage_last": "H848S-00000441",
+    "first_focus_0x5b9173_s": 928.023650,
+    "first_send_0x5b9173_s": 944.563924,
+    "first_send_route": "from=27 to=1 queue=0xfffffff55e88a880 instance=1",
+    "second_sender_0x5b9173_s": 974.774767,
+    "second_sender_route": "from=160 to=1 queue=0xfffffff55e88a880 instance=2",
+    "reply_0x5b91d7_observed": false,
+    "message_0x9d0a_observed": false,
+    "panic_rows": 0
+  },
   "verified": [
     "exactly one temporary fastboot boot was sent",
     "the boot image and embedded payload/kernel passed the existing artifact gates",
@@ -82,16 +109,17 @@
     "GCTL.CORESOFTRESET self-cleared or timed out",
     "controller reinitialized and published controller-ready",
     "CDC reception resumed",
+    "which post-halt recovery step timed out because its line was evicted from the retained ring",
     "NATIVE_USB_STATUS terminal fields are coherent in the running kernel",
     "physical unplug/replug recovery",
     "H855 device-side result"
   ],
   "device_final_observed": {
-    "adb_count": 0,
+    "adb_count": 1,
     "fastboot_count": 0,
     "cdc_present": false,
     "edl_present": false,
-    "status": "not enumerable"
+    "status": "unique TWRP before the follow-up H856 run"
   },
-  "next_step": "Restore and reconnect the phone, verify the unique 16149951 in Android or TWRP, then read only the tail 32 MiB of userdata_ios and select the H855 boot/build marker. Do not repeat fastboot boot for this result."
+  "next_step": "H856 retained the recovery decision through the low-rate NATIVE_USB_STATUS fields and then verified a continuously open COM path plus bidirectional UXC1 traffic. A future controlled fault or physical unplug/replug is still required to exercise recovery."
 }

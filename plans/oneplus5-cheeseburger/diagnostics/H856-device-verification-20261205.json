@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "campaign": "H856",
+  "date": "2026-12-05",
+  "result": "continuous CDC transport and bidirectional UXC1 verification succeeded; no USB fault occurred, so recovery-after-fault and physical unplug/replug remain untested",
+  "source": {
+    "unixnu_build_commit": "c0ecae106809773d2208a2ac567eb13358356041",
+    "cheeseburger_implementation_commit": "d480c4ebb1dccaa26708c000b074fa63b8e4fef7",
+    "cheeseburger_segment_pin_commit": "8f1bc2326425d99629600da061b74fd64be490db"
+  },
+  "change_under_test": {
+    "single_variable": "persist the last recovery stage, attempt counters and GCTL/DSTS/DCTL values in the existing low-rate status row; fault overrides connected/active in the packed status",
+    "unchanged": ["DWC3 stop/reset/retry policy", "endpoint queues", "eight CPUs", "NativeHidInput", "TOUCH19", "display probes"]
+  },
+  "artifact": {
+    "kernel_bytes": 52834304,
+    "kernel_sha256": "ebb7518d915c76deefc7ef4338399342ba851a71f57c5b7fa933524adf324e98",
+    "payload_bytes": 79691776,
+    "payload_sha256": "1591aa05747e14bb8fcdc1de9d2deccc607bc715ce463507bc7c2af466365405",
+    "boot_bytes": 81270784,
+    "boot_sha256": "2c965b74bc054c879e50a5bc0ce42207b175698f7156f8552e731aec3e9b1b25",
+    "kernel_segments_sha256": "1ecd7d2a3796e81bb8afa6e96403507918b7282496e485a466b62cc46ccad95b",
+    "segment_diff_from_h855": "__LINKEDIT filesize 7,471,920 -> 7,472,440 (+520 B); all 18 addresses, virtual sizes and file offsets otherwise identical",
+    "payload_kernel_roundtrip_equal": true,
+    "boot_ramdisk_roundtrip_equal": true,
+    "boot_no_trailing_bytes": true,
+    "required_markers": {
+      "TOUCH19": 4,
+      "NativeHidInput": 42,
+      "IOHIDEventDriver": 12,
+      "IOHIDFamily": 27,
+      "CheeseburgerUsb": 4,
+      "H856_USB_RECOVERY": 1
+    },
+    "owner_data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "fat_offset": "0x192c00",
+    "fat_residue": "0xc00"
+  },
+  "boot_attempt": {
+    "count": 1,
+    "identity": "16149951",
+    "bootloader_product": "msm8998",
+    "started_at": "2026-12-05T02:44:51.5006153+08:00",
+    "completed_at": "2026-12-05T02:45:03.6429990+08:00",
+    "elapsed_ms": 12118,
+    "rc": 0,
+    "output": "Sending OKAY / Booting OKAY / Finished",
+    "boot_sha256_verified_before_send": true
+  },
+  "host_capture": {
+    "watcher_pid": 32456,
+    "capture_pid": 75676,
+    "cdc_seen_at": "2026-12-05T02:46:16.257+08:00",
+    "port": "COM8",
+    "open_ok_at": "2026-12-05T02:46:17.7951818+08:00",
+    "first_byte_at": "2026-12-05T02:46:17.8305072+08:00",
+    "first_byte_count": 601,
+    "device_time_range_s": [113.378357, 708.223220],
+    "frames": 3385,
+    "payload_bytes": 477124,
+    "first_sequence": 0,
+    "last_sequence": 3384,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "truncated_frames": 0,
+    "boot_switches": 0,
+    "boot_id": "7a0f3d0b",
+    "raw_sha256": "fb58a09556093985354da9f4221c377aaa4982bce5c2960bd662b4291e7044e9",
+    "decoded_sha256": "1f444355aaf06433010dd733b96c894790e3d98146fad64b4e49e4091b42b133",
+    "evidence_directory": "display-first-frame/logs/h856-recovery-diagnostics/device"
+  },
+  "usb_status": {
+    "status_rows": 20,
+    "healthy_rows": 20,
+    "first_status_s": 113.898336,
+    "last_status_s": 707.121002,
+    "state_raw": "00000007",
+    "recovery_stage": 11,
+    "recovery_stage_meaning": "controller-ready; no recovery has run",
+    "recovery_rows": 0,
+    "fault_rows": 0,
+    "last_completions": 3370,
+    "last_status_bytes": 583779,
+    "device_reported_dropped_text_ring_bytes": 5266,
+    "transport_frame_gaps": 0
+  },
+  "device_uxc1": {
+    "request_id": 424744,
+    "sent_once": true,
+    "ack_s": 711.332951,
+    "normal_reboot_start_s": 711.343580,
+    "decoded_sha256": "62e8d05bedbc52d9dee8ea572ad6d8587dda93f82389d1ab050ab6fba9eb5dd0"
+  },
+  "first_frame_relevant": {
+    "springboard_first_stage_s": 433.794473,
+    "springboard_first_stage": "H848S-00000001",
+    "springboard_last_stage_s": 706.607059,
+    "springboard_last_stage": "H848S-00000401",
+    "first_focus_0x5b9173_s": null,
+    "reply_0x5b91d7_observed": false,
+    "message_0x9d0a_observed": false,
+    "limitation": "the capture ended before the first 0x5b9173 evidence seen at 928 s in H855; this is not a negative BKS result"
+  },
+  "verified": [
+    "one H856 fastboot boot completed with the verified image",
+    "the first COM open succeeded and streamed continuously",
+    "3385 framed records had no CRC or sequence gaps",
+    "USB remained healthy past the historical 387.66 s fault point through 707.12 s",
+    "one controlled UXC1 request was ACKed and rebooted the phone"
+  ],
+  "not_verified": [
+    "the USB recovery branch itself because no fault occurred",
+    "physical unplug/replug recovery",
+    "the first 0x5b9173/0x5b91d7 display-service transaction in this capture"
+  ],
+  "device_final_observed": {
+    "adb_count": 1,
+    "identity": "16149951",
+    "product": "OnePlus5",
+    "cdc_present": false,
+    "fastboot_count": 0,
+    "edl_present": false,
+    "status": "unique Android, no capture process"
+  }
+}
