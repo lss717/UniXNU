@@ -41,7 +41,7 @@ def check_state_mapping():
 
 
 def check_display_source():
-    src = DISPLAY.read_text()
+    src = DISPLAY.read_text(encoding='utf-8')
     assert 'outside the original' not in src  # guard against a bad merge marker
     # Fifth cell: x in [80,96), y in [0,16), 16x16.
     assert 'for(uint32_t x=80;x<96 && x<w;++x)row[x]=color;' in src
@@ -64,7 +64,7 @@ def check_display_source():
 
 
 def check_core_refresh_and_gate():
-    src = UFS.read_text()
+    src = UFS.read_text(encoding='utf-8')
     assert 'native_usb_status_last_complete_ticks' in src
     assert '500ULL * 19200000ULL / 1000ULL' in src       # active hold
     assert '2000ULL * 19200000ULL / 1000ULL' in src      # pause debounce
@@ -77,7 +77,7 @@ def check_core_refresh_and_gate():
 
 
 def check_usb_producer_not_gated():
-    src = USB.read_text()
+    src = USB.read_text(encoding='utf-8')
     assert 'gH103DiskPaused' not in src
     assert 'gH103DiskPauseReason' not in src
     # Producer path remains present.
@@ -89,13 +89,41 @@ def check_usb_producer_not_gated():
     assert 'native_usb_status_last_complete_ticks' in src
 
 
+def check_h854_usb_recovery():
+    src = USB.read_text(encoding='utf-8')
+    # The completion path must classify the endpoint fault instead of ending
+    # the pump forever. Recovery is bounded and uses a stop/reset/rebuild path.
+    assert 'kRecoveryMaxAttempts = 3' in src
+    assert 'kRecoveryMaxTotalAttempts = 12' in src
+    assert 'kRecoveryReasonInvalidCompletion' in src
+    assert 'NATIVE_USB_RECOVERY: state=fault' in src
+    assert 'event_type=%u event_status=%u' in src
+    assert 'NATIVE_USB_RECOVERY: state=attempt' in src
+    assert 'NATIVE_USB_RECOVERY: state=success' in src
+    assert 'NATIVE_USB_RECOVERY: state=terminal' in src
+    assert 'NATIVE_USB_RECOVERY: state=rearmed' in src
+    assert 'pollWhileFaulted()' in src
+    assert 'if (fault) pollWhileFaulted();' in src
+    assert 'state=rearm-suppressed' in src
+    assert 'while (!fault)' not in src
+    assert 'build=H410 cdc-acm H854_USB_RECOVERY' in src
+
+    init = src.index('initializeController(bool recovery')
+    halt = src.index('write(kDctl, read(kDctl) & ~kDctlRunStop)', init)
+    reset = src.index('write(kDctl, kDctlCsftrst)', halt)
+    clear = src.index('bzero(dma, kDmaBytes)', reset)
+    configure = src.index('if (!configureEp0() || !armSetup())', clear)
+    run = src.index('write(kDctl, read(kDctl) | kDctlRunStop)', configure)
+    assert halt < reset < clear < configure < run
+
+
 def main():
     check_state_mapping()
     check_display_source()
     check_core_refresh_and_gate()
     check_usb_producer_not_gated()
-    print('H410 offline status-cell mapping, drawing bounds, refresh and '
-          'disk-pause/producer separation: PASS')
+    check_h854_usb_recovery()
+    print('H410 status/producer separation and H854 bounded USB recovery: PASS')
 
 
 if __name__ == '__main__':
