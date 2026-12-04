@@ -14,7 +14,7 @@ diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
  	return error ? error : close_error;
  }
  /* Creates the missing parent directories of an addon path with the mkdir syscall. The scratch is one 4 KiB page; all mount arguments
- * remain below the end of that page. */
+  * remain below the end of that page. */
 +/* Creates the missing parent directories of an addon path with the mkdir syscall, including /private/var/ngpu itself: the Data
 + * volume carries no ngpu directory, so starting below it left every addon write with ENOENT (H183 heartbeat addon=3/0/0/3/2/1).
 + * The scratch is one 4 KiB page; all mount arguments remain below the end of that page. */
