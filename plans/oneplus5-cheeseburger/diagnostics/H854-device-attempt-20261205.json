@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "campaign": "H854",
+  "date": "2026-12-05",
+  "result": "built; one temporary boot issued; host CDC opened too early then device became unenumerable; device-side recovery verdict pending TWRP ring",
+  "source": {
+    "unixnu_build_commit": "2c63ec5673d1bafa3c267a53686238156eb57151",
+    "cheeseburger_build_commit": "ea72bc931f58aafe0b70586689bafd4ddf0ccad6",
+    "host_capture_fix_commit": "84c4d3de55d8011f693c5e419520c86785814f0e"
+  },
+  "usb_recovery_implementation": {
+    "single_variable": "bounded DWC3 endpoint/controller recovery after an invalid completion",
+    "fault_scopes": ["endpoint", "controller"],
+    "retry_limit_per_fault": 3,
+    "retry_limit_per_boot": 12,
+    "backoff_ms": [250, 1000, 2000],
+    "safe_order": ["stop controller", "wait DSTS.DEVCTRLHLT", "assert/release CSFTRST", "clear DMA/TRB/event memory", "configure EP0 and endpoints", "restart controller"],
+    "post_terminal_behavior": "continue device-event-only polling so disconnect/reset/connect remain observable; a new external device event may rearm the bounded recovery budget",
+    "event_fields": ["scope", "reason", "endpoint", "direction", "raw event", "event_type", "event_status", "TRB words", "DSTS", "DCTL", "generation"],
+    "prohibited_shortcuts": ["ignore HWO", "clear fault while reusing the failed TRB generation", "blocking work in interrupt or spin-lock context"]
+  },
+  "artifact": {
+    "kernel_bytes": 52834304,
+    "kernel_sha256": "eb84cddb0707e0473a96d28f066e758b03805025124881e276c1835f6348328a",
+    "payload_bytes": 79691776,
+    "payload_sha256": "a8bb25ad5933d90fb6ffd550afea395f35a3754a3a6660e1b41405119b953a90",
+    "boot_bytes": 81270784,
+    "boot_sha256": "f8a2dbb76f889adef9fad40577c25efc4eb5ff31de8255f5e58f9fbb4500ec61",
+    "trust_sha256": "0bda27f5203375cc23296f4784692ab20ad06bb495ec27ec8da60eaa85c35ec9",
+    "gpu_addon_sha256": "bcc6c5c661d9ab70f844d36ae3f433b8e48a7bf7ad6d5125cfc4069adbf29048",
+    "observer_reused_byte_identical_from_h853": true,
+    "trust_reused_byte_identical_from_h853": true,
+    "payload_kernel_roundtrip_equal": true,
+    "boot_ramdisk_roundtrip_equal": true,
+    "boot_no_trailing_bytes": true,
+    "kernel_segments_sha256": "951ab6f6317fa0430d61bd03d2e5e174e8fb2b157a06b372af0050adb85129c8",
+    "segment_comparison": "17 of 18 segments byte-layout identical to H853; only __LINKEDIT filesize changed, 7,471,320 -> 7,471,344 (+24 B); vmaddr/vmsize/fileoff unchanged",
+    "required_markers": {
+      "TOUCH19": 4,
+      "NativeHidInput": 42,
+      "IOHIDEventDriver": 12,
+      "CheeseburgerUsb": 4,
+      "H854_USB_RECOVERY": 1
+    },
+    "owner_data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "fat_offset": "0x192c00",
+    "fat_residue": "0xc00"
+  },
+  "boot_attempt": {
+    "count": 1,
+    "identity": "16149951",
+    "fastboot_boot_started_at": "2026-12-05T01:00:48.1355546+08:00",
+    "fastboot_ok_at": "2026-12-05T01:01:00.3772104+08:00",
+    "fastboot_elapsed_ms": 12160,
+    "rc": 0,
+    "output": "Sending OKAY / Booting OKAY / Finished",
+    "boot_sha256_verified_before_send": true
+  },
+  "host_capture": {
+    "capture_start_at": "2026-12-05T01:02:11.252+08:00",
+    "cdc_seen_at": "2026-12-05T01:02:11.208+08:00",
+    "port": "COM8",
+    "pnp_instance": "USB\\VID_1209&PID_0001\\OP5CDCH408",
+    "open_begin_at": "2026-12-05T01:02:11.8196182+08:00",
+    "open_failed_at": "2026-12-05T01:02:12.1628680+08:00",
+    "open_error": "Specified device does not exist",
+    "raw_bytes": 0,
+    "frames": 0,
+    "event_retry_started_at": "2026-12-05T01:09:34.7721767+08:00",
+    "event_retry_stopped_at": "2026-12-05T01:10:41.9095353+08:00",
+    "event_retry_result": "COM8 absent; no subsequent PnP create/modify event",
+    "evidence_directory": "display-first-frame/logs/h854-usb-recovery/device"
+  },
+  "device_final_observed": {
+    "adb_count": 0,
+    "fastboot_count": 0,
+    "cdc_present": false,
+    "edl_present": false,
+    "status": "unenumerable; physical restart required before the TWRP persistent-ring pull"
+  },
+  "not_verified": [
+    "H854 device-side NATIVE_USB_RECOVERY attempt/success/terminal sequence",
+    "normal continued CDC reception after controller reset",
+    "physical unplug/replug recovery",
+    "status refresh accuracy across disconnect/reconnect",
+    "controlled UXC1 command after stable USB"
+  ],
+  "next_step": "Physical restart the phone into TWRP, then pull the userdata_ios tail without clearing it and search the current boot marker for NATIVE_USB_RECOVERY fault/attempt/backoff/controller-ready/success or terminal rows."
+}
