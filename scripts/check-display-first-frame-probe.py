@@ -43,6 +43,12 @@ def main():
             "general sampler does not bind display state to SpringBoard sample")
 
     require("NATIVE_SBCHAIN:" in patch, "SpringBoard chain record missing")
+    require("NATIVE_SBPC_GATE: build=H851" in patch,
+            "H851 PC sampler safety gate missing")
+    require('PE_parse_boot_argn("native-sbpc"' in patch,
+            "H851 PC sampler boot switch missing")
+    require("reason=lifecycle-unproven" in patch,
+            "H851 PC sampler disable reason missing")
     require('(sample % 30) == 0' in patch, "SpringBoard gate is not rate-limited")
     require("msg=0x%x hdr=%d" in patch, "message id/header validity missing")
     require("svc=%s rcv=%u/%d/%s q=%d sr=%u so=%u" in patch,

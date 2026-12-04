@@ -412,9 +412,23 @@ index 5dcf00e..dcadbaf 100644
 +void
 +native_sb_pc_sample_instance(const char *name, unsigned sample, unsigned instance)
 +{
++	static int native_sb_pc_gate = -1;
 +	char native_sb_qname1[17];
 +	char native_sb_qname2[17];
 +	char native_sb_service[80];
++	if (native_sb_pc_gate < 0) {
++		int native_sb_pc_arg = 0;
++		boolean_t native_sb_pc_found =
++		    PE_parse_boot_argn("native-sbpc", &native_sb_pc_arg,
++		    sizeof native_sb_pc_arg);
++		native_sb_pc_gate = native_sb_pc_found && native_sb_pc_arg == 1;
++		printf("NATIVE_SBPC_GATE: build=H851 enabled=%d arg=%d "
++		    "reason=lifecycle-unproven\n", native_sb_pc_gate,
++		    native_sb_pc_found);
++	}
++	if (!native_sb_pc_gate) {
++		return;
++	}
 +
 +	native_sb_count = 0;
 +	native_sb_note = "-";
