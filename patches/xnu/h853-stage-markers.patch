@@ -1,0 +1,20 @@
+diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -11061,7 +11061,7 @@
+-		printf("NATIVE_SBPC_GATE: build=H852 enabled=%d arg=%d "
++		printf("NATIVE_SBPC_GATE: build=H853 enabled=%d arg=%d "
+ 		    "reason=lifecycle-unproven\n", native_sb_pc_gate,
+ 		    native_sb_pc_found);
+ 	}
+@@ -11846,12 +11846,12 @@
+-		printf("NATIVE_H848_STAGE: build=H852_STAGE10_EXPORT sample=%u pid=%d stage=%s\n",
++		printf("NATIVE_H848_STAGE: build=H853_STAGE10_EXPORT sample=%u pid=%d stage=%s\n",
+ 		    native_h848_stage_sample_no, native_h848_stage_pid,
+ 		    native_h848_stage_name);
+ 	} else {
+-		printf("NATIVE_H848_STAGE: build=H852_STAGE10_EXPORT sample=%u miss=SpringBoard\n",
++		printf("NATIVE_H848_STAGE: build=H853_STAGE10_EXPORT sample=%u miss=SpringBoard\n",
+ 		    native_h848_stage_sample_no);
+ 	}
+ }

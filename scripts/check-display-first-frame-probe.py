@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DRIVER = ROOT / "drivers/NativeUfsProbe/NativeUfsProbe.cpp"
 PATCH = ROOT / "patches/xnu/log-process-state.patch"
 H851_PATCH = ROOT / "patches/xnu/h851-sbpc-gate.patch"
+H853_PATCH = ROOT / "patches/xnu/h853-receiver-transition.patch"
+H853_MARKER_PATCH = ROOT / "patches/xnu/h853-stage-markers.patch"
 TARGET_PATCH = ROOT / "patches/xnu/springboard-lsd-target-port.patch"
 SIGNAL_PATCH = ROOT / "patches/xnu/sigbus-ring.patch"
 EXIT_REASON_PATCH = ROOT / "patches/xnu/exit-reason-signal-source.patch"
@@ -26,6 +28,8 @@ def main():
     driver = DRIVER.read_text()
     patch = PATCH.read_text()
     h851_patch = H851_PATCH.read_text()
+    h853_patch = H853_PATCH.read_text()
+    h853_marker_patch = H853_MARKER_PATCH.read_text()
     target_patch = TARGET_PATCH.read_text()
     signal_patch = SIGNAL_PATCH.read_text()
     exit_reason_patch = EXIT_REASON_PATCH.read_text()
@@ -46,15 +50,23 @@ def main():
 
     require("NATIVE_SBCHAIN:" in patch, "SpringBoard chain record missing")
     require("NATIVE_SBPC_GATE: build=H852" in h851_patch,
-            "H852 PC sampler safety gate missing")
+            "H851/H852 PC sampler safety gate missing")
     require('PE_parse_boot_argn("native-sbpc"' in h851_patch,
             "H851 PC sampler boot switch missing")
     require("reason=lifecycle-unproven" in h851_patch,
             "H851 PC sampler disable reason missing")
-    require("NATIVE_H852_STAGE: passive_export=1 period=10s" in driver,
-            "H852 stage exporter cadence marker missing")
+    require("NATIVE_H853_STAGE: passive_export=1 period=10s" in driver,
+            "H853 stage exporter cadence marker missing")
     require("native_h848_stage_sample (14000 + (sample - 16000) * 3)" in driver,
-            "H852 stage exporter is not sampled on every ten-second beat")
+            "H853 stage exporter is not sampled on every ten-second beat")
+    require("NATIVE_BKS_PORT_RECEIVER:" in h853_patch,
+            "H853 receiver-transition record missing")
+    require("native_bks_port_receiver_changed(port" in h853_patch,
+            "H853 receiver transition is not connected to IPC copyout")
+    require("NATIVE_SBPC_GATE: build=H853" in h853_marker_patch,
+            "H853 PC sampler safety gate marker missing")
+    require("build=H853_STAGE10_EXPORT" in h853_marker_patch,
+            "H853 stage exporter marker missing")
     require('(sample % 30) == 0' in patch, "SpringBoard gate is not rate-limited")
     require("msg=0x%x hdr=%d" in patch, "message id/header validity missing")
     require("svc=%s rcv=%u/%d/%s q=%d sr=%u so=%u" in patch,

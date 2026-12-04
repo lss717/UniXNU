@@ -1,0 +1,171 @@
+diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -13169,6 +13169,8 @@
+ static uint64_t native_bks_focus_instance;
+ static uint64_t native_bks_reply_time;
+ static uint64_t native_bks_held_ports[NATIVE_BKS_PORT_TRACK];
++static int native_bks_port_receivers[NATIVE_BKS_PORT_TRACK];
++static unsigned native_bks_port_receiver_known[NATIVE_BKS_PORT_TRACK];
+ static int native_bks_emit_busy;
+ static void native_bks_focus_set(uint64_t, uint64_t, unsigned);
+ void native_bks_focus_dump(unsigned sample);
+@@ -13197,7 +13199,7 @@
+ }
+ 
+ static void
+-native_bks_hold_port(ipc_port_t port)
++native_bks_hold_port(ipc_port_t port, int receiver)
+ {
+ 	uint64_t value = (uint64_t)(uintptr_t)port;
+ 
+@@ -13216,6 +13218,9 @@
+ 		uint64_t expected = 0;
+ 		if (__atomic_compare_exchange_n(&native_bks_held_ports[i], &expected,
+ 		    value, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
++			__atomic_store_n(&native_bks_port_receivers[i], receiver,
++			    __ATOMIC_RELAXED);
++			__atomic_store_n(&native_bks_port_receiver_known[i], 1,
++			    __ATOMIC_RELEASE);
+ 			return;
+ 		}
+ 		if (expected == value) {
+@@ -13227,6 +13232,61 @@
+ 	ip_release(port);
+ }
+ 
++/* H853: the receive-right copyout is the only point that actually moves the
++ * tracked service port to a new receiver.  ipc_right_copyout holds the port
++ * lock, so this function only snapshots already-protected queue state and
++ * appends one bounded ring record.  It does not acquire a task lock, inspect
++ * user memory, or allocate. */
++void
++native_bks_port_receiver_changed(ipc_port_t port, int receiver)
++{
++	uint64_t value = (uint64_t)(uintptr_t)port;
++	uint64_t now;
++	unsigned written;
++	struct native_bks_event *event;
++	thread_t context = current_thread();
++
++	if (!value) {
++		return;
++	}
++	for (unsigned i = 0; i < NATIVE_BKS_PORT_TRACK; i++) {
++		int previous;
++		if (__atomic_load_n(&native_bks_held_ports[i],
++		    __ATOMIC_RELAXED) != value) {
++			continue;
++		}
++		previous = __atomic_load_n(&native_bks_port_receivers[i],
++		    __ATOMIC_RELAXED);
++		if (__atomic_load_n(&native_bks_port_receiver_known[i],
++		    __ATOMIC_ACQUIRE) && previous == receiver) {
++			return;
++		}
++		__atomic_store_n(&native_bks_port_receivers[i], receiver,
++		    __ATOMIC_RELAXED);
++		__atomic_store_n(&native_bks_port_receiver_known[i], 1,
++		    __ATOMIC_RELEASE);
++
++		now = mach_absolute_time();
++		written = __atomic_fetch_add(&native_bks_events_written, 1,
++		    __ATOMIC_RELAXED);
++		if (written >= NATIVE_BKS_EVENT_RING) {
++			__atomic_fetch_add(&native_bks_events_lost, 1,
++			    __ATOMIC_RELAXED);
++		}
++		event = &native_bks_events[written % NATIVE_BKS_EVENT_RING];
++		event->serial = written + 1;
++		event->queue_port = value;
++		event->remote_port = 0;
++		event->local_port = 0;
++		event->receiver_tid = 0;
++		event->event_time = now;
++		event->kmsg = 0;
++		event->kmsg_instance = 0;
++		event->request_instance = 0;
++		event->context_thread = (uint64_t)(uintptr_t)context;
++		event->context_tid = context ? thread_tid(context) : 0;
++		event->context_wait = context ?
++		    (uint64_t)(uintptr_t)context->wait_event : 0;
++		event->context_sample_time = now;
++		event->queue_count = port->ip_messages.imq_msgcount;
++		event->queue_limit = port->ip_messages.imq_qlimit;
++		event->from = previous;
++		event->to = receiver;
++		event->context_pid = proc_getpid(current_proc());
++		event->id = 0;
++		event->size = 0;
++		event->bits = 0;
++		event->kind = 'T';
++		event->result = 0;
++		event->name_status = '-';
++		event->xpc_magic = 0;
++		event->xpc_version = 0;
++		event->xpc_tag = 0;
++		event->xpc_dictionary_length = 0;
++		event->xpc_offset = 0;
++		event->name_length = 0;
++		event->name[0] = 0;
++		return;
++	}
++}
++
+ static int
+ native_bks_event_wanted(mach_msg_header_t *hdr, ipc_port_t port,
+     int from_pid, int to_pid)
+@@ -13284,7 +13354,7 @@
+ 	if (id == NATIVE_BKS_MSG_ID) {
+ 		if (kind == 'S') {
+ 			native_bks_focus_set(remote, local, id);
+-			native_bks_hold_port(port);
++			native_bks_hold_port(port, to_pid);
+ 			__atomic_store_n(&native_bks_stack_pending, 1,
+ 			    __ATOMIC_RELEASE);
+ 		}
+@@ -13439,7 +13509,8 @@
+ 		struct native_bks_event *event =
+ 		    &native_bks_events[emitted % NATIVE_BKS_EVENT_RING];
+ 		uint64_t event_ns = 0;
+-		int matches = native_bks_peer(event->from, event->to) ||
++		int matches = event->kind == 'T' ||
++		    native_bks_peer(event->from, event->to) ||
+ 		    event->id == NATIVE_BKS_MSG_ID ||
+ 		    (focus_id && event->id == focus_id) ||
+ 		    (springboard > 0 && responder > 0 &&
+@@ -13451,6 +13522,15 @@
+ 			continue;
+ 		}
+ 		absolutetime_to_nanoseconds(event->event_time, &event_ns);
++		if (event->kind == 'T') {
++			printf("NATIVE_BKS_PORT_RECEIVER: sample=%u serial=%llu "
++			    "queue=0x%llx old=%d new=%d queue_count=%u "
++			    "queue_limit=%u ctx_pid=%d time_ns=%llu\n",
++			    sample, (unsigned long long)event->serial,
++			    (unsigned long long)event->queue_port, event->from,
++			    event->to, event->queue_count, event->queue_limit,
++			    event->context_pid, (unsigned long long)event_ns);
++			shown++;
++			continue;
++		}
+ 		printf("NATIVE_BKS_EVT: sample=%u serial=%llu kind=%c id=0x%x "
+ 		    "bits=0x%x size=%u from=%d to=%d queue=0x%llx "
+ 		    "remote=0x%llx local=0x%llx tid=%llu result=0x%x "
+diff --git a/osfmk/ipc/ipc_right.c b/osfmk/ipc/ipc_right.c
+--- a/osfmk/ipc/ipc_right.c
++++ b/osfmk/ipc/ipc_right.c
+@@ -92,6 +92,7 @@
+ extern struct proc *current_proc(void);
+ extern int csproc_hardened_runtime(struct proc* p);
++extern void native_bks_port_receiver_changed(ipc_port_t, int);
+ 
+ extern void * XNU_PTRAUTH_SIGNED_PTR("initproc") initproc;
+@@ -3021,6 +3022,8 @@
+ 		/* port transitions to IN-SPACE state */
+ 		port->ip_receiver_name = name;
+ 		port->ip_receiver = space;
++		native_bks_port_receiver_changed(port,
++		    ipc_port_get_receiver_task_locked(port, NULL));
+ 
+ 		struct knote *kn = current_thread()->ith_knote;

@@ -1060,7 +1060,7 @@ static void
 a540BksFocusExporterThread (void *, wait_result_t)
 {
   IOLog ("NATIVE_BKS_EXPORT: started\n");
-  IOLog ("NATIVE_H852_STAGE: passive_export=1 period=10s\n");
+  IOLog ("NATIVE_H853_STAGE: passive_export=1 period=10s\n");
   for (unsigned sample = 16000;; sample++) {
     if (sample > 16000) {
       native_h848_stage_sample (14000 + (sample - 16000) * 3);

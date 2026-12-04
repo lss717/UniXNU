@@ -34,8 +34,10 @@ def main():
         '("xpc/lsd.real"',
         '("lib/LsdRecoveryAsync.dylib"',
         '"/System/Library/xpc/lsdwrap"',
-        'b"build=H852"',
-        'b"event=h852_observer_image_enter"',
+        'b"build=H853"',
+        'b"event=h853_observer_image_enter"',
+        'b"event=h853_did_finish_sampler_start"',
+        'b"event=h853_did_finish_sample"',
         'b"h587_activity_center_service_skip"',
         'b"h588_folder_name_localization_bypass"',
         'b"h589_default_widget_intent_skip"',
@@ -139,13 +141,14 @@ def main():
         "h685_f_sync_calibration();",
         "h848_stage_mark(kH852CalibrationReturn)",
         "h848_stage_mark(kH852OriginalDidFinishEnter)",
+        "h853_start_did_finish_sampler();",
         "gSpringBoardApplicationDidFinishLaunching",
         "h848_stage_mark(kH852OriginalDidFinishReturn)",
         "h848_stage_mark(kH848DidFinishReturn)",
     )
     positions = [did_finish.index(item) for item in sequence]
     require(positions == sorted(positions),
-            "H852 didFinish stage markers are not in the required order")
+            "H852/H853 didFinish stage markers are not in the required order")
     print("H436 SpringBoard bundle wrapper packaging gate: PASS")
 
 
