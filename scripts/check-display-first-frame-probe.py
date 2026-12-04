@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DRIVER = ROOT / "drivers/NativeUfsProbe/NativeUfsProbe.cpp"
 BUILD_SCRIPT = ROOT / "scripts/macos-build-kernel.sh"
 PATCH = ROOT / "patches/xnu/log-process-state.patch"
+H848_PATCH = ROOT / "patches/xnu/h848-springboard-stage.patch"
 H851_PATCH = ROOT / "patches/xnu/h851-sbpc-gate.patch"
 H853_PATCH = ROOT / "patches/xnu/h853-receiver-transition.patch"
 H853_MARKER_PATCH = ROOT / "patches/xnu/h853-stage-markers.patch"
@@ -29,6 +30,7 @@ def main():
     driver = DRIVER.read_text()
     build_script = BUILD_SCRIPT.read_text()
     patch = PATCH.read_text()
+    h848_patch = H848_PATCH.read_text()
     h851_patch = H851_PATCH.read_text()
     h853_patch = H853_PATCH.read_text()
     h853_marker_patch = H853_MARKER_PATCH.read_text()
@@ -63,6 +65,8 @@ def main():
             "H853 stage exporter cadence marker missing")
     require("native_h848_stage_sample (14000 + (sample - 16000) * 3)" in driver,
             "H853 stage exporter is not sampled on every ten-second beat")
+    require("static char native_h848_stage_name[32];" in h848_patch,
+            "H858 stage exporter does not preserve the appended constructor field")
     require("NATIVE_BKS_PORT_RECEIVER:" in h853_patch,
             "H853 receiver-transition record missing")
     require("native_bks_port_receiver_changed(port" in h853_patch,

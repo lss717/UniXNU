@@ -34,7 +34,9 @@ def main():
         '("xpc/lsd.real"',
         '("lib/LsdRecoveryAsync.dylib"',
         '"/System/Library/xpc/lsdwrap"',
-        'b"build=H853"',
+        'b"build=H858"',
+        'b"event=h858_constructor_stage"',
+        'b"H848S-%08x-C%02u%u"',
         'b"event=h853_observer_image_enter"',
         'b"event=h853_did_finish_sampler_start"',
         'b"event=h853_did_finish_sample"',
@@ -149,6 +151,49 @@ def main():
     positions = [did_finish.index(item) for item in sequence]
     require(positions == sorted(positions),
             "H852/H853 didFinish stage markers are not in the required order")
+
+    constructor_start = observer.index(
+        "__attribute__((constructor)) static void h481_observer_constructor")
+    constructor_end = len(observer)
+    constructor = observer[constructor_start:constructor_end]
+    ordered_steps = (
+        ("ConstructorEnterLine", 'line("event=h513_constructor_enter'),
+        ("ConstructorAcceptedLine", 'line("event=h513_constructor_accepted'),
+        ("SetTerminate", "std::set_terminate(trace_cxx_terminate)"),
+        ("ObserverLoadedReservedLine", 'line_reserved("event=h572_observer_loaded'),
+        ("FrontBoardServices", 'dlopen("/System/Library/PrivateFrameworks/FrontBoardServices.framework/FrontBoardServices"'),
+        ("ManagedConfiguration", 'dlopen("/System/Library/PrivateFrameworks/ManagedConfiguration.framework/ManagedConfiguration"'),
+        ("SystemStatus", 'dlopen("/System/Library/PrivateFrameworks/SystemStatus.framework/SystemStatus"'),
+        ("SystemStatusServer", 'dlopen("/System/Library/PrivateFrameworks/SystemStatusServer.framework/SystemStatusServer"'),
+        ("ChronoServices", 'dlopen("/System/Library/PrivateFrameworks/ChronoServices.framework/ChronoServices"'),
+        ("BoardServices", 'dlopen("/System/Library/PrivateFrameworks/BoardServices.framework/BoardServices"'),
+        ("ActivityKit", 'dlopen("/System/Library/Frameworks/ActivityKit.framework/ActivityKit"'),
+        ("QuartzCore", 'dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore"'),
+        ("CAEventHooks", "install_ca_event_hooks();"),
+        ("CAObserverAnchor", "h672_install_ca_observer_anchor();"),
+        ("GOTRebind", "install_h674_got_rebinding();"),
+        ("StartupHooks", "install_h557_startup_hooks();"),
+        ("NSSetUncaughtHandler", "NSSetUncaughtExceptionHandler(trace_uncaught_exception);"),
+        ("FatalSignalReporters", "install_fatal_signal_reporters();"),
+        ("ObserverLoadLine", 'line("observer load process=%s pid=%d build=H858'),
+        ("ApplicationNotifications", "install_application_notifications();"),
+        ("SceneProbe", "schedule_application_scene_probe(0);"),
+        ("ReporterThread", "pthread_create(&reporter"),
+    )
+    sequence = []
+    for step, call in ordered_steps:
+        enter = f"h858_constructor_trace(kH858Step{step}, 1)"
+        returned = f"h858_constructor_trace(kH858Step{step}, 2)"
+        call_at = constructor.index(call)
+        enter_at = constructor.index(enter)
+        return_at = constructor.index(returned)
+        require(enter_at < call_at < return_at,
+                f"H858 constructor trace does not bracket {step}")
+        sequence.extend((enter_at, call_at, return_at))
+    require(sequence == sorted(sequence),
+            "H858 constructor trace steps are out of execution order")
+    require("h858_constructor_trace(kH858StepComplete, 2);" in constructor,
+            "H858 constructor-complete marker missing")
     print("H436 SpringBoard bundle wrapper packaging gate: PASS")
 
 

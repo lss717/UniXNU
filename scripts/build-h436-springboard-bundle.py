@@ -141,7 +141,9 @@ def main() -> int:
         OBSERVER,
         (
             b"observer load process=",
-            b"build=H853",
+            b"build=H858",
+            b"event=h858_constructor_stage",
+            b"H848S-%08x-C%02u%u",
             b"event=h853_observer_image_enter",
             b"event=h853_did_finish_sampler_start",
             b"event=h853_did_finish_sample",
