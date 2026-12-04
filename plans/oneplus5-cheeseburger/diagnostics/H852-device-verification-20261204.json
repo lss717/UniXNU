@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "campaign": "H852",
+  "date": "2026-12-04",
+  "result": "original_application_did_finish_launching_resident_after_calibration_return",
+  "device": {
+    "serial": "16149951",
+    "initial_mode": "twrp",
+    "final_mode": "android",
+    "final_sys_boot_completed": "1",
+    "final_ro_bootmode": "normal",
+    "adb_count_at_finish": 1,
+    "fastboot_count_at_finish": 0
+  },
+  "boot_attempt": {
+    "count": 1,
+    "adb_exclusive_at": "2026-12-04T18:47:11.792+08:00",
+    "fastboot_exclusive_at": "2026-12-04T18:47:17.178+08:00",
+    "fastboot_ok_at": "2026-12-04T18:47:29.436+08:00",
+    "fastboot_elapsed_ms": 12224,
+    "boot_sha256": "f1e9dc7cba44b12db284669e67c21f00165071f01d4e2f47850d1b8e03c949eb"
+  },
+  "artifact": {
+    "kernel_sha256": "d518b39be201159273fa95e93a1fb426bf16e697c52d1053a915a6a2f8af8ce4",
+    "payload_sha256": "2981a482fe01c4df16ed6b82e3363243196dec5388c09c4703c0e4cb6d0af621",
+    "boot_sha256": "f1e9dc7cba44b12db284669e67c21f00165071f01d4e2f47850d1b8e03c949eb",
+    "observer_sha256": "d6cb9d8191bafd11a56945ccee9dc6b668901c3e50a2192f8a9ff10d53442fef",
+    "observer_cdhash": "cebd1e0046f47d9cec2d40028cf89cc95052e2fc",
+    "trust_sha256": "e82661e2dfab7279d2cf1511c13c4edb79a7f7f6265e052e5114d1e481fb98b0",
+    "audit_all_checks_true": true,
+    "audit_path": "display-first-frame/logs/h852-lifecycle-run/H852-artifact-audit.json"
+  },
+  "capture": {
+    "capture_started_at": "2026-12-04T18:48:41.777+08:00",
+    "uxc1_sent_at": "2026-12-04T19:45:24.349+08:00",
+    "capture_done_at": "2026-12-04T19:45:24.537+08:00",
+    "uxc1_request": 424739,
+    "uxc1_ack": "op=reboot",
+    "raw_bytes": 4376438,
+    "raw_sha256": "5389d4d34a80137537f7415f428682d2349273fa876e441f892a4603680c6b33",
+    "frame_count": 24040,
+    "boot_id": "0x6125c8c1",
+    "crc_errors": 0,
+    "gaps": 0,
+    "boot_switches": 0,
+    "device_time_first_s": 91.652586,
+    "device_time_last_s": 3490.026379,
+    "decoded_h829_sha256": "4cdcb5162946ea2c3f25cd7159806bd5e51ef4dcdd0d5686d38ec9caa59e8679",
+    "decoded_uxl_sha256": "320303c23a5dcd09fa88c87dace0bc3a96e2d94ed1834a3e2c495222f591f3d",
+    "decoded_newline_normalized_equal": true,
+    "evidence_directory": "display-first-frame/logs/h852-lifecycle-run/close-final"
+  },
+  "runtime_baseline": {
+    "smp_present": 8,
+    "smp_online": 8,
+    "smp_seen_mask": "0xff",
+    "touch19_observed": true,
+    "last_smp_sample_s": 3465.517261
+  },
+  "stage_timeline_first_observed": [
+    {"s": 395.076197, "value": "0x00000001"},
+    {"s": 587.159347, "value": "0x00000401"},
+    {"s": 1006.338833, "value": "0x00000441"},
+    {"s": 2039.364878, "value": "0x000004c1"},
+    {"s": 2252.491525, "value": "0x000014c7"},
+    {"s": 2266.963371, "value": "0x000074c7"},
+    {"s": 3481.007550, "value": "0x000074c7"}
+  ],
+  "calibration": {
+    "enter_first_observed_s": 2252.491525,
+    "return_and_original_enter_first_observed_s": 2266.963371,
+    "transition_bracketed_across_s": 14.471846,
+    "return_observed": true,
+    "exact_duration_observable": false
+  },
+  "original_callback": {
+    "enter_first_observed_s": 2266.963371,
+    "last_resident_stage_s": 3481.007550,
+    "minimum_observed_residence_s": 1214.044179,
+    "return_observed": false,
+    "complete_startup_observed": false
+  },
+  "bks": {
+    "message_id": "0x5b9173",
+    "queue": "0xfffffff542a24740",
+    "transactions": [
+      {
+        "message_instance": 1,
+        "sender_pid": 27,
+        "sender_context_tid": 334,
+        "send_time_ns": 1021252377239,
+        "queued_time_ns": 1021252391562,
+        "receive_time_ns": 2032776639583,
+        "send_to_receive_ns": 1011524262344,
+        "receiver_pid": 57,
+        "receiver_tid": 4205
+      },
+      {
+        "message_instance": 2,
+        "sender_pid": 111,
+        "sender_context_tid": 1087,
+        "send_time_ns": 1271841609687,
+        "queued_time_ns": 1271841617656,
+        "receive_time_ns": 2032777023541,
+        "send_to_receive_ns": 760935413854,
+        "receiver_pid": 57,
+        "receiver_tid": 4205
+      },
+      {
+        "message_instance": 3,
+        "sender_pid": 27,
+        "sender_context_tid": 334,
+        "send_time_ns": 2191649589479,
+        "queued_time_ns": 2191649656875,
+        "receive_time_ns": 2191649732916,
+        "send_to_receive_ns": 143437,
+        "receiver_pid": 57,
+        "receiver_tid": 4853
+      }
+    ],
+    "reply_message_id_instance_3": "0x5b91d7",
+    "reply_send_time_ns_instance_3": 2191650178281,
+    "reply_delivery_time_ns_instance_3": 2191650188697,
+    "reply_request_instance": 3,
+    "final_probe": {
+      "written": 972,
+      "lost": 460,
+      "emitted": 972,
+      "responder_pid": 57,
+      "focus_instance": 3,
+      "last_response": "0x5b8e12",
+      "reply_time_ns": 2206418348697
+    },
+    "same_id_means_same_transaction": false,
+    "receiver_right_observed_to_backboardd": true
+  },
+  "ctxreq_0x9d0a": [
+    {
+      "send_print_s": 2256.051090,
+      "delivery_print_s": 2256.191200,
+      "sender_pid": 27,
+      "receiver_pid": 57,
+      "receiver_tid": 2330,
+      "pair": 1
+    },
+    {
+      "send_print_s": 2683.938565,
+      "delivery_print_s": 2684.838561,
+      "sender_pid": 27,
+      "receiver_pid": 57,
+      "receiver_tid": 2330,
+      "pair": 3
+    }
+  ],
+  "display": {
+    "first_frame_observed": false,
+    "last_panel_writes_s": 3480.283428,
+    "progress": "0@0/0-0",
+    "panic": "0@0/0-0",
+    "blank": "0@0/0-0",
+    "copy": "0@0/0-0"
+  },
+  "close": {
+    "uxc1_ack_observed": true,
+    "normal_psci_reset_observed": true,
+    "device_recovered_to_android": true,
+    "capture_and_decoder_processes_stopped": true
+  },
+  "limitations": [
+    "The 10-second stage exporter brackets calibration return; it does not reveal the exact transition time.",
+    "The in-device BKS ring reports written=972 emitted=972 lost=460, so unrelated events may be missing even though the selected S/Q/D/R sequence was recovered.",
+    "No user PC or wait object was captured for backboardd tid4205 before it received the first two queued messages.",
+    "No user PC or call stack was captured for SpringBoard tid334 while the original applicationDidFinishLaunching callback remained resident."
+  ],
+  "next_minimal_validation": [
+    "Take one bounded user PC or wait-object snapshot for backboardd receiver tid4205 shortly after the first 0x5b9173 Q.",
+    "Take one bounded user PC or call-stack snapshot for SpringBoard tid334 after stage bit14 appears.",
+    "Keep the PC sampler gate disabled by default if a thread-safe targeted sampler is unavailable."
+  ]
+}
