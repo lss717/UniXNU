@@ -106,8 +106,9 @@ def check_h854_usb_recovery():
     assert 'NATIVE_USB_RECOVERY: state=success' in src
     assert 'NATIVE_USB_RECOVERY: state=terminal' in src
     assert 'NATIVE_USB_RECOVERY: state=rearmed' in src
-    assert 'kGctlCoreSoftReset = 1U << 11' in src
-    assert 'state=core-reset-ok' in src
+    assert 'fallback=DCTL_CSFTRST' in src
+    assert 'state=device-reset-ok' in src
+    assert 'state=device-reset-timeout' in src
     assert 'state=runstop-stuck' in src
     assert 'native_usb_status_state' in src
     assert 'pollWhileFaulted()' in src
@@ -115,11 +116,11 @@ def check_h854_usb_recovery():
     assert 'state=rearm-suppressed' in src
     assert 'publishRecoveryTrace' in src
     assert 'while (!fault)' not in src
-    assert 'build=H410 cdc-acm H856_USB_RECOVERY' in src
+    assert 'build=H410 cdc-acm H857_USB_RECOVERY' in src
 
     init = src.index('initializeController(bool recovery')
     halt = src.index('write(kDctl, read(kDctl) & ~kDctlRunStop)', init)
-    reset = src.index('write(kGctl, stopGctl | kGctlCoreSoftReset)', halt)
+    reset = src.index('write(kDctl, (read(kDctl) & ~kDctlRunStop) | kDctlCsftrst)', halt)
     clear = src.index('bzero(dma, kDmaBytes)', reset)
     configure = src.index('if (!configureEp0() || !armSetup())', clear)
     run = src.index('write(kDctl, read(kDctl) | kDctlRunStop)', configure)
@@ -132,7 +133,7 @@ def main():
     check_core_refresh_and_gate()
     check_usb_producer_not_gated()
     check_h854_usb_recovery()
-    print('H410 status/producer separation and H856 bounded USB recovery diagnostics: PASS')
+    print('H410 status/producer separation and H857 DCTL core-soft-reset recovery: PASS')
 
 
 if __name__ == '__main__':
