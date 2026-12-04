@@ -2,7 +2,7 @@
   "schema_version": 1,
   "campaign": "H854",
   "date": "2026-12-05",
-  "result": "built; one temporary boot issued; host CDC opened too early then device became unenumerable; device-side recovery verdict pending TWRP ring",
+  "result": "recovery_fault_detected_but_all_three_attempts_hit_DSTS_DEVCTRLHLT_timeout; DMA was correctly preserved and the controller entered terminal state",
   "source": {
     "unixnu_build_commit": "2c63ec5673d1bafa3c267a53686238156eb57151",
     "cheeseburger_build_commit": "ea72bc931f58aafe0b70586689bafd4ddf0ccad6",
@@ -68,22 +68,60 @@
     "frames": 0,
     "event_retry_started_at": "2026-12-05T01:09:34.7721767+08:00",
     "event_retry_stopped_at": "2026-12-05T01:10:41.9095353+08:00",
-    "event_retry_result": "COM8 absent; no subsequent PnP create/modify event",
+    "event_retry_result": "COM8 absent; no subsequent PnP create/modify event; this was secondary to the device-side terminal recovery state",
     "evidence_directory": "display-first-frame/logs/h854-usb-recovery/device"
+  },
+  "persistent_ring": {
+    "partition_bytes": 52840607744,
+    "window_offset_hex": "0xc4b8bb000",
+    "window_bytes": 33554432,
+    "slot_boot": "3288b92e",
+    "slots_written": 151,
+    "raw_sha256": "52bc5efcb936b946f16e9f0813acf95dbd55724fe0d3f887302f52db6de25f36",
+    "decoded_sha256": "7be31ca566397759d7cae9d33f9f992258bfabfe295f78f2071d5eb5b319eae5",
+    "decoded_time_range_s": [44.100224, 912.082153],
+    "controller_ready_s": 99.939376,
+    "usb_boot_id": "7255b537",
+    "springboard_stage_at_908_969862_s": "H848S-00000401",
+    "smp_final_state": "online=8 seen_mask=0xff",
+    "panic_rows": 0
+  },
+  "recovery_result": {
+    "fault_s": 104.059959,
+    "fault_scope": "endpoint",
+    "fault_reason": 2,
+    "endpoint": 3,
+    "direction": "in",
+    "raw_event": "0x0000c046",
+    "event_type": 1,
+    "event_status": 12,
+    "trb_words": ["0xfc923300", "0x00000000", "0x00000000", "0x00000c33"],
+    "configured": true,
+    "dtr": true,
+    "attempts": [
+      {"attempt": 1, "start_s": 104.311518, "failure_s": 105.602305, "state": "halt-timeout", "dsts": "0x00100004", "dctl": "0x00000000"},
+      {"attempt": 2, "start_s": 106.602366, "failure_s": 107.898660, "state": "halt-timeout", "dsts": "0x00100004", "dctl": "0x00000000"},
+      {"attempt": 3, "start_s": 109.928210, "failure_s": 111.227469, "state": "halt-timeout", "dsts": "0x00100004", "dctl": "0x00000000"}
+    ],
+    "terminal_s": 111.227492,
+    "dma_cleared_after_fault": false,
+    "status_after_terminal": "started=0 connected=1 active=0 fault=1 completions=0 bytes=0",
+    "status_fields_are_independently_volatile": true,
+    "interpretation": "fault classification and refusal to clear possibly-owned DMA worked. The stop predicate requiring DSTS.DEVCTRLHLT=1 never became true on this controller, so no reset or pointer rebuild was attempted."
   },
   "device_final_observed": {
     "adb_count": 0,
     "fastboot_count": 0,
     "cdc_present": false,
     "edl_present": false,
-    "status": "unenumerable; physical restart required before the TWRP persistent-ring pull"
+    "status": "returned to unique TWRP 16149951 for read-only ring retrieval"
   },
   "not_verified": [
-    "H854 device-side NATIVE_USB_RECOVERY attempt/success/terminal sequence",
-    "normal continued CDC reception after controller reset",
+    "successful controller stop/reset after an endpoint fault",
+    "normal continued CDC reception after recovery",
     "physical unplug/replug recovery",
     "status refresh accuracy across disconnect/reconnect",
     "controlled UXC1 command after stable USB"
   ],
-  "next_step": "Physical restart the phone into TWRP, then pull the userdata_ios tail without clearing it and search the current boot marker for NATIVE_USB_RECOVERY fault/attempt/backoff/controller-ready/success or terminal rows."
+  "next_step": "H855 should treat DSTS.DEVCTRLHLT as a best-effort early-stop check and, when it times out with DCTL.RUN_STOP still clear, escalate to GCTL.CORESOFTRESET as the Qualcomm DWC3 error-recovery path does. Wait for CORESOFTRESET to self-clear before clearing DMA; keep the existing bounded retry and terminal protection. Reassert connected=0/started=0 atomically with fault publication so the status row cannot show connected=1 during terminal fault."
 }

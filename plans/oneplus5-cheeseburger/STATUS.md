@@ -33658,6 +33658,17 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 707 (2026-12-05): H854 持久环确认识别成功、停机判据失败；三次恢复均在 DEVCTRLHLT 超时后安全终止
+
+- 用户物理重启后设备回到唯一 TWRP `16149951`。使用既有 `h103-log-pull.py --slots 247` 只读拉取 `userdata_ios` 尾 32 MiB，未清日志、未写分区；环窗 SHA-256 `52bc5efcb936b946f16e9f0813acf95dbd55724fe0d3f887302f52db6de25f36`，解码 SHA-256 `7be31ca566397759d7cae9d33f9f992258bfabfe295f78f2071d5eb5b319eae5`，覆盖 `44.100224–912.082153 s`。`NATIVE_BUILD: H635 boot=3288b92e`、USB boot `7255b537` 和 `H854_USB_RECOVERY` 共同固定本轮归属。
+- 驱动于 `99.939376 s` 正常启动并完成初始控制器 ready，`102.267039 s` 收到 SET_CONFIGURATION。`104.058784 s` EP3 Bulk-IN 出现与 H853 同型的 invalid completion：event `0x0000c046` 解为 endpoint=3、type=1（XFERCOMPLETE）、status=`0xc`；四个 TRB word 为 `fc923300/00000000/00000000/00000c33`，即 remaining=0 但 HWO=1。故原始触发器仍未定，但该 completion 的“完成/所有权”矛盾被新探针完整保存。
+- 新恢复器于 `104.311518`、`106.602366`、`109.928210 s` 执行三次 attempt；每次 `DCTL.RUN_STOP` 均读到 0，但 `DSTS` 在约 1.29 s 后仍是 `0x00100004`，bit22 `DEVCTRLHLT` 未置位，因此三次都在 `halt-timeout` 后失败，`111.227492 s` 进入 terminal。由于停机未确认，代码没有清 DMA、没有重写 TRB、也没有冒险重启控制器；安全失败门禁按设计生效。
+- terminal 后 `NATIVE_USB_STATUS` 持续到 `909.717814 s` 为 `started=0 connected=1 active=0 fault=1 completions=0`。其中 `connected` 是独立 volatile 状态，不能作为恢复成功证据，并显示 fault/connected 的联合发布仍不一致，下一修改必须统一发布 fault=1、started=0、connected=0、active=0。
+- 恢复失败没有拖垮内核或首帧观察链：`NATIVE_SMP_STATE` 继续为 online=8/seen_mask=`0xff`，SpringBoard 在 `908.969862 s` 已达到 `H848S-00000401`（observer 已加载、shell hook 已安装），UFS 在末段 `889.098314 s` 仍 timeout/OCS/DBTO/recover=0，全程无 panic。故本轮从“USB 永久退出 run”推进到“异常被识别且安全拒绝清 DMA”，但未能重枚举。
+- 失败点不是 EP3 的业务方向，也不是 HWO 被忽略；而是当前 DWC3 集成在发生该 completion 后，清除 DCTL.RUN_STOP 不能让 DSTS.DEVCTRLHLT 置位。LineageOS 的 Qualcomm 控制器错误恢复直接设置 `GCTL.CORESOFTRESET` 后执行完整 restart，源码交叉点为 `drivers__usb__dwc3__dwc3-msm.c:1820`，随后重新初始化 QSCRATCH/PHY 与端点。
+- 下一候选 H855 只改恢复停机台阶：保留短暂 DEVCTRLHLT 观察；若超时但 DCTL.RUN_STOP 确已清零，则置 `GCTL.CORESOFTRESET`，等待该自清位确认 core reset 完成，再清 DMA/TRB 并重建；若 CORESOFTRESET 也不自清，则继续安全 terminal。恢复开始即统一发布 `fault=1/started=0/connected=0/active=0`，成功后才发布 ready/connected 状态。八核/HID/UUID/布局门禁不变。
+- 本轮没有再次 boot，未发送 UXC1，未执行 flash/erase/format；设备最终停在 TWRP。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要已更新为 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
+
 ## 706 (2026-12-05): H854 优先修复 USB；有界 DWC3 恢复已构建，设备轮因过早 host open 停在待持久环回捞
 
 - 用户已调整次序：暂停 §705 的 H854 constructor 位点，把 H854 用作独立 USB 单变量轮。基线仍为八核/HID/首帧配置；NativeMetal、NativeMobileDisplay、NativeHidInput 未改，H853 的 observer/gpu addon 与 trust cache 直接复用且 SHA-256 逐字节相同。
