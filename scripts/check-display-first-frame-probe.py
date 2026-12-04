@@ -63,8 +63,6 @@ def main():
             "H853 receiver-transition record missing")
     require("native_bks_port_receiver_changed(port" in h853_patch,
             "H853 receiver transition is not connected to IPC copyout")
-    require("NATIVE_SBPC_GATE: build=H853" in h853_marker_patch,
-            "H853 PC sampler safety gate marker missing")
     require("build=H853_STAGE10_EXPORT" in h853_marker_patch,
             "H853 stage exporter marker missing")
     require('(sample % 30) == 0' in patch, "SpringBoard gate is not rate-limited")

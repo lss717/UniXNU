@@ -19,7 +19,7 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
  {
  	uint64_t value = (uint64_t)(uintptr_t)port;
  
-@@ -13216,6 +13218,9 @@
+@@ -13216,6 +13218,10 @@
  		uint64_t expected = 0;
  		if (__atomic_compare_exchange_n(&native_bks_held_ports[i], &expected,
  		    value, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
@@ -30,7 +30,7 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
  			return;
  		}
  		if (expected == value) {
-@@ -13227,6 +13232,61 @@
+@@ -13227,6 +13232,84 @@
  	ip_release(port);
  }
  
@@ -134,7 +134,7 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
  		    event->id == NATIVE_BKS_MSG_ID ||
  		    (focus_id && event->id == focus_id) ||
  		    (springboard > 0 && responder > 0 &&
-@@ -13451,6 +13522,15 @@
+@@ -13451,6 +13532,17 @@
  			continue;
  		}
  		absolutetime_to_nanoseconds(event->event_time, &event_ns);
@@ -155,13 +155,13 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
 diff --git a/osfmk/ipc/ipc_right.c b/osfmk/ipc/ipc_right.c
 --- a/osfmk/ipc/ipc_right.c
 +++ b/osfmk/ipc/ipc_right.c
-@@ -92,6 +92,7 @@
+@@ -92,4 +92,5 @@
  extern struct proc *current_proc(void);
  extern int csproc_hardened_runtime(struct proc* p);
 +extern void native_bks_port_receiver_changed(ipc_port_t, int);
  
  extern void * XNU_PTRAUTH_SIGNED_PTR("initproc") initproc;
-@@ -3021,6 +3022,8 @@
+@@ -3021,5 +3022,7 @@
  		/* port transitions to IN-SPACE state */
  		port->ip_receiver_name = name;
  		port->ip_receiver = space;
