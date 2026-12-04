@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "scripts/build-h436-springboard-bundle.py"
+OBSERVER_SOURCE = ROOT / "drivers/NativeMetal/SpringBoardSceneObserver.mm"
 
 
 def require(condition, message):
@@ -33,8 +34,8 @@ def main():
         '("xpc/lsd.real"',
         '("lib/LsdRecoveryAsync.dylib"',
         '"/System/Library/xpc/lsdwrap"',
-        'b"build=H851"',
-        'b"event=h851_observer_image_enter"',
+        'b"build=H852"',
+        'b"event=h852_observer_image_enter"',
         'b"h587_activity_center_service_skip"',
         'b"h588_folder_name_localization_bypass"',
         'b"h589_default_widget_intent_skip"',
@@ -127,6 +128,24 @@ def main():
     require("fastboot" not in text, "build script must not touch the device")
     require("partition" not in text, "build script must not touch a partition")
     require('"/bin/sh"' not in text, "H436 must not use a shell trampoline")
+
+    observer = OBSERVER_SOURCE.read_text(encoding="utf-8")
+    start = observer.index("static void trace_springboard_application_did_finish")
+    end = observer.index("static id trace_springboard_complete_startup", start)
+    did_finish = observer[start:end]
+    sequence = (
+        "h848_stage_mark(kH848DidFinishEnter)",
+        "h848_stage_mark(kH852CalibrationEnter)",
+        "h685_f_sync_calibration();",
+        "h848_stage_mark(kH852CalibrationReturn)",
+        "h848_stage_mark(kH852OriginalDidFinishEnter)",
+        "gSpringBoardApplicationDidFinishLaunching",
+        "h848_stage_mark(kH852OriginalDidFinishReturn)",
+        "h848_stage_mark(kH848DidFinishReturn)",
+    )
+    positions = [did_finish.index(item) for item in sequence]
+    require(positions == sorted(positions),
+            "H852 didFinish stage markers are not in the required order")
     print("H436 SpringBoard bundle wrapper packaging gate: PASS")
 
 

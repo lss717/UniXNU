@@ -10,7 +10,7 @@
 +		    PE_parse_boot_argn("native-sbpc", &native_sb_pc_arg,
 +		    sizeof native_sb_pc_arg);
 +		native_sb_pc_gate = native_sb_pc_found && native_sb_pc_arg == 1;
-+		printf("NATIVE_SBPC_GATE: build=H851 enabled=%d arg=%d "
++		printf("NATIVE_SBPC_GATE: build=H852 enabled=%d arg=%d "
 +		    "reason=lifecycle-unproven\n", native_sb_pc_gate,
 +		    native_sb_pc_found);
 +	}
