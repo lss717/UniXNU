@@ -273,6 +273,14 @@ extern "C" volatile uint32_t native_usb_status_connected;
 extern "C" volatile uint32_t native_usb_status_active;
 extern "C" volatile uint32_t native_usb_status_fault;
 extern "C" volatile uint32_t native_usb_status_state;
+extern "C" volatile uint32_t native_usb_recovery_stage;
+extern "C" volatile uint32_t native_usb_recovery_attempt;
+extern "C" volatile uint32_t native_usb_recovery_total;
+extern "C" volatile uint32_t native_usb_recovery_failures;
+extern "C" volatile uint32_t native_usb_recovery_generation;
+extern "C" volatile uint32_t native_usb_recovery_gctl;
+extern "C" volatile uint32_t native_usb_recovery_dsts;
+extern "C" volatile uint32_t native_usb_recovery_dctl;
 extern "C" volatile uint32_t native_usb_status_tx_completions;
 extern "C" volatile uint64_t native_usb_status_tx_bytes;
 extern "C" volatile uint64_t native_usb_status_last_complete_ticks;
@@ -2012,11 +2020,17 @@ h103UsbDiskSinkTick (void)
     gH103UsbLastStatusLogTicks = now;
     IOLog ("NATIVE_USB_STATUS: paused=%u reason=%u started=%u connected=%u "
            "active=%u fault=%u completions=%u bytes=%llu age_ms=%llu "
-           "transitions=%u\n", (unsigned) gH103DiskPaused,
+           "transitions=%u state_raw=%08x rec_stage=%u rec_attempt=%u "
+           "rec_total=%u rec_fail=%u rec_gen=%u gctl=%08x dsts=%08x "
+           "dctl=%08x\n", (unsigned) gH103DiskPaused,
            gH103DiskPauseReason, started, connected, active, fault,
            completions, (unsigned long long) bytes,
            (unsigned long long) (last ? (now - last) / 19200ULL : 0ULL),
-           gH103UsbPauseTransitions);
+           gH103UsbPauseTransitions, state,
+           native_usb_recovery_stage, native_usb_recovery_attempt,
+           native_usb_recovery_total, native_usb_recovery_failures,
+           native_usb_recovery_generation, native_usb_recovery_gctl,
+           native_usb_recovery_dsts, native_usb_recovery_dctl);
   }
 }
 

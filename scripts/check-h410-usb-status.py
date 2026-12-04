@@ -72,6 +72,8 @@ def check_core_refresh_and_gate():
     assert 'H410_USB_PAUSE_MIN_COMPLETIONS 8U' in src
     assert 'native_usb_status_state' in src
     assert '__atomic_load_n (&native_usb_status_state' in src
+    assert 'native_usb_recovery_stage' in src
+    assert 'state_raw=%08x' in src
     # The three disk-sink entry points are gated.
     assert src.count('__atomic_load_n (&gH103DiskPaused, __ATOMIC_ACQUIRE)') >= 3
     # The USB cell is repainted from the heartbeat thread.
@@ -111,8 +113,9 @@ def check_h854_usb_recovery():
     assert 'pollWhileFaulted()' in src
     assert 'if (fault) pollWhileFaulted();' in src
     assert 'state=rearm-suppressed' in src
+    assert 'publishRecoveryTrace' in src
     assert 'while (!fault)' not in src
-    assert 'build=H410 cdc-acm H855_USB_RECOVERY' in src
+    assert 'build=H410 cdc-acm H856_USB_RECOVERY' in src
 
     init = src.index('initializeController(bool recovery')
     halt = src.index('write(kDctl, read(kDctl) & ~kDctlRunStop)', init)
@@ -129,7 +132,7 @@ def main():
     check_core_refresh_and_gate()
     check_usb_producer_not_gated()
     check_h854_usb_recovery()
-    print('H410 status/producer separation and H855 bounded USB recovery: PASS')
+    print('H410 status/producer separation and H856 bounded USB recovery diagnostics: PASS')
 
 
 if __name__ == '__main__':
