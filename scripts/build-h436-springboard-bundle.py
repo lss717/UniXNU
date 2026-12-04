@@ -3,7 +3,7 @@
 
 Usage:
   build-h436-springboard-bundle.py LAUNCHD-CACHE.plist SPRINGBOARD OUTPUT [LSD]
-      [--backboardd-source BACKBOARDD]
+      [--backboardd-source BACKBOARDD] [--backboard-observer-source DYLIB]
 
 The input is /System/Library/xpc/launchd.plist, the binary job cache consumed by
 launchd_cache_loader. The cached job keeps its original standard executable
@@ -75,6 +75,20 @@ def compact_signed_bundle(path: Path, identifier: str,
     return match.group(1)
 
 
+def signed_bundle_cdhash(path: Path) -> str:
+    subprocess.run(["codesign", "--verify", "--strict", str(path)], check=True)
+    detail = subprocess.run(
+        ["codesign", "--display", "--verbose=4", str(path)],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stderr
+    match = re.search(r"^CDHash=([a-f0-9]{40})$", detail, re.MULTILINE)
+    if not match:
+        raise SystemExit("No CDHash in codesign output for " + str(path))
+    return match.group(1)
+
+
 def require_binary_markers(path: Path, markers: tuple[bytes, ...]) -> None:
     data = path.read_bytes()
     for marker in markers:
@@ -87,11 +101,18 @@ def require_binary_markers(path: Path, markers: tuple[bytes, ...]) -> None:
 def main() -> int:
     args = list(sys.argv[1:])
     backboardd_source = None
+    backboard_observer_source = None
     if "--backboardd-source" in args:
         at = args.index("--backboardd-source")
         if at + 1 >= len(args):
             raise SystemExit("--backboardd-source takes a path")
         backboardd_source = Path(args[at + 1]).resolve()
+        del args[at:at + 2]
+    if "--backboard-observer-source" in args:
+        at = args.index("--backboard-observer-source")
+        if at + 1 >= len(args):
+            raise SystemExit("--backboard-observer-source takes a path")
+        backboard_observer_source = Path(args[at + 1]).resolve()
         del args[at:at + 2]
     if len(args) not in (3, 4):
         raise SystemExit(__doc__)
@@ -109,6 +130,8 @@ def main() -> int:
         guarded_paths["lsd source"] = lsd_source
     if backboardd_source is not None:
         guarded_paths["backboardd source"] = backboardd_source
+    if backboard_observer_source is not None:
+        guarded_paths["backboard observer source"] = backboard_observer_source
     for label, path in guarded_paths.items():
         try:
             path.relative_to(out_root)
@@ -271,14 +294,25 @@ def main() -> int:
         OBSERVER, "org.blu-sharky.SpringBoardSceneObserver"
     )
 
-    subprocess.run(
-        [*common, "-std=c++17", "-fno-exceptions", "-fno-rtti",
-         "-dynamiclib", "-Wl,-undefined,dynamic_lookup",
-         str(ROOT / "drivers/NativeMetal/BackBoardServiceObserver.cpp"),
-         "-o", str(BACKBOARD_OBSERVER)],
-        check=True,
-    )
-    subprocess.run(["strip", "-x", str(BACKBOARD_OBSERVER)], check=True)
+    if backboard_observer_source is None:
+        subprocess.run(
+            [*common, "-std=c++17", "-fno-exceptions", "-fno-rtti",
+             "-dynamiclib", "-Wl,-undefined,dynamic_lookup",
+             str(ROOT / "drivers/NativeMetal/BackBoardServiceObserver.cpp"),
+             "-o", str(BACKBOARD_OBSERVER)],
+            check=True,
+        )
+        subprocess.run(["strip", "-x", str(BACKBOARD_OBSERVER)], check=True)
+    else:
+        expected_sha256 = "46eb5af56ca2827620ea8768259db81f14c7f16ba74e16035360beb6bfa7bf02"
+        actual_sha256 = hashlib.sha256(
+            backboard_observer_source.read_bytes()
+        ).hexdigest()
+        if actual_sha256 != expected_sha256:
+            raise SystemExit(
+                f"backboard observer SHA-256 {actual_sha256} does not match H859 {expected_sha256}"
+            )
+        shutil.copyfile(backboard_observer_source, BACKBOARD_OBSERVER)
     require_binary_markers(
         BACKBOARD_OBSERVER,
         (
@@ -292,9 +326,16 @@ def main() -> int:
             b"demux_return",
         ),
     )
-    backboard_observer_cdhash = compact_signed_bundle(
-        BACKBOARD_OBSERVER, "org.blu-sharky.BackBoardServiceObserver"
+    backboard_observer_cdhash = (
+        compact_signed_bundle(
+            BACKBOARD_OBSERVER, "org.blu-sharky.BackBoardServiceObserver"
+        )
+        if backboard_observer_source is None
+        else signed_bundle_cdhash(BACKBOARD_OBSERVER)
     )
+    if backboard_observer_source is not None and backboard_observer_cdhash != \
+            "246bd257f78b69ce2d1358c706ff272349473f2a":
+        raise SystemExit("prebuilt H859 backboard observer CDHash changed")
 
     backboardd_report = None
     if backboardd_source is not None:
