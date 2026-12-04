@@ -3,7 +3,8 @@
 
 Usage:
   build-h436-springboard-bundle.py LAUNCHD-CACHE.plist SPRINGBOARD OUTPUT [LSD]
-      [--backboardd-source BACKBOARDD] [--backboard-observer-source DYLIB]
+      [--springboard-observer-source DYLIB] [--backboardd-source BACKBOARDD]
+      [--backboard-observer-source DYLIB]
 
 The input is /System/Library/xpc/launchd.plist, the binary job cache consumed by
 launchd_cache_loader. The cached job keeps its original standard executable
@@ -102,6 +103,13 @@ def main() -> int:
     args = list(sys.argv[1:])
     backboardd_source = None
     backboard_observer_source = None
+    springboard_observer_source = None
+    if "--springboard-observer-source" in args:
+        at = args.index("--springboard-observer-source")
+        if at + 1 >= len(args):
+            raise SystemExit("--springboard-observer-source takes a path")
+        springboard_observer_source = Path(args[at + 1]).resolve()
+        del args[at:at + 2]
     if "--backboardd-source" in args:
         at = args.index("--backboardd-source")
         if at + 1 >= len(args):
@@ -132,6 +140,8 @@ def main() -> int:
         guarded_paths["backboardd source"] = backboardd_source
     if backboard_observer_source is not None:
         guarded_paths["backboard observer source"] = backboard_observer_source
+    if springboard_observer_source is not None:
+        guarded_paths["springboard observer source"] = springboard_observer_source
     for label, path in guarded_paths.items():
         try:
             path.relative_to(out_root)
@@ -179,19 +189,30 @@ def main() -> int:
     }, fmt=plistlib.FMT_XML))
     trace_cdhash = compact_signed_bundle(BUNDLE, "org.blu-sharky.A540Trace")
 
-    subprocess.run(
-        [*common, "-std=c++17", "-fobjc-arc", "-fblocks", "-dynamiclib",
-         "-Wl,-undefined,dynamic_lookup",
-         "-framework", "Foundation", "-framework", "IOKit",
-         "-framework", "CoreGraphics",
-         "-I", str(ROOT / "drivers/NativeAdreno"),
-         str(ROOT / "drivers/NativeMetal/SpringBoardSceneObserver.mm"),
-         str(ROOT / "drivers/NativeMetal/SpringBoardCCSBypass.mm"),
-         str(ROOT / "drivers/NativeMetal/SpringBoardLSWorkspaceObserverBypass.mm"),
-         "-o", str(OBSERVER)],
-        check=True,
-    )
-    subprocess.run(["strip", "-x", str(OBSERVER)], check=True)
+    if springboard_observer_source is None:
+        subprocess.run(
+            [*common, "-std=c++17", "-fobjc-arc", "-fblocks", "-dynamiclib",
+             "-Wl,-undefined,dynamic_lookup",
+             "-framework", "Foundation", "-framework", "IOKit",
+             "-framework", "CoreGraphics",
+             "-I", str(ROOT / "drivers/NativeAdreno"),
+             str(ROOT / "drivers/NativeMetal/SpringBoardSceneObserver.mm"),
+             str(ROOT / "drivers/NativeMetal/SpringBoardCCSBypass.mm"),
+             str(ROOT / "drivers/NativeMetal/SpringBoardLSWorkspaceObserverBypass.mm"),
+             "-o", str(OBSERVER)],
+            check=True,
+        )
+        subprocess.run(["strip", "-x", str(OBSERVER)], check=True)
+    else:
+        expected_sha256 = "f873a533655d5399796c90dc636a52bb091918e6e20eace7c950e2711beeb614"
+        actual_sha256 = hashlib.sha256(
+            springboard_observer_source.read_bytes()
+        ).hexdigest()
+        if actual_sha256 != expected_sha256:
+            raise SystemExit(
+                f"springboard observer SHA-256 {actual_sha256} does not match H859 {expected_sha256}"
+            )
+        shutil.copyfile(springboard_observer_source, OBSERVER)
     require_binary_markers(
         OBSERVER,
         (
@@ -290,9 +311,14 @@ def main() -> int:
             b"h572_observer_alive sample=",
         ),
     )
-    observer_cdhash = compact_signed_bundle(
-        OBSERVER, "org.blu-sharky.SpringBoardSceneObserver"
+    observer_cdhash = (
+        compact_signed_bundle(OBSERVER, "org.blu-sharky.SpringBoardSceneObserver")
+        if springboard_observer_source is None
+        else signed_bundle_cdhash(OBSERVER)
     )
+    if springboard_observer_source is not None and observer_cdhash != \
+            "fbf2ef5c779a8de5463decbf3d8f4bb939fad2a6":
+        raise SystemExit("prebuilt H859 SpringBoard observer CDHash changed")
 
     if backboard_observer_source is None:
         subprocess.run(
