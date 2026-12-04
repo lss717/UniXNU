@@ -1,0 +1,65 @@
+{
+  "build": "H848_SPRINGBOARD_STAGE_MAP",
+  "date": "2026-12-04",
+  "source": {
+    "unixnu": "194bd30315ba009414e7c634322522388a692333",
+    "unixnu_cheeseburger": "582cc63efb86645e4a4c2c0230ec3d28f2328ab2",
+    "native_metal": "c6fddb75176609e0f99cf6f85c34b559cb6cbb3f"
+  },
+  "changes": {
+    "observer": "A SpringBoard worker publishes a persistent thread-name bitmap for UIApplication _run, applicationDidFinishLaunching enter/return, completeStartupAfterMainSceneConnect enter/return, BKSSystemShellService activate enter/return, and remoteTarget nil/non-null.",
+    "kernel_sampler": "A dedicated 60-second kernel worker scans only the SpringBoard process and exports NATIVE_H848_STAGE from the worker thread name.",
+    "gate": "TOUCH19, NativeHidInput, IOHIDEventDriver, IOHIDFamily, CheeseburgerUsb, H847 header-offset and H848 stage markers are required; the 18-segment digest and Data UUID are checked."
+  },
+  "artifacts": {
+    "kernel_sha256": "7c679c68e84080cde9a5cd2659247954b88dfecc230793155366edf18e4d9ed6",
+    "kernel_bytes": 52801536,
+    "kernel_segments_sha256": "658b01a2d20ea4aab7cedea87fc811fdc8df13797602e3579fc849efc6a7f7e0",
+    "payload_sha256": "42e1ca21cf48a61a257c3d11d4205fb63b33b418cc9794941e698fd5989c3a6d",
+    "payload_bytes": 79691776,
+    "boot_sha256": "11187a8952f7d67f55c117c196330b653454f514caf63acf4dbd106673f7ef19",
+    "boot_bytes": 81270784,
+    "observer_sha256": "5bdd820c68efea801b79fecbcf46ca4efad4b18a28b1a29bc59b375c2e2ffc50",
+    "observer_cdhash": "ef2a4f8753589f058b2e8937a6e50586e016fec8",
+    "gpu_addon_sha256": "6d3381856e3cbf44a6495d2da6a2347b30972ca209749e3b49122fd99394eac8",
+    "trust_cache_sha256": "b37184a0f1cdec24f0cca89503c1198813bfc26f2a0812a434baf7ca09e22028"
+  },
+  "static_checks": {
+    "segments_match": true,
+    "markers_match": true,
+    "proper_data_uuid_once": true,
+    "payload_kernel_once_at_0x193c00": true,
+    "payload_hash_matches_report": true,
+    "boot_hash_matches_report": true,
+    "boot_payload_matches": true,
+    "boot_payload_independently_extracted_byte_equal": true,
+    "boot_problems_empty": true,
+    "kernel_args_bytes": 996,
+    "segments": 18
+  },
+  "device_test": {
+    "serial": "16149951",
+    "preflight": "Exactly one authorized Android device, boot_completed=1; Fastboot and CDC were absent; no old capture or decoder PID remained.",
+    "preparatory_fastboot": "At 12:21:54 a preliminary transfer command was interrupted by PowerShell 5 after the Sending OKAY stderr record. No Booting record or CDC appeared and the device returned to Android. It is not counted as a usable kernel test.",
+    "fastboot_attempts_that_returned_Booting_OK": 1,
+    "fastboot_started": "2026-12-04T12:23:52.714+08:00",
+    "fastboot_boot_returned_ok": "2026-12-04T12:24:04.948+08:00",
+    "fastboot_log": "Sending OKAY; Booting OKAY; exit_code=0; elapsed_ms=12224",
+    "cdc_observed": false,
+    "raw_capture_started": false,
+    "springboard_stage_rows": 0,
+    "bks_5b9173_rows": 0,
+    "first_frame": false,
+    "returned_to_android_by": "2026-12-04T12:26:32+08:00",
+    "final_device": {
+      "serial": "16149951",
+      "adb_count": 1,
+      "boot_completed": "1",
+      "fastboot_count": 0,
+      "cdc_count": 0,
+      "edl_count": 0
+    }
+  },
+  "conclusion": "H848 did not reach the CDC observation boundary. The absence of SpringBoard stage rows and 0x5b9173 is a coverage gap and is not evidence of a BKS regression. The image passed artifact and layout gates, but the one observable boot returned to Android before capture. No flash, erase, format or partition write was performed.",
+  "next_minimal_check": "Keep the one-run result as an early-boot failure. The next candidate should first restore H847's proven boot baseline while retaining only the observer-side stage symbols that can be observed through an already working export path, or independently isolate the new 60-second kernel sampling worker before any further BKS interpretation."
+}
