@@ -272,6 +272,7 @@ extern "C" volatile uint32_t native_usb_status_started;
 extern "C" volatile uint32_t native_usb_status_connected;
 extern "C" volatile uint32_t native_usb_status_active;
 extern "C" volatile uint32_t native_usb_status_fault;
+extern "C" volatile uint32_t native_usb_status_state;
 extern "C" volatile uint32_t native_usb_status_tx_completions;
 extern "C" volatile uint64_t native_usb_status_tx_bytes;
 extern "C" volatile uint64_t native_usb_status_last_complete_ticks;
@@ -1949,10 +1950,12 @@ h103FlushNow (void)
 static void
 h103UsbDiskSinkTick (void)
 {
-  const uint32_t started = native_usb_status_started;
-  const uint32_t connected = native_usb_status_connected;
-  const uint32_t active = native_usb_status_active;
-  const uint32_t fault = native_usb_status_fault;
+  const uint32_t state = __atomic_load_n (&native_usb_status_state,
+      __ATOMIC_ACQUIRE);
+  const uint32_t started = (state >> 0) & 1U;
+  const uint32_t connected = (state >> 1) & 1U;
+  const uint32_t active = (state >> 2) & 1U;
+  const uint32_t fault = (state >> 3) & 1U;
   const uint32_t completions = native_usb_status_tx_completions;
   const uint64_t last = native_usb_status_last_complete_ticks;
   const uint64_t bytes = native_usb_status_tx_bytes;

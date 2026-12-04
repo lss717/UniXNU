@@ -70,6 +70,8 @@ def check_core_refresh_and_gate():
     assert '2000ULL * 19200000ULL / 1000ULL' in src      # pause debounce
     assert '1500ULL * 19200000ULL / 1000ULL' in src      # resume debounce
     assert 'H410_USB_PAUSE_MIN_COMPLETIONS 8U' in src
+    assert 'native_usb_status_state' in src
+    assert '__atomic_load_n (&native_usb_status_state' in src
     # The three disk-sink entry points are gated.
     assert src.count('__atomic_load_n (&gH103DiskPaused, __ATOMIC_ACQUIRE)') >= 3
     # The USB cell is repainted from the heartbeat thread.
@@ -102,15 +104,19 @@ def check_h854_usb_recovery():
     assert 'NATIVE_USB_RECOVERY: state=success' in src
     assert 'NATIVE_USB_RECOVERY: state=terminal' in src
     assert 'NATIVE_USB_RECOVERY: state=rearmed' in src
+    assert 'kGctlCoreSoftReset = 1U << 11' in src
+    assert 'state=core-reset-ok' in src
+    assert 'state=runstop-stuck' in src
+    assert 'native_usb_status_state' in src
     assert 'pollWhileFaulted()' in src
     assert 'if (fault) pollWhileFaulted();' in src
     assert 'state=rearm-suppressed' in src
     assert 'while (!fault)' not in src
-    assert 'build=H410 cdc-acm H854_USB_RECOVERY' in src
+    assert 'build=H410 cdc-acm H855_USB_RECOVERY' in src
 
     init = src.index('initializeController(bool recovery')
     halt = src.index('write(kDctl, read(kDctl) & ~kDctlRunStop)', init)
-    reset = src.index('write(kDctl, kDctlCsftrst)', halt)
+    reset = src.index('write(kGctl, stopGctl | kGctlCoreSoftReset)', halt)
     clear = src.index('bzero(dma, kDmaBytes)', reset)
     configure = src.index('if (!configureEp0() || !armSetup())', clear)
     run = src.index('write(kDctl, read(kDctl) | kDctlRunStop)', configure)
@@ -123,7 +129,7 @@ def main():
     check_core_refresh_and_gate()
     check_usb_producer_not_gated()
     check_h854_usb_recovery()
-    print('H410 status/producer separation and H854 bounded USB recovery: PASS')
+    print('H410 status/producer separation and H855 bounded USB recovery: PASS')
 
 
 if __name__ == '__main__':
