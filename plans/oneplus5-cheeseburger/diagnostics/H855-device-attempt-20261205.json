@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "campaign": "H855",
+  "date": "2026-12-05",
+  "result": "one temporary boot completed; the host saw CDC only briefly and captured zero bytes; after physical restart the device did not enumerate, so the device-side core-reset result is unverified",
+  "source": {
+    "unixnu_build_commit": "249ce876aca402ee31288d9ec289def875bd9a01",
+    "cheeseburger_build_commit": "cbfdc5f3016dd1f77fe17ba1ed1c352ff5ccbffd",
+    "core_reset_implementation_commit": "69e084eefd15a04ccdbeffb5a096bc20e1b29c1c"
+  },
+  "change_under_test": {
+    "single_variable": "escalate a failed DSTS.DEVCTRLHLT wait to GCTL.CORESOFTRESET when DCTL.RUN_STOP is clear; wait for reset self-clear before DMA/TRB reconstruction",
+    "status_change": "publish started/connected/active/fault through one release-ordered snapshot",
+    "unchanged_baseline": ["eight CPUs", "NativeHidInput", "IOHIDEventDriver", "TOUCH19", "owner Data UUID", "payload and FAT gates"]
+  },
+  "artifact": {
+    "kernel_bytes": 52834304,
+    "kernel_sha256": "83580bace503ed726e4d6b88ef9da18e9de78bacc2c39900f4d89e77f145a097",
+    "payload_bytes": 79691776,
+    "payload_sha256": "9089294d5f7568d13f7f6ded7d216570160ee70346f54e12df43b2b13a9e3c80",
+    "boot_bytes": 81270784,
+    "boot_sha256": "d4151c019f32ab5b1c17006d06ea2d4e82ebcb9c86aff05aaf128cf7041adc56",
+    "kernel_roundtrip_equal": true,
+    "boot_ramdisk_roundtrip_equal": true,
+    "boot_no_trailing_bytes": true,
+    "required_markers": {
+      "H855_USB_RECOVERY": 1,
+      "CheeseburgerUsb": 4,
+      "NativeHidInput": 42,
+      "IOHIDEventDriver": 12,
+      "TOUCH19": 4
+    },
+    "owner_data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "fat_offset": "0x192c00",
+    "fat_residue": "0xc00"
+  },
+  "boot_attempt": {
+    "count": 1,
+    "identity": "16149951",
+    "started_at": "2026-12-05T01:58:16+08:00",
+    "completed_at": "2026-12-05T01:58:28.1155893+08:00",
+    "elapsed_ms": 12099,
+    "rc": 0,
+    "output": "Sending OKAY / Booting OKAY / Finished",
+    "boot_sha256_verified_before_send": true
+  },
+  "host_capture": {
+    "cdc_seen_at": "2026-12-05T01:59:39.603+08:00",
+    "port": "COM8",
+    "pnp_instance": "USB\\VID_1209&PID_0001\\OP5CDCH408",
+    "capture_started_at": "2026-12-05T01:59:39.650+08:00",
+    "open_begin_at": "2026-12-05T01:59:40.2541033+08:00",
+    "first_open_failed_at": "2026-12-05T01:59:40.6078561+08:00",
+    "first_open_error": "device is not functioning",
+    "final_retry_at": "2026-12-05T02:01:41.2016430+08:00",
+    "final_retry_error": "Could not find file 'COM8'",
+    "attempts": 25,
+    "raw_bytes": 0,
+    "frames": 0,
+    "uxc1_sent": false,
+    "evidence_directory": "display-first-frame/logs/h855-core-reset/device"
+  },
+  "post_restart_check": {
+    "notes": "user reported a physical restart after the boot attempt",
+    "wait_windows_seconds": [90, 120],
+    "pnp_arrivals_observed": 0,
+    "adb_count": 0,
+    "fastboot_count": 0,
+    "cdc_count": 0,
+    "edl_count": 0,
+    "target_identity_present": false,
+    "capture_or_com_owner_present": false
+  },
+  "persistent_ring": null,
+  "verified": [
+    "exactly one temporary fastboot boot was sent",
+    "the boot image and embedded payload/kernel passed the existing artifact gates",
+    "Windows briefly enumerated the H855 CDC interface",
+    "no capture bytes or UXC1 were produced"
+  ],
+  "not_verified": [
+    "GCTL.CORESOFTRESET self-cleared or timed out",
+    "controller reinitialized and published controller-ready",
+    "CDC reception resumed",
+    "NATIVE_USB_STATUS terminal fields are coherent in the running kernel",
+    "physical unplug/replug recovery",
+    "H855 device-side result"
+  ],
+  "device_final_observed": {
+    "adb_count": 0,
+    "fastboot_count": 0,
+    "cdc_present": false,
+    "edl_present": false,
+    "status": "not enumerable"
+  },
+  "next_step": "Restore and reconnect the phone, verify the unique 16149951 in Android or TWRP, then read only the tail 32 MiB of userdata_ios and select the H855 boot/build marker. Do not repeat fastboot boot for this result."
+}

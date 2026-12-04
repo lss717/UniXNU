@@ -33658,6 +33658,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 708 (2026-12-05): H855 已执行唯一一次临时启动；主机只短暂看到 CDC，重启后仍无法枚举，核心复位结果待持久环判定
+
+- H855 只把 H854 的失败停机台阶扩展为 `GCTL.CORESOFTRESET`，并统一发布 `started/connected/active/fault` 原子状态快照；八核/HID/UUID/布局门禁未变。最终 kernel/payload/boot 分别为 `83580bace503ed726e4d6b88ef9da18e9de78bacc2c39900f4d89e77f145a097`、`9089294d5f7568d13f7f6ded7d216570160ee70346f54e12df43b2b13a9e3c80`、`d4151c019f32ab5b1c17006d06ea2d4e82ebcb9c86aff05aaf128cf7041adc56`，启动前复核一致。
+- 本轮对唯一 Fastboot `16149951` 只执行一次 `fastboot boot`。`01:58:28.115` 返回 RC=0，`Sending/Booting/Finished` 完整，`12.099 s`；没有 flash、erase、format、分区写或清环。
+- Windows 于 `01:59:39.603` 首次枚举 `USB\VID_1209&PID_0001\OP5CDCH408`，single-owner capture 在 47 ms 后启动。`01:59:40.607` 首次 COM8 `Open` 返回“连到系统上的设备没有发挥作用”；PnP 随后消失，事件驱动重试到 `02:01:41.201` 仍只得到 `Could not find file 'COM8'`。raw bytes、frames、UXC1 均为 0，因此主机侧没有到达任何可直接检查恢复状态的字节。
+- 用户随后物理重启，但本机连续两次 USB/PnP 到场等待（合计 210 s）均超时；复查仍为 ADB=0、Fastboot=0、CDC/9008=0，目标 VID/PID/`16149951` 均不出现，也没有遗留 capture/COM owner。故当前设备处于不可枚举状态，不能据此认定 `CORESOFTRESET` 成功或失败，也没有新的持久环可判读。
+- 现有唯一有效结论仍是 H854：EP3 completion 与 TRB HWO 矛盾后，`DCTL.RUN_STOP` 清零但 `DSTS.DEVCTRLHLT` 不自置，三次安全终止。H855 的待验证判据保持为 `halt-timeout → core-reset-ok/core-reset-timeout → controller-ready → success/terminal`；只有取得本轮 boot 标记对应的持久环后才能下结论。
+- 下一动作是物理恢复并重新确认唯一设备：Android/TWRP 可读时只取 `userdata_ios` 尾 32 MiB，按 H855 boot/build marker 筛选；离线时停止，不再次 boot。证据目录 `display-first-frame/logs/h855-core-reset/`，机器摘要将记录在 `plans/oneplus5-cheeseburger/diagnostics/H855-device-attempt-20261205.json`。
+
 ## 707 (2026-12-05): H854 持久环确认识别成功、停机判据失败；三次恢复均在 DEVCTRLHLT 超时后安全终止
 
 - 用户物理重启后设备回到唯一 TWRP `16149951`。使用既有 `h103-log-pull.py --slots 247` 只读拉取 `userdata_ios` 尾 32 MiB，未清日志、未写分区；环窗 SHA-256 `52bc5efcb936b946f16e9f0813acf95dbd55724fe0d3f887302f52db6de25f36`，解码 SHA-256 `7be31ca566397759d7cae9d33f9f992258bfabfe295f78f2071d5eb5b319eae5`，覆盖 `44.100224–912.082153 s`。`NATIVE_BUILD: H635 boot=3288b92e`、USB boot `7255b537` 和 `H854_USB_RECOVERY` 共同固定本轮归属。
