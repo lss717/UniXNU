@@ -1,0 +1,94 @@
+{
+  "build": "H846_XPC_FORMAT_DIAG",
+  "date": "2026-12-04T10:00:04+08:00",
+  "source": {
+    "unixnu_commit": "9531360681bb05ca576aa3b3f5c98b36bc503591",
+    "cheeseburger_commit": "a34b4d38118d184c01a47e85369c14574aec967f"
+  },
+  "artifacts": {
+    "kernel_sha256": "1661673c9e5ee388f4bb7200eb5ce187adf108a252180a861d592f36cc685583",
+    "payload_sha256": "00a238531ea1fe914b954eab9277d05fb71b16343cf35ab9e1e2fe75a1121413",
+    "boot_sha256": "056d0bf07129a865db46a60895c2f1f2362f18bfc29184932f5441d8aaacd514"
+  },
+  "device": {
+    "serial": "16149951",
+    "boot_method": "fastboot boot",
+    "boot_count": 1,
+    "final_state": "Android",
+    "boot_completed": "1",
+    "fastboot_count": 0,
+    "cdc_count": 0
+  },
+  "capture": {
+    "raw_path": "display-first-frame/logs/h846-xpc-format-run/live.raw.bin",
+    "decoded_path": "display-first-frame/logs/h846-xpc-format-run/live.decoded.txt",
+    "raw_sha256": "2d1e77b3bb7f595df77edf18b3d5e37ed0f5c825813d94b01d497651b703b425",
+    "decoded_sha256": "0d2feb33843c44363a30b8e52b0549b2f0666f1f58cd13ec92bf24cec5e3ba7e",
+    "frames": 4786,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "first_device_time_s": 176.767223,
+    "last_device_time_s": 578.731396,
+    "early_gap_s": 176.767223,
+    "early_gap_reason": "COM8 was visible before the first capture handle succeeded; CreateFile returned error 2 and the retry capture started later"
+  },
+  "observed_message": {
+    "decoded_lines": [2322, 2325],
+    "id": "0x400000cf",
+    "kind": "S/Q",
+    "from_pid": 27,
+    "to_pid": 1,
+    "bits": "0x111211",
+    "size": 224,
+    "sender_tid": 334,
+    "send_time_ns": 382034621093,
+    "queue_time_ns": 382034671041,
+    "xpc_offset": 24,
+    "xpc_magic": "0x1d03",
+    "xpc_version": 1073742031,
+    "xpc_tag": "0x0",
+    "xpc_dictionary_length": 0,
+    "name_status": "M",
+    "decoded_name": null
+  },
+  "reply_timeline": {
+    "decoded_lines": [2324, 2327],
+    "reply_id": "0x20000000",
+    "reply_sender_pid": 1,
+    "reply_sender_tid": 499,
+    "send_time_ns": 382035120104,
+    "direct_delivery_time_ns": 382035123489,
+    "delivery_receiver_tid": 334,
+    "request_to_reply_send_ns": 499011,
+    "reply_send_to_delivery_ns": 3385,
+    "request_to_delivery_ns": 502396
+  },
+  "stack": [
+    {
+      "decoded_lines": [2212, 2213, 2214, 2215, 2216, 2217, 2218, 2219, 2220, 2221, 2222, 2223, 2224, 2225, 2226, 2227, 2228, 2229, 2230, 2231, 2232, 2233, 2234, 2235, 2236, 2237],
+      "addresses": ["libsystem_kernel.dylib mach_msg2_trap + 8", "libsystem_kernel.dylib mach_msg2_internal + 76"],
+      "meaning": "SpringBoard tid 334 was in the synchronous Mach receive/wait path at the first trigger"
+    },
+    {
+      "decoded_lines": [2329, 2330, 2331, 2332, 2333, 2334, 2336, 2337, 2338, 2339, 2341, 2342, 2343, 2344],
+      "addresses": [
+        "CoreFoundation CF_IS_OBJC + 20",
+        "CoreFoundation CFStringGetLength + 128",
+        "CoreFoundation CFStringFindWithOptionsAndLocale + 84",
+        "Foundation normalizedPath + 32",
+        "Foundation -[NSBundle initWithPath:] + 56",
+        "Foundation +[NSBundle mainBundle] + 136",
+        "GameController +[GCFrameworkInitialization listenForObservers] + 20",
+        "dyld initializer loading"
+      ],
+      "meaning": "After the immediate reply, the same SpringBoard thread continued in bundle/path and GameController initialization"
+    }
+  ],
+  "findings": {
+    "bounded_parser_result": "The observed 0x400000cf message does not contain an inline XPC graph at msghdr+24 under the verified 21H461 libxpc format.",
+    "reply_delivery": "The request was sent, queued, answered by launchd tid 499 with message id 0x20000000, and directly delivered to SpringBoard tid 334.",
+    "baseline": "Eight CPUs were online and observed; NativeHidInput/TOUCH19 was active through the capture.",
+    "bks_boundary": "No 0x5b9173 event was observed in this capture window, so this run does not classify the historical BKS path as negative.",
+    "round_trigger": "The capture was stopped after obtaining a bounded format result and user stack samples; it did not wait for first frame."
+  }
+}
