@@ -1,0 +1,98 @@
+{
+  "candidate": "H859",
+  "date": "2026-12-05",
+  "result": "backboardd observer delivery rejected before exec",
+  "source_commits": {
+    "UniXNU": "379c50a1b9b61e4be94e683185ea8fbb867a0db2",
+    "NativeMetal": "5a437623f084e9839c3b22f161eaae5e2b6e6aa1",
+    "UniXNU-cheeseburger": "46ad3a78d5f51fc77dcb37d987b445a9cfe534d6",
+    "builder_gate": "fd7d5edb31e2659ec11b217be441fd1a81071e12"
+  },
+  "artifacts": {
+    "kernel_sha256": "f4c384bf753e01de706bcd5fe6c2430cc089826d562e1e995aecb9cc34c7d036",
+    "payload_sha256": "43a02d395254127baa316c794db42b43cc59c891cd2ecc2ec89d71a362a0e9fd",
+    "boot_sha256": "c92b8dad6ba630e21a177987d05ce144df7b21761e771ab3c7f7294cf0a3dd93",
+    "gpu_addon_sha256": "ddbc6ff6e0227df1d429885cca956c3a31ec48a584c1b5c849407529884ea621",
+    "trust_sha256": "c292ead1174fe7ac3107e1cbe07ceebf17e12777b0a1db9c9cc0c98de064195f",
+    "observer_sha256": "46eb5af56ca2827620ea8768259db81f14c7f16ba74e16035360beb6bfa7bf02",
+    "patched_backboardd_sha256": "27523e5a3d4de438c96ac39dd2f0c838a31502ff83447356ceef630aa773e9fb",
+    "observer_cdhash": "246bd257f78b69ce2d1358c706ff272349473f2a",
+    "patched_backboardd_cdhash": "a1fe581e8efe8fd7ddce33d403234027cd9cce8e",
+    "fat_kernel_offset": "0x201c00",
+    "fat_residue": "0xc00",
+    "boot_ramdisk_equals_payload": true
+  },
+  "boot": {
+    "device": "16149951",
+    "previous_state": "TWRP",
+    "fastboot_boot_count": 1,
+    "fastboot_boot_returned": "2026-12-05T06:24:10.648+08:00",
+    "fastboot_boot_elapsed_ms": 12212,
+    "fastboot_boot_rc": 0,
+    "boot_id": "6179F710",
+    "cdc_seen": "2026-12-05T06:25:22.422+08:00",
+    "com": "COM8"
+  },
+  "capture": {
+    "owner_mode": "single capture-cdc-single-owner process",
+    "open_attempt_1": "specified device does not exist at 06:25:23.393",
+    "open_attempt_2": "success at 06:25:30.359",
+    "first_byte_latency_after_open_s": 0.003,
+    "live_first_event_s": 96.625168,
+    "live_last_pre_uxc1_event_s": 343.820193,
+    "live_frames": 1502,
+    "live_crc_errors": 0,
+    "live_sequence_gaps": 0,
+    "live_boot_switches": 0,
+    "live_raw_bytes": 260410,
+    "live_raw_sha256": "faa8b7dea6c32e37ea984062597df182127d8e9a44066aef0a7f313d1cb22d14",
+    "live_decoded_bytes": 213267,
+    "live_decoded_sha256": "f219afd12a85171b99452c44b3b07e6eddbd025d90d811c00bb60876f315f8b9",
+    "ring_window_sha256": "b4f2eea6dbf8df51c45325cb62f2771dc477903067a5e50f80aa4a0408554208",
+    "ring_report_sha256": "7949382bdace81ee12dd0889007500d9f87c38ec01df35d9ab65a93b9a9de2e6"
+  },
+  "usb_recovery": {
+    "status": "recovered",
+    "evidence": "NATIVE_USB_STATUS shows started=1 connected=1 fault=0 rec_stage=12 rec_attempt=1 rec_total=1 rec_fail=0 rec_gen=1, and the pre-opened single-owner reader received continuous data after the first open race",
+    "fault_event_captured_live": false,
+    "limitation": "The first live event is 96.625 s, after the earlier fault/reset interval; the pulled ring merged slots begin later. Recovery success is proven by sticky state and continued delivery, but this run does not independently repeat the exact H857 device-reset-ok/controller-ready event sequence."
+  },
+  "process_lifecycle": {
+    "springboard_exec_print_s": 143.769487,
+    "first_backboardd_xpcproxy_print_s": 147.964309,
+    "first_process_exec_deny_print_s": 149.050178,
+    "first_denied_path": "/private/var/ngpu/bin/backboardd",
+    "deny_text": "System Policy: xpcproxy(57) deny(1) process-exec* /private/var/ngpu/bin/backboardd",
+    "following_exit": "NATIVE_EXIT: pid=57 ppid=1 comm=xpcproxy status=0x4e00",
+    "repeat_pids": [89, 90, 91, 92, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108],
+    "actual_backboardd_exec_observed": false,
+    "h859_observer_load_observed": false,
+    "addon_files": "11/11/0/0/0/1",
+    "classification": "exact H518-style process-exec denial for an owner Data executable; container delivery and trust-cache loading are not the failing predicate",
+    "not_causally_named": "xpcproxy status 0x4e00 is wait status, not a proven sandbox error code"
+  },
+  "first_frame_probe": {
+    "target_message_id": "0x5b9173",
+    "target_sent": false,
+    "h859_register_or_connect_event": false,
+    "bks_focus_last": "sample=16032 id=0x0 req=0x0 reply=0x0 responder=0 focus_instance=0",
+    "reason": "backboardd never reached a real exec, so no service registration or receive path could exist in this run",
+    "data": "state=1 header=3 loaded=1; retained as an unrelated configuration comparison"
+  },
+  "close": {
+    "request_id": 424750,
+    "crc": "75794C30",
+    "kernel_ack_print_s": 353.271240,
+    "normal_reboot_print_s": 353.272884,
+    "android_recovered": true,
+    "android_boot_completed": 1,
+    "device_final_state": "TWRP recovery via one authorized adb reboot recovery",
+    "partition_writes": false
+  },
+  "limitations": [
+    "No actual backboardd process means the H859 service observer could not be evaluated for hook ABI or port association.",
+    "The launchd job rewrite and the process-exec denial are causally linked by identical path and timing, but the decisive policy predicate requires the next offline source audit.",
+    "Do not compare this run as a BKS negative or a renderer result."
+  ],
+  "next_minimal_validation": "Keep the launchd job path /usr/libexec/backboardd and deliver the already trusted patched binary through an exact path-preserving mechanism. Any directory union must use MNT_UNION, prove a sealed sibling remains visible and the original path resolves to the owner file before launchd starts, and fail closed with explicit stage/status evidence. Do not mount an unverified source directory over /usr/libexec or disable system policy globally."
+}
