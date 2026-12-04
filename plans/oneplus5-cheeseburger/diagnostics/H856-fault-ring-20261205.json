@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "campaign": "H856-fault-ring",
+  "date": "2026-12-05",
+  "result": "EP3 invalid completion reproduced; DCTL stopped but DSTS.DEVCTRLHLT and GCTL.CORESOFTRESET both remained stuck across all three attempts, ending in a coherent terminal status",
+  "source": {
+    "unixnu_build_commit": "c0ecae106809773d2208a2ac567eb13358356041",
+    "cheeseburger_build_commit": "8f1bc2326425d99629600da061b74fd64be490db",
+    "boot_sha256": "2c965b74bc054c879e50a5bc0ce42207b175698f7156f8552e731aec3e9b1b25"
+  },
+  "persistent_ring": {
+    "window_bytes": 33554432,
+    "slots_written": 277,
+    "slot_count": 247,
+    "raw_sha256": "8c4295b194278a09f5e9e1b3777cfc5603178677c49bd49a39cd34863422a79a",
+    "decoded_sha256": "8be7fea98d443a3985fb2b978af80798925ef109f29d1afeb2d46011022c4851",
+    "usb_boot_id": "61c70e15",
+    "controller_ready_s": 85.466443,
+    "controller_ready_gctl": "0x00102004",
+    "controller_ready_dsts": "0x00960004"
+  },
+  "fault": {
+    "invalid_completion_s": 89.883226,
+    "recovery_fault_s": 89.884406,
+    "scope": "endpoint",
+    "reason": 2,
+    "endpoint": 3,
+    "direction": "in",
+    "event": "0x0000c046",
+    "event_type": 1,
+    "event_status": 12,
+    "trb_words": ["0xef2e3300", "0x00000000", "0x00000000", "0x00000c33"],
+    "trb_hwo": true,
+    "configured": true,
+    "dtr": true
+  },
+  "attempts": [
+    {"attempt": 1, "halt_timeout_s": 92.349195, "core_reset_timeout_s": 93.626966, "dsts": "0x00100004", "dctl": "0x00000000", "gctl": "0x00102804"},
+    {"attempt": 2, "halt_timeout_s": 95.930531, "core_reset_timeout_s": 97.222275, "dsts": "0x00100004", "dctl": "0x00000000", "gctl": "0x00102804"},
+    {"attempt": 3, "halt_timeout_s": 100.533255, "core_reset_timeout_s": 101.844968, "dsts": "0x00100004", "dctl": "0x00000000", "gctl": "0x00102804"}
+  ],
+  "terminal_s": 101.884834,
+  "status_after_terminal": {
+    "sample_s": 185.904216,
+    "started": 0,
+    "connected": 0,
+    "active": 0,
+    "fault": 1,
+    "state_raw": "0x00000008",
+    "recovery_stage": 13,
+    "attempts": 3,
+    "failures": 3,
+    "generation": 0
+  },
+  "interpretation": "The EP3 failure and terminal transition are proven. H855's GCTL pagination was not unobservable; it was retained here and timed out. The canonical Linux DWC3 device-side soft reset uses DCTL.CSFTRST, motivating H857."
+}

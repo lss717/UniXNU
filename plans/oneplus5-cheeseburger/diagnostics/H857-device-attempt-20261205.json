@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "campaign": "H857",
+  "date": "2026-12-05",
+  "result": "H857 booted and remained USB-healthy, but the EP3 fault did not recur; the DCTL.CSFTRST recovery branch was not exercised",
+  "source": {
+    "unixnu_build_commit": "4b8b91c7844b1aa9b3061af9aeb2ccfe58fd8df4",
+    "cheeseburger_implementation_commit": "0a13efc476fd86bddcc4224efa1fdb4794273d64"
+  },
+  "fixed_source_reference": "Linux DWC3 dwc3_core_soft_reset: clear DCTL.RUN_STOP, assert DCTL.CSFTRST, and wait for CSftRst to self-clear",
+  "artifact": {
+    "kernel_bytes": 52834304,
+    "kernel_sha256": "c90638ff406b9b3f86865bcbd8f9a2ae945241a2eb19817629f7fcb5a03ec502",
+    "payload_bytes": 79691776,
+    "payload_sha256": "318c220c298f3c864687403288150112ee9fa071ed3f68ab24a1aa28c8f4f618",
+    "boot_bytes": 81270784,
+    "boot_sha256": "d99397bcea5deb4af734df9a5295743f54c34c263a895c1fd5b83b5fd58733c8",
+    "kernel_segments_sha256": "1ecd7d2a3796e81bb8afa6e96403507918b7282496e485a466b62cc46ccad95b",
+    "segment_layout_equal_to_h856": true,
+    "payload_kernel_roundtrip_equal": true,
+    "boot_ramdisk_roundtrip_equal": true,
+    "boot_no_trailing_bytes": true,
+    "markers": {
+      "TOUCH19": 4,
+      "NativeHidInput": 42,
+      "IOHIDEventDriver": 12,
+      "IOHIDFamily": 27,
+      "CheeseburgerUsb": 4,
+      "H857_USB_RECOVERY": 1
+    },
+    "owner_data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "fat_offset": "0x192c00",
+    "fat_residue": "0xc00"
+  },
+  "boot_attempt": {
+    "count": 1,
+    "identity": "16149951",
+    "completed_at": "2026-12-05T03:47:01.0316411+08:00",
+    "elapsed_ms": 12138,
+    "rc": 0,
+    "boot_sha256_verified_before_send": true
+  },
+  "fault_exercise": {
+    "strategy": "suppress open on first CDC enumeration and wait for device-side fault/re-enumeration",
+    "first_cdc_device_time_s": null,
+    "watch_seconds": 240,
+    "pnp_deletion_observed": false,
+    "second_cdc_observed": false,
+    "edl_observed": false,
+    "recovery_rows": 0,
+    "status_state_rows": 2,
+    "status_state_raw": "00000007",
+    "recovery_stage": 11,
+    "controlled_host_open_close": "COM8 open succeeded and closed cleanly; no PnP deletion followed",
+    "windows_pnp_restart": "pnputil /restart-device returned an access-denied error and did not execute"
+  },
+  "device_final": {
+    "uxc1_request": 424747,
+    "uxc1_ack_s": 442.385742,
+    "adb_count": 1,
+    "identity": "16149951",
+    "product": "OnePlus5",
+    "capture_processes": 0
+  },
+  "not_verified": [
+    "DCTL.CSFTRST self-clear after the EP3 fault",
+    "controller reinitialization after DCTL.CSFTRST",
+    "second CDC enumeration after recovery",
+    "physical unplug/replug recovery"
+  ],
+  "next_step": "Repeat the H857 boot under the same first-open/early-enumeration race that triggered H856; accept only a saved device-reset-ok followed by controller-ready and a second CDC enumeration."
+}

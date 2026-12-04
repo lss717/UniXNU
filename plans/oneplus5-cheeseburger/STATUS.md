@@ -33658,6 +33658,17 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 711 (2026-12-05): H856 失败链完整取回，GCTL reset 确认不自清；H857 改用 DCTL.CSftRst，但本轮未触发 fault
+
+- H856 后续启动复现了 H855 的 EP3 invalid completion。持久环在 `89.883226 s` 记录 `CHEESEBURGER_USB: invalid completion ep=3 trb=00000000/00000c33`，`89.884406 s` 的 recovery fault 为 `event=0000c046 event_type=1 event_status=12`，TRB 为 `ef2e3300/00000000/00000000/00000c33`，HWO 仍为 1；这与 H854/H855 的 completion/ownership 矛盾一致。
+- 三次停机和复位均已保存：`DCTL.RUN_STOP` 已清零，但每次等待 `DSTS.DEVCTRLHLT` 都停留在 `DSTS=0x00100004`；随后每次 `GCTL.CORESOFTRESET` 也在约 1.28 秒后保持 `GCTL=0x00102804`。三次失败发生于 `93.627/97.222/101.845 s`，`101.885 s` 进入 terminal。故 H855 的 GCTL 路线不是“证据缺失”，而是该控制器上明确不自清。
+- sticky 状态发布已验证：`94.695 s` 为 `started=0 connected=0 active=0 fault=1 state_raw=00000008 rec_stage=4`；terminal 后 `124.765/154.930/185.904 s` 稳定为 `rec_stage=13 rec_attempt=3 rec_total=3 rec_fail=3 rec_gen=0 gctl=00102804 dsts=00100004 dctl=00000000`。本次环窗口完整覆盖 fault 到 terminal；raw SHA-256 为 `8c4295b194278a09f5e9e1b3777cfc5603178677c49bd49a39cd34863422a79a`，解码 SHA-256 为 `8be7fea98d443a3985fb2b978af80798925ef109f29d1afeb2d46011022c4851`。
+- 对照 Linux DWC3 的 `dwc3_core_soft_reset`：设备侧软复位应清零 `RUN_STOP`、置 `DCTL.CSftRst` 并等待该位自清，而不是在 `DEVCTRLHLT` 超时后继续假设 `GCTL.CORESOFTRESET` 可完成。H857 因此只改该恢复台阶：在 RUN_STOP 已清零时直接执行 DCTL.CSFTRST，最多等待 1 秒，成功后保留 50 ms 同步窗口再清 DMA/TRB 并重建。
+- H857 源码提交为 UniXNU-cheeseburger `0a13efc476fd86bddcc4224efa1fdb4794273d64`、UniXNU `4b8b91c7844b1aa9b3061af9aeb2ccfe58fd8df4`。kernel 为 `c90638ff406b9b3f86865bcbd8f9a2ae945241a2eb19817629f7fcb5a03ec502`、payload `318c220c298f3c864687403288150112ee9fa071ed3f68ab24a1aa28c8f4f618`、boot `d99397bcea5deb4af734df9a5295743f54c34c263a895c1fd5b83b5fd58733c8`；相对 H856 仍只有内容变化，18 段布局摘要继续为 `1ecd7d2a…ad95b`，boot 内 payload 回读相同、无尾随字节。
+- H857 唯一一次临时启动于 `03:47:01.031` 完成，`12.138 s`，启动前哈希一致。本轮故意不打开首个 COM8，观察 `240 s`：CDC 在 `03:48:13.725` 到場后一直存在，没有 PnP 删除、第二次枚举、EDL 或 fault。随后受控 open/close 仍未触发删除；尝试 Windows `pnputil /restart-device` 被系统以 `Access is denied` 拒绝且未执行。
+- 在后续 reader 中，设备状态仍为 `started=1 connected=1 fault=0 state_raw=00000007 rec_stage=11`，因此 DCTL.CSFTRST 分支没有被执行。该轮不能证明 H857 修复成功或失败，只能证明 H857 镜像可正常启动、USB 在未触发 fault 时保持健康。唯一 UXC1 `424747` 于 `442.385742 s` 得 ACK，主机随后只枚举到 Android `16149951 product=OnePlus5`。
+- 证据目录 `display-first-frame/logs/h856-replug2/ring/` 与 `display-first-frame/logs/h857-dctl-reset/`；机器摘要为 `H856-fault-ring-20261205.json` 和 `H857-device-attempt-20261205.json`。下一步应重试一次与失败样本一致的“首个 CDC open 砸中重枚举窗口”条件；只有看到 `device-reset-ok` 且 CDC 二次枚举才算 H857 成功。
+
 ## 710 (2026-12-05): H856 第二次 custody 运行仍健康，但 300 秒内没有观察到物理断开，拔插恢复未执行
 
 - 为补 H856 首次本轮未覆盖的物理拔插恢复，复用同一已校验 H856 boot；先运行单个 COM8 reader，再启动独立的 PnP 删除/新到场观察器。全程未改源码或工件。唯一一次启动于 `03:07:28.032` 返回 RC=0，耗时 `12.105 s`。
