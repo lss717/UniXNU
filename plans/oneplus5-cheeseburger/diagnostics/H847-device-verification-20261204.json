@@ -1,0 +1,85 @@
+{
+  "build": "H847_KERNEL_HEADER_OFFSET",
+  "date": "2026-12-04T10:52:26.865153+08:00",
+  "source": {
+    "unixnu_commit": "1ef913dcef6e2e76dcad9e7a927f37c27a8b8ffe",
+    "cheeseburger_commit": "007b54656951053169a116906e0891138fdb33fb"
+  },
+  "artifacts": {
+    "kernel_sha256": "2b43fa3b1bb5ba41ce567a597e94f6d1e463ceb1447afe17154182202acfcef4",
+    "payload_sha256": "6a2e09f2bb89c397589b548a44f090151b30e814a0bc607757406fefc8c55785",
+    "boot_sha256": "e577fcf7bf2a7da1127b26b2513083970984940f6a2e44dedb74de17f676db82"
+  },
+  "kernel_header_layout": {
+    "user_header_size": 24,
+    "kernel_header_size": 32,
+    "voucher_offset": 24,
+    "message_id_offset": 28,
+    "noncomplex_body_offset": 32,
+    "source_evidence": [
+      "osfmk/mach/message.h:584-591",
+      "osfmk/mach/message.h:631-639",
+      "osfmk/ipc/ipc_kmsg.c:2975-2993",
+      "task.o DWARF: mach_msg_header_t size 0x20, voucher +0x18, id +0x1c",
+      "ipc_kmsg.o DWARF: mach_msg_user_header_t size 0x18"
+    ]
+  },
+  "device": {
+    "serial": "16149951",
+    "boot_method": "fastboot boot",
+    "boot_count": 1,
+    "final_state": "Android",
+    "boot_completed": "1",
+    "fastboot_count": 0,
+    "cdc_count": 0
+  },
+  "capture": {
+    "first_device_time_s": 93.912526,
+    "last_device_time_s": 469.823979,
+    "frames": 4140,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0
+  },
+  "messages": [
+    {
+      "id": "0x40000322",
+      "kind": "S/Q",
+      "request_time_ns": 338176897604,
+      "queue_time_ns": 338176969479,
+      "xpc_offset": 32,
+      "xpc_magic": "0x0",
+      "name_status": "M",
+      "reply_send_time_ns": 338178107812,
+      "delivery_time_ns": 338178122760
+    },
+    {
+      "id": "0x400000cf",
+      "kind": "S/Q",
+      "request_time_ns": 343438246666,
+      "queue_time_ns": 343438329739,
+      "xpc_offset": 32,
+      "xpc_magic": "0x0",
+      "name_status": "M",
+      "reply_send_time_ns": 343439421718,
+      "delivery_time_ns": 343439434062
+    },
+    {
+      "id": "0x400000cf",
+      "kind": "S/Q",
+      "request_time_ns": 359268135104,
+      "queue_time_ns": 359268180416,
+      "xpc_offset": 32,
+      "xpc_magic": "0x0",
+      "name_status": "M",
+      "reply_send_time_ns": 359268600729,
+      "delivery_time_ns": 359268604218
+    }
+  ],
+  "findings": {
+    "offset_result": "The corrected 32-byte kernel-header offset was exercised on real messages. The first body word was zero for both observed IDs.",
+    "reply_delivery": "Each observed request received a direct D delivery of its 0x20000000 reply; these early launchd transactions did not wait.",
+    "initializer_progress": "The H845r/H846 stacks do not prove a permanent NSBundle or GameController stall. H846 returned to libobjc prepareMethodLists 8.066 s after the trigger; H847 later moved through Foundation notification, dyld section iteration, libobjc image loading, a SpringBoard class initializer and dyld string lookup.",
+    "bks_boundary": "No 0x5b9173 event occurred during device uptime 93.912526-469.823979 s. The ring ended at written=12, lost=0, emitted=12."
+  }
+}

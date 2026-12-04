@@ -85,7 +85,8 @@
     }
   ],
   "findings": {
-    "bounded_parser_result": "The observed 0x400000cf message does not contain an inline XPC graph at msghdr+24 under the verified 21H461 libxpc format.",
+    "bounded_parser_result": "RETRACTED by H847: the H846 parser used the 24-byte user-header length against an already inflated 32-byte kernel header. At +24 it inspected msgh_voucher_port and msgh_id; it did not inspect the message body.",
+    "retracted_by_build": "H847_KERNEL_HEADER_OFFSET",
     "reply_delivery": "The request was sent, queued, answered by launchd tid 499 with message id 0x20000000, and directly delivered to SpringBoard tid 334.",
     "baseline": "Eight CPUs were online and observed; NativeHidInput/TOUCH19 was active through the capture.",
     "bks_boundary": "No 0x5b9173 event was observed in this capture window, so this run does not classify the historical BKS path as negative.",
