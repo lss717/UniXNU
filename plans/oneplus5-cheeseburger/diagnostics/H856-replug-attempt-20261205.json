@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "campaign": "H856-replug-attempt",
+  "date": "2026-12-05",
+  "result": "second custody run remained healthy; physical unplug/replug was not performed during the 300-second observation window, so recovery after disconnect remains unverified",
+  "source": {
+    "unixnu_build_commit": "c0ecae106809773d2208a2ac567eb13358356041",
+    "cheeseburger_build_commit": "8f1bc2326425d99629600da061b74fd64be490db",
+    "boot_sha256": "2c965b74bc054c879e50a5bc0ce42207b175698f7156f8552e731aec3e9b1b25"
+  },
+  "boot_attempt": {
+    "count": 1,
+    "identity": "16149951",
+    "started_at": "2026-12-05T03:07:15.9184635+08:00",
+    "completed_at": "2026-12-05T03:07:28.0322523+08:00",
+    "elapsed_ms": 12105,
+    "rc": 0,
+    "output": "Sending OKAY / Booting OKAY / Finished",
+    "boot_sha256_verified_before_send": true
+  },
+  "host_capture": {
+    "cdc_seen_at": "2026-12-05T03:08:39.532+08:00",
+    "port": "COM8",
+    "open_ok_at": "2026-12-05T03:08:41.7224871+08:00",
+    "first_byte_at": "2026-12-05T03:08:41.7566649+08:00",
+    "first_byte_count": 2204,
+    "device_time_range_s": [91.244865, 767.740670],
+    "frames": 3814,
+    "payload_bytes": 541020,
+    "first_sequence": 0,
+    "last_sequence": 3813,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "truncated_frames": 0,
+    "boot_switches": 0,
+    "boot_id": "6200fba5",
+    "raw_sha256": "f4af79cd3d33389af1c3748f701328d56036592bcde2a81773f083c00eaec2af",
+    "decoded_sha256": "8956051e921534081a462ddd9f3d502eed45f254e8931dfaeb5083f06e4b89ec"
+  },
+  "physical_replug": {
+    "watcher_started_at": "2026-12-05T03:14:43.915+08:00",
+    "timeout_at": "2026-12-05T03:19:44.309+08:00",
+    "pnp_deletion_observed": false,
+    "new_cdc_observed": false,
+    "edl_observed": false,
+    "result": "not exercised"
+  },
+  "usb_status": {
+    "status_rows": 22,
+    "healthy_rows": 22,
+    "first_status_s": 93.702765,
+    "last_status_s": 741.906299,
+    "state_raw": "00000007",
+    "recovery_stage": 11,
+    "recovery_rows": 0,
+    "fault_rows": 0,
+    "last_completions": 3655,
+    "last_status_bytes": 638933
+  },
+  "device_uxc1": {
+    "request_id": 424745,
+    "sent_once": true,
+    "ack_s": 769.587806,
+    "normal_reboot_start_s": 769.651360,
+    "decoded_sha256": "879b8ed01d9cb62e4154f4e2a05bce8530bfc91e9f6bda830043e1efd2a36fbd"
+  },
+  "first_frame_relevant": {
+    "springboard_first_stage_s": 416.439628,
+    "springboard_first_stage": "H848S-00000001",
+    "springboard_last_stage_s": 763.645132,
+    "springboard_last_stage": "H848S-00000001",
+    "first_focus_0x5b9173_s": null,
+    "reply_0x5b91d7_observed": false,
+    "message_0x9d0a_observed": false,
+    "limitation": "the capture ended before the historical first relation at about 928 s"
+  },
+  "device_final_observed": {
+    "adb_count": 1,
+    "identity": "16149951",
+    "product": "OnePlus5",
+    "cdc_present": false,
+    "fastboot_count": 0,
+    "edl_present": false,
+    "status": "unique Android, no capture process"
+  },
+  "next_step": "In a future authorized run, unplug the USB data cable for roughly three seconds and reconnect it to the same port while the H856 reader is active, then capture the first and second CDC enumerations."
+}

@@ -33658,6 +33658,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 710 (2026-12-05): H856 第二次 custody 运行仍健康，但 300 秒内没有观察到物理断开，拔插恢复未执行
+
+- 为补 H856 首次本轮未覆盖的物理拔插恢复，复用同一已校验 H856 boot；先运行单个 COM8 reader，再启动独立的 PnP 删除/新到场观察器。全程未改源码或工件。唯一一次启动于 `03:07:28.032` 返回 RC=0，耗时 `12.105 s`。
+- COM8 在 `03:08:39.532` 到场，首次 open `03:08:41.722` 成功，`03:08:41.756` 收到首字节。随后 300 秒观察窗内没有任何 USB/PnP 删除事件，也没有 EDL 或第二个 CDC；`03:19:44.309` 记录 `REPLUG_WMI_TIMEOUT`。因此用户侧物理拔插尚未发生，不能判为恢复失败。
+- 主机流持续到设备 `767.741 s`，解析得到 `3814` 帧、payload `541,020 B`，sequence `0..3813`，CRC=0、gap=0、truncated=0、boot switch=0。22 条 USB 状态截至 `741.906 s` 全部为 `started=1 connected=1 active=1 fault=0 state_raw=00000007 rec_stage=11`，恢复分支仍未被触发。
+- SpringBoard 在 `416.440 s` 到 `H848S-00000001`，`763.645 s` 仍为该阶段；截止本轮结束没有 `0x5b9173`、`0x5b91d7` 或 `0x9d0a`。这与历史首笔 `0x5b9173` 出现在约 928 秒一致，是本轮结束阶段未到。
+- 收尾唯一 UXC1 request `424745` 于 `769.587806 s` 得到 ACK，`769.651360 s` 执行 normal reboot。主机随后只枚举到 Android `16149951 product=OnePlus5`；没有重复 boot、flash、erase、format 或分区写。live raw SHA-256 为 `f4af79cd3d33389af1c3748f701328d56036592bcde2a81773f083c00eaec2af`，最终解码 SHA-256 为 `8956051e921534081a462ddd9f3d502eed45f254e8931dfaeb5083f06e4b89ec`，UXC1 解码 SHA-256 为 `879b8ed01d9cb62e4154f4e2a05bce8530bfc91e9f6bda830043e1efd2a36fbd`。
+- 证据目录 `display-first-frame/logs/h856-replug/`；机器摘要 `H856-replug-attempt-20261205.json`。下一次若验证恢复分支，仍需在 COM8 稳定时真实拔下并重新插入数据线；当前设备已安全停在 Android。
+
 ## 709 (2026-12-05): H855 持久环证明 USB 仍未恢复但已丢失精确失败台阶；H856 粘性遥测后 USB 连续覆盖至 707 秒，受控 UXC1 双向验证成功
 
 - H855 的 `userdata_ios` 尾 32 MiB 已由唯一 TWRP `16149951` 只读取回。环 header boot id 为 `0x5262b4d5e`、uptime 1112 秒、slot 304/247；同 boot slot 实际覆盖 `118.785193–1151.819210 s`，raw SHA-256 为 `4bd9c5e9f73116eaa63414afb9eaa7e0685e1f5b48762aaf43e2336ee41d54cc`，解码 SHA-256 为 `ddebcac341f5936c70ee788b31a3440f9a0e1103e12a91fa578e6d1463e92388`。header 与 H854 不同，排除了旧轮混入。
