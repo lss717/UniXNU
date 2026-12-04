@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "campaign": "H857-first-open",
+  "date": "2026-12-05",
+  "result": "PASS: the first COM open race triggered the EP3 fault; DCTL.CSFTRST self-cleared, controller-ready and success were recorded, the CDC was reconfigured, and the host stream resumed",
+  "source": {
+    "unixnu_build_commit": "4b8b91c7844b1aa9b3061af9aeb2ccfe58fd8df4",
+    "cheeseburger_implementation_commit": "0a13efc476fd86bddcc4224efa1fdb4794273d64"
+  },
+  "artifact": {
+    "kernel_sha256": "c90638ff406b9b3f86865bcbd8f9a2ae945241a2eb19817629f7fcb5a03ec502",
+    "payload_sha256": "318c220c298f3c864687403288150112ee9fa071ed3f68ab24a1aa28c8f4f618",
+    "boot_sha256": "d99397bcea5deb4af734df9a5295743f54c34c263a895c1fd5b83b5fd58733c8",
+    "boot_verified_before_send": true
+  },
+  "host_open_race": {
+    "first_cdc_at": "2026-12-05T04:13:43.152+08:00",
+    "open_begin_at": "2026-12-05T04:13:43.9171171+08:00",
+    "first_open_failed_at": "2026-12-05T04:13:44.2667353+08:00",
+    "first_open_error": "device does not exist",
+    "open_ok_at": "2026-12-05T04:13:54.3939194+08:00",
+    "successful_open_attempt": 3,
+    "first_byte_at": "2026-12-05T04:13:54.4265477+08:00",
+    "first_byte_count": 306,
+    "recovery_wall_gap_s": 10.127
+  },
+  "device_recovery": {
+    "initial_controller_ready_s": 85.138177,
+    "fault_s": 89.265168,
+    "attempt_s": 89.517347,
+    "halt_timeout_s": 90.813580,
+    "halt_timeout_dsts": "0x00100004",
+    "halt_timeout_dctl_before_reset": "0x00f00000",
+    "device_reset_ok_s": 90.813688,
+    "device_reset_ok_dctl": "0x00f00000",
+    "controller_ready_s": 90.876353,
+    "controller_ready_dsts": "0x00960774",
+    "success_s": 90.876421,
+    "successes": 1,
+    "failures": 0,
+    "generation": 1,
+    "total_attempts": 1,
+    "sticky_status_s": 93.658778,
+    "sticky_state_raw": "0x00000001",
+    "sticky_recovery_stage": 12,
+    "sticky_generation": 1
+  },
+  "fault": {
+    "scope": "endpoint",
+    "reason": 2,
+    "endpoint": 3,
+    "direction": "in",
+    "event": "0x0000c046",
+    "event_type": 1,
+    "event_status": 12,
+    "trb_words": ["0xf47e3300", "0x00000000", "0x00000000", "0x00000c33"]
+  },
+  "post_recovery_stream": {
+    "frames": 963,
+    "payload_bytes": 141148,
+    "first_visible_sequence": 1,
+    "last_sequence": 963,
+    "sequence_gaps_after_open": 0,
+    "crc_errors": 0,
+    "truncated_frames": 0,
+    "boot_switches": 0,
+    "boot_id": "616e6224",
+    "setup_events_for_boot": 86,
+    "normal_single_setup_baseline": 44,
+    "raw_sha256": "65a57637d30b3ec749b32b4c404c8a22ba0a8e4ecd10aa89081bea2b17459661",
+    "decoded_sha256": "473dffa05411fea23613b8897d0e606b1884e21e8e629e842bf5dfc6d27004c8"
+  },
+  "persistent_ring": {
+    "raw_sha256": "24984ca6829e13fc415c01b7f9e420123aae1506a35da5e149ef5d0bf9b0e265",
+    "decoded_sha256": "6606247e9e9ed11ee9f0a95d434b434af8a5f458d4d4e0040e02c9f53a728761",
+    "header_boot_id": "0x78041752",
+    "evidence_directory": "display-first-frame/logs/h857-first-open-run/ring"
+  },
+  "device_uxc1": {
+    "request_id": 424748,
+    "ack_s": 236.612742,
+    "normal_reboot_start_s": 236.678214,
+    "decoded_sha256": "ff347e47324043ac43e66d859d0be6593d3c8f9cc4f8bf742b7a6e798f22104d"
+  },
+  "not_verified": [
+    "physical cable unplug/replug",
+    "multiple recovery generations after repeated external bus resets"
+  ],
+  "device_final_observed": {
+    "adb_count": 1,
+    "identity": "16149951",
+    "product": "OnePlus5",
+    "capture_processes": 0
+  }
+}
