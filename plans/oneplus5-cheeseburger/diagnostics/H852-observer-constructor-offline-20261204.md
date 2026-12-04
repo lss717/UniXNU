@@ -1,5 +1,11 @@
 # H852 observer constructor offline analysis
 
+> Superseded in part by the H851 persistent-log pull in
+> `H851-persistent-log-retrieval-20261204.json`. The ring advanced past
+> constructor completion to `H848S-00000401` by `634.340036 s` and later to
+> `H848S-000004c7`. Constructor milestones are no longer the primary blocker;
+> the remaining observable boundary is inside the application-did-finish phase.
+
 ## H851 evidence boundary
 
 - H851 observed `SpringBoard` exec at device time `139.874771 s` and the observer path MACF deny at `139.937510 s`.
@@ -69,3 +75,14 @@ These historical logs establish the expected duration but cannot identify the H8
 ## Device boundary
 
 At the last read-only check the local workstation still saw only CDC `COM8`; ADB and Fastboot were absent, no capture/decoder remained, and the one UXC1 write attempt had timed out without an ACK. No further serial write or boot was performed. A physical reset remains required before H852 can be tested.
+
+## Persistent-log revision
+
+The later H851 ring proves that constructor and startup-hook installation completed. The revised H852 should therefore keep the existing worker and bitmap but move its new bits from the constructor loaders to the application-did-finish wrapper:
+
+- Keep the existing `kH848DidFinishEnter` bit at entry.
+- Add one bit immediately after `h685_f_sync_calibration()` returns, before the original `applicationDidFinishLaunching:` call.
+- Keep the existing `kH848DidFinishReturn` bit after the original call returns.
+- Inspect the worker every 10 seconds and emit only on a mask/name change, with one 60-second heartbeat.
+
+This single boundary distinguishes: blocked inside the calibration request, calibration returned but the original delegate call remains blocked, or both returned. No constructor milestones, new threads, or unsafe PC samples are needed.

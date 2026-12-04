@@ -1,0 +1,116 @@
+{
+  "build": "H851_PERSISTENT_LOG_RECOVERY",
+  "date": "2026-12-04",
+  "device": {
+    "serial": "16149951",
+    "state_during_pull": "TWRP 3.4.0_9-10-mauronofrio",
+    "product": "cheeseburger",
+    "ownership": "exactly one ADB target; no Fastboot targets; no capture/decoder owner"
+  },
+  "source": {
+    "partition_alias": "/dev/block/by-name/userdata_ios",
+    "resolved_partition": "/dev/block/sda14",
+    "partition_bytes": 52840607744,
+    "window_blocks_4096": 8192,
+    "window_bytes": 33554432,
+    "window_offset_bytes": 52807053312,
+    "window_offset_hex": "0xc4b8bb000",
+    "header_first_lba": 29755387,
+    "operation": "read-only dd plus adb pull; parses only the final 32 MiB and removes the TWRP temporary copy"
+  },
+  "header": {
+    "magic": "SHLOG001",
+    "version": 3,
+    "boot_id": 51006942418,
+    "boot_id_hex": "0xbe0402cd2",
+    "slot_boot": "204bf32a",
+    "slot_build": "H635",
+    "current_slots": 69,
+    "current_seq_first": 0,
+    "current_seq_last": 68,
+    "total_slots": 247,
+    "msg_bytes": 80225,
+    "uptime_s": 2628,
+    "write_errors": 1091,
+    "state": 3,
+    "tag": "cheeseburger-H103"
+  },
+  "files": {
+    "ring_window": "display-first-frame/logs/h851-ring-pull/ring-window.bin",
+    "ring_window_bytes": 33554432,
+    "ring_window_sha256": "2c31a183c5599b811c5ae6e7ae70404b3e0803d830182dd25599dcaf2611d438",
+    "decoded_report": "display-first-frame/logs/h851-ring-pull/ring-report.txt",
+    "decoded_report_bytes": 1414472,
+    "decoded_report_sha256": "8e58dcc5b4b199a39e32314ba2d1341e9fd65bd1e22b92ff4cd6addff20b6605",
+    "decoded_lines": 9974,
+    "decoded_time_range_s": [28.223588, 2656.606547]
+  },
+  "ownership_evidence": {
+    "h851_gate_line_s": 88.224836,
+    "h851_gate_line": "NATIVE_SBPC_GATE: build=H851 enabled=0 arg=0 reason=lifecycle-unproven",
+    "boot_build_line_s": 28.223598,
+    "boot_build_line": "NATIVE_BUILD: H635 boot=204bf32a",
+    "current_slot_stamps": "69 stamps with boot=204bf32a build=H635 seq=0..68; stale slots from other boot IDs were excluded by the existing tool",
+    "live_ring_match": "H851 live and ring share build=H635 boot=204bf32a, the H848S stage sequence, and the H851-only PC sampler gate"
+  },
+  "stage_timeline": [
+    {"s": 88.845993, "mask": "00000000", "state": "SpringBoard miss"},
+    {"s": 452.981759, "mask": "00000001", "state": "live capture first positive observer worker"},
+    {"s": 573.918186, "mask": "00000001", "state": "ring first retained positive worker"},
+    {"s": 634.340036, "mask": "00000401", "state": "bits 0 and 10: observer loaded and BKS shell hook installed"},
+    {"s": 1374.556527, "mask": "00000441", "state": "bit 6 added: shell activate entered"},
+    {"s": 1941.881347, "mask": "000004c1", "state": "bit 7 added: shell activate returned"},
+    {"s": 2200.919873, "mask": "000004c3", "state": "bit 1 added: application run entered"},
+    {"s": 2282.302343, "mask": "000004c7", "state": "bit 2 added: applicationDidFinishLaunching entered"},
+    {"s": 2656.400601, "mask": "000004c7", "state": "unchanged through final retained stage sample"}
+  ],
+  "message_timeline": {
+    "first_visible_5b9173_s": 1374.556588,
+    "first_visible_5b9173_state": "request port active with queue_count=1, head_instance=1",
+    "original_instances_received_s": [1931.879944, 1931.880006],
+    "original_instances_receiver": "pid 57, tid 4453; same H851 boot confirms pid 57 comm=backboardd",
+    "shell_activate_return_before_s": 1941.881347,
+    "fresh_instance_3_send_s": 2163.943179,
+    "fresh_instance_3_receive_s": 2163.943304,
+    "fresh_instance_3_receiver": "pid 57, tid 5341",
+    "reply_5b91d7_s": 2163.943365,
+    "reply_5b91d7_delivery_s": 2163.943423,
+    "reply_5b8e12_s": [2177.974182, 2179.578858],
+    "reply_context": "both return IDs are distinct messages from pid57 to SpringBoard tid333 and carry request_instance=3; they are not one message and cannot be assigned to instance 1/2 from msgh_id alone",
+    "first_9d0a_send_s": 2218.885169,
+    "first_9d0a_delivery_s": 2218.950815,
+    "first_9d0a_delivery": "pid27 to pid57 port; delivered to tid 1943, pair=1; no matching reply row retained"
+  },
+  "sampler_health": {
+    "gate_seen": true,
+    "enabled": false,
+    "last_retained_device_time_s": 2656.606547,
+    "panic_rows": 0,
+    "data_abort_rows": 0,
+    "reset_rows": 0,
+    "ufs_h469_timeouts": 0,
+    "ufs_h469_ocs_errors": 0,
+    "ufs_h469_dbto": 0,
+    "ufs_h469_recovered": 0,
+    "log_sink_write_errors": 1091,
+    "interpretation": "write_errors incremented while the persistent sink lost try-locks, but the H469 data path remained completed with no timeout/OCS/DBTO/recovery, so no UFS device failure is established"
+  },
+  "usb_and_close": {
+    "first_post_disconnect_status_s": 587.829805,
+    "status": "connected=0 active=0 fault=1 transitions=2 completions=2335 bytes=410124",
+    "implied_disconnect_s": 504.742805,
+    "uxc1_request": 424738,
+    "host_write": "TX_FAILED semaphore timeout at 17:14:21.393",
+    "kernel_ack": false,
+    "kernel_state_change": false,
+    "interpretation": "the USB disconnect agrees with the host close attempt and later two-frame close snapshot; request 424738 was not acknowledged and must not be reused blindly"
+  },
+  "display": {
+    "last_display_gate_s": 2647.842379,
+    "last_display_gate": "accel=0/0/0/0 dpy=4/18/0/1/0 s345=0/0/0 val=0 xf=0 fr=0",
+    "panel_writes_positive": false,
+    "first_frame_observed": false
+  },
+  "conclusion": "The persistent log removes the post-490 gap and disproves an observer-constructor deadlock: the constructor reached the shell-hook and later lifecycle bits. The first large retained delay is the shell activation interval, followed by a still-incomplete applicationDidFinishLaunching interval at the end of the recovered window. 0x5b9173 and its two distinct reply IDs are real post-boundary traffic, but repeated IDs and the request-instance fields prevent assigning those later replies to every earlier queued instance.",
+  "next_minimal_check": "Keep PC sampling disabled and the existing observer. Add only stage bits bracketing h685_f_sync_calibration() and the original applicationDidFinishLaunching call, export existing worker state on changes at 10-second cadence, and distinguish calibration blockage from the Objective-C delegate call."
+}
