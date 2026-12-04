@@ -1,0 +1,33 @@
+diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -12877,13 +12877,20 @@ native_bks_xpc_magic_valid(uint32_t magic)
+ 	    magic == 0x58504321u || magic == 0x42133742u;
+ }
+ 
++/* ipc_kmsg has already inflated the 24-byte user header into the 32-byte
++ * kernel header.  The two port fields grow to pointers, so +24 is the
++ * kernel voucher/id, not the start of the non-complex message body. */
++static_assert(sizeof(mach_msg_header_t) == 0x20);
++static_assert(offsetof(mach_msg_header_t, msgh_voucher_port) == 0x18);
++static_assert(offsetof(mach_msg_header_t, msgh_id) == 0x1c);
++
+ static char
+ native_bks_xpc_name(mach_msg_header_t *hdr, char *name, unsigned capacity,
+     unsigned *name_length, struct native_bks_xpc_diag *diag)
+ {
+ 	const uint8_t *base = (const uint8_t *)hdr;
+ 	unsigned size;
+-	unsigned payload = 24;
++	unsigned payload = sizeof(mach_msg_header_t);
+ 	unsigned object;
+ 	unsigned limit;
+ 	unsigned count;
+@@ -13355,6 +13362,6 @@ native_bks_focus_dump(unsigned sample)
+ 		absolutetime_to_nanoseconds(reply_time, &reply_ns);
+ 	}
+-	printf("NATIVE_BKS_FOCUS: build=H846_XPC_FORMAT_DIAG "
++	printf("NATIVE_BKS_FOCUS: build=H847_KERNEL_HEADER_OFFSET "
+ 	    "sample=%u id=0x%x req=0x%llx reply=0x%llx "
+ 	    "written=%u lost=%u emitted=%u responder=%d response=0x%x "
+ 	    "focus_instance=%llu reply_time_ns=%llu\n", sample, focus_id,
