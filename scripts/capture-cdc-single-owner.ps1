@@ -1,0 +1,135 @@
+param(
+    [Parameter(Mandatory=$true)][string]$Port,
+    [Parameter(Mandatory=$true)][string]$RawOut,
+    [Parameter(Mandatory=$true)][string]$EventLog,
+    [int]$Seconds = 1050,
+    [int]$ExportAt = 1015,
+    [uint32]$RequestId = 424737
+)
+
+$ErrorActionPreference = "Stop"
+function Write-Event([string]$Name, [string]$Detail = "") {
+    $line = "[$((Get-Date).ToString('o'))] $Name $Detail"
+    Add-Content -LiteralPath $EventLog -Value $line -Encoding UTF8
+    Write-Output $line
+}
+function Get-Crc32([byte[]]$Data) {
+    [uint32]$crc = [uint32]4294967295
+    foreach ($value in $Data) {
+        $crc = $crc -bxor [uint32]$value
+        for ($bit = 0; $bit -lt 8; ++$bit) {
+            if (($crc -band 1) -ne 0) {
+                $crc = ($crc -shr 1) -bxor [uint32]3988292384
+            } else {
+                $crc = $crc -shr 1
+            }
+        }
+    }
+    return [uint32]($crc -bxor [uint32]4294967295)
+}
+
+$rawPath = [IO.Path]::GetFullPath($RawOut)
+New-Item -ItemType Directory -Force -Path (Split-Path $rawPath -Parent) | Out-Null
+New-Item -ItemType Directory -Force -Path (Split-Path $EventLog -Parent) | Out-Null
+$serial = New-Object IO.Ports.SerialPort $Port,115200,'None',8,'One'
+$serial.ReadTimeout = 500
+$serial.WriteTimeout = 2000
+$serial.DtrEnable = $true
+$serial.RtsEnable = $true
+$openDeadline = (Get-Date).AddSeconds(120)
+$attempt = 0
+Write-Event "OPEN_BEGIN" "port=$Port dtr_requested=1 rts_requested=1"
+while ($true) {
+    ++$attempt
+    try {
+        $serial.Open()
+        Write-Event "OPEN_OK" "port=$Port attempt=$attempt dtr=$($serial.DtrEnable) rts=$($serial.RtsEnable)"
+        break
+    } catch {
+        if ((Get-Date) -ge $openDeadline) {
+            Write-Event "OPEN_FAILED" "port=$Port attempts=$attempt error=$($_.Exception.Message)"
+            $serial.Dispose()
+            throw
+        }
+        if (($attempt % 20) -eq 1) {
+            Write-Event "OPEN_RETRY" "port=$Port attempt=$attempt error=$($_.Exception.Message)"
+        }
+        Start-Sleep -Milliseconds 100
+    }
+}
+
+$stream = [IO.FileStream]::new($rawPath, [IO.FileMode]::Create,
+    [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite)
+$buffer = New-Object byte[] 8192
+$started = Get-Date
+$deadline = $started.AddSeconds($Seconds)
+$lastHeartbeat = $started
+$firstByte = $false
+$sent = $false
+$rx = 0
+$errors = 0
+$textCarry = ""
+$lastControl = ""
+try {
+    while ((Get-Date) -lt $deadline) {
+        $elapsed = ((Get-Date) - $started).TotalSeconds
+        if ((-not $sent) -and ($elapsed -ge $ExportAt)) {
+            $frame = New-Object byte[] 16
+            [Text.Encoding]::ASCII.GetBytes('UXC1').CopyTo($frame, 0)
+            $frame[4] = 1
+            $frame[5] = 1
+            [Array]::Copy([BitConverter]::GetBytes($RequestId), 0, $frame, 8, 4)
+            [Array]::Copy([BitConverter]::GetBytes((Get-Crc32 $frame[0..11])), 0,
+                          $frame, 12, 4)
+            try {
+                $serial.Write($frame, 0, $frame.Length)
+                Write-Event "TX_OK" "request=$RequestId bytes=$($frame.Length) t=$([Math]::Round($elapsed,3))"
+                $sent = $true
+            } catch {
+                Write-Event "TX_FAILED" "request=$RequestId t=$([Math]::Round($elapsed,3)) error=$($_.Exception.Message)"
+                $sent = $true
+            }
+        }
+        try {
+            $count = $serial.Read($buffer, 0, $buffer.Length)
+            $errors = 0
+        } catch [TimeoutException] {
+            $count = 0
+        } catch {
+            ++$errors
+            if (($errors % 10) -eq 1) {
+                Write-Event "RX_ERROR" "count=$errors error=$($_.Exception.Message)"
+            }
+            if ($errors -ge 50) { break }
+            $count = 0
+        }
+        if ($count -gt 0) {
+            if (-not $firstByte) {
+                $firstByte = $true
+                Write-Event "FIRST_BYTE" "bytes=$count t=$([Math]::Round($elapsed,3))"
+            }
+            $stream.Write($buffer, 0, $count)
+            $stream.Flush()
+            $rx += $count
+            $text = $textCarry + [Text.Encoding]::UTF8.GetString($buffer, 0, $count)
+            $matches = [regex]::Matches($text, 'CHEESEBURGER_USB: control status start ep=(\d) data_in=(\d)')
+            foreach ($match in $matches) {
+                $control = "$($match.Groups[1].Value)/$($match.Groups[2].Value)"
+                if ($control -ne $lastControl) {
+                    Write-Event "CONTROL_STATE" "ep=$($match.Groups[1].Value) data_in=$($match.Groups[2].Value) t=$([Math]::Round($elapsed,3))"
+                    $lastControl = $control
+                }
+            }
+            if ($text.Length -gt 512) { $textCarry = $text.Substring($text.Length - 256) } else { $textCarry = $text }
+        }
+        if (((Get-Date) - $lastHeartbeat).TotalSeconds -ge 60) {
+            Write-Event "HEARTBEAT" "rx=$rx t=$([Math]::Round($elapsed,0)) sent=$sent"
+            $lastHeartbeat = Get-Date
+        }
+    }
+} finally {
+    $stream.Dispose()
+    if ($serial.IsOpen) { $serial.Close() }
+    $serial.Dispose()
+}
+Write-Event "DONE" "rx=$rx sent=$sent raw=$rawPath"
