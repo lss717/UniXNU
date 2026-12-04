@@ -83,6 +83,29 @@
   "bks": {
     "message_id": "0x5b9173",
     "queue": "0xfffffff542a24740",
+    "preceding_springboard_events": {
+      "last_visible_send": {
+        "print_s": 1006.830094,
+        "time_ns": 1005857065833,
+        "message_id": "0x400002c8",
+        "sender_pid": 27,
+        "sender_context_tid": 1382,
+        "destination_pid": 1
+      },
+      "last_visible_receive": {
+        "print_s": 1028.282346,
+        "time_ns": 1021251524895,
+        "message_id": "0x20000000",
+        "size": 128,
+        "sender_pid": 1,
+        "receiver_pid": 27,
+        "receiver_tid": 334,
+        "local_queue": "0xfffffff542a54160"
+      },
+      "receive_to_target_send_ns": 852344,
+      "target_send_uses_same_local_queue": true,
+      "last_visible_only": true
+    },
     "transactions": [
       {
         "message_instance": 1,
