@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 DRIVER = ROOT / "drivers/NativeUfsProbe/NativeUfsProbe.cpp"
 PATCH = ROOT / "patches/xnu/log-process-state.patch"
+H851_PATCH = ROOT / "patches/xnu/h851-sbpc-gate.patch"
 TARGET_PATCH = ROOT / "patches/xnu/springboard-lsd-target-port.patch"
 SIGNAL_PATCH = ROOT / "patches/xnu/sigbus-ring.patch"
 EXIT_REASON_PATCH = ROOT / "patches/xnu/exit-reason-signal-source.patch"
@@ -24,6 +25,7 @@ def require(condition, message):
 def main():
     driver = DRIVER.read_text()
     patch = PATCH.read_text()
+    h851_patch = H851_PATCH.read_text()
     target_patch = TARGET_PATCH.read_text()
     signal_patch = SIGNAL_PATCH.read_text()
     exit_reason_patch = EXIT_REASON_PATCH.read_text()
@@ -43,11 +45,11 @@ def main():
             "general sampler does not bind display state to SpringBoard sample")
 
     require("NATIVE_SBCHAIN:" in patch, "SpringBoard chain record missing")
-    require("NATIVE_SBPC_GATE: build=H851" in patch,
+    require("NATIVE_SBPC_GATE: build=H851" in h851_patch,
             "H851 PC sampler safety gate missing")
-    require('PE_parse_boot_argn("native-sbpc"' in patch,
+    require('PE_parse_boot_argn("native-sbpc"' in h851_patch,
             "H851 PC sampler boot switch missing")
-    require("reason=lifecycle-unproven" in patch,
+    require("reason=lifecycle-unproven" in h851_patch,
             "H851 PC sampler disable reason missing")
     require('(sample % 30) == 0' in patch, "SpringBoard gate is not rate-limited")
     require("msg=0x%x hdr=%d" in patch, "message id/header validity missing")
