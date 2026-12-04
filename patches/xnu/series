@@ -165,3 +165,4 @@ h732-ctxreq-recv.patch
 h842-bks-instance-export.patch
 h844-bks-xpc-thread.patch
 h845-native-xpc-magic.patch
+h846-xpc-format-diagnostics.patch
