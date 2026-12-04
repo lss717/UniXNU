@@ -99,6 +99,25 @@ def main() -> int:
     springboard_source = Path(args[1]).resolve()
     output = Path(args[2]).resolve()
     lsd_source = Path(args[3]).resolve() if len(args) == 4 else None
+    out_root = OUT.resolve()
+    guarded_paths = {
+        "launchd cache": cache_source,
+        "SpringBoard source": springboard_source,
+        "addon output": output,
+    }
+    if lsd_source is not None:
+        guarded_paths["lsd source"] = lsd_source
+    if backboardd_source is not None:
+        guarded_paths["backboardd source"] = backboardd_source
+    for label, path in guarded_paths.items():
+        try:
+            path.relative_to(out_root)
+        except ValueError:
+            continue
+        raise SystemExit(
+            f"{label} {path} is inside the builder output tree {out_root}; "
+            "use an external immutable input or output path"
+        )
     if output.exists():
         raise SystemExit("Refuse to overwrite " + str(output))
 

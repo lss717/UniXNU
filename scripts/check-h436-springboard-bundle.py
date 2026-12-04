@@ -27,6 +27,7 @@ def main():
         '"/private/var/ngpu/lib/SpringBoardSceneObserver.dylib"',
         '"/private/var/ngpu/lib/BackBoardServiceObserver.dylib"',
         '"/private/var/ngpu/bin/backboardd"',
+        'is inside the builder output tree',
         'environment["DYLD_FORCE_FLAT_NAMESPACE"] = "1"',
         "plistlib.FMT_BINARY",
         '("xpc/launchd.plist"',
