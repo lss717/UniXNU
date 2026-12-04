@@ -1,0 +1,131 @@
+{
+  "candidate": "H858",
+  "date": "2026-12-05",
+  "result": "constructor-complete-and-first-target-captured-no-handoff-in-observed-window",
+  "source_commits": {
+    "NativeMetal": "91378c03d8cc8412d652d2f9035d87c7f602ede2",
+    "UniXNU": "6ff0b1c3afc536b7caba5f0fbf0f7e12462a0418",
+    "UniXNU-cheeseburger": "0a13efc476fd86bddcc4224efa1fdb4794273d64"
+  },
+  "artifacts": {
+    "kernel_sha256": "f4c384bf753e01de706bcd5fe6c2430cc089826d562e1e995aecb9cc34c7d036",
+    "payload_sha256": "1134baf58da727afa63f5b0fa3b256ffba121a090f56bd6b900414c7d67f3119",
+    "boot_sha256": "9e8edb57d48b4ad667d39ad57dfc68723b1d3073fdeeb1b6905b51834ad73ab6",
+    "gpu_addon_sha256": "2f104f87d404865d10e524d28b92ee8608e449ff53c8ee00609828b9ff4bb81c",
+    "trust_sha256": "8e6810370a727ecfbb34c39edaed9746f6476a5af8b36e4241183751c3c9bfac",
+    "observer_sha256": "f873a533655d5399796c90dc636a52bb091918e6e20eace7c950e2711beeb614",
+    "observer_cdhash": "fbf2ef5c779a8de5463decbf3d8f4bb939fad2a6"
+  },
+  "boot": {
+    "device": "16149951",
+    "previous_state": "Android",
+    "fastboot_boot_rc": 0,
+    "fastboot_boot_elapsed_s": 12.192,
+    "boot_id": "26b0d2a3",
+    "cdc_build": "63a8b4bc",
+    "com": "COM8",
+    "capture_start": "2026-12-05T04:57:35.643+08:00",
+    "capture_end": "2026-12-05T05:21:44.821+08:00"
+  },
+  "constructor_stage": {
+    "encoding": "(step << 2) | state",
+    "first_positive": {"print_s": 421.552514, "stage": "H848S-00000001-C121", "meaning": "install_ca_event_hooks entered"},
+    "step12_last_entered_observe": {"print_s": 665.239126, "stage": "H848S-00000001-C121"},
+    "step12_crossed_by": {"print_s": 675.240573, "stage": "H848S-00000401-C151", "meaning": "CA event hooks, observer anchor and GOT rebind returned; startup hooks entered; shell bit10 is set"},
+    "constructor_complete_by": {"print_s": 705.378805, "stage": "H848S-00000401-C202", "meaning": "constructor step20 returned"},
+    "activate_entered_by": {"print_s": 1158.104994, "stage": "H848S-00000441-C202", "meaning": "BKSSystemShellService activateServerConnection entered"},
+    "last_observed": {"print_s": 1457.092736, "stage": "H848S-00000441-C202"},
+    "remote_target_hook": "not installed; mask lacked bit11 (0x800) throughout"
+  },
+  "target_transaction": {
+    "id": "0x5b9173",
+    "message_instance": 1,
+    "first_S_print_s": 1181.001659,
+    "first_S_time_ns": 1169663952135,
+    "first_Q_print_s": 1181.107214,
+    "first_Q_time_ns": 1169663961562,
+    "S_to_Q_event_delta_s": 0.000009427,
+    "sender_pid": 27,
+    "first_destination_pid": 1,
+    "receiver_tid_in_R": null,
+    "queue": "0xfffffff484466ca0",
+    "last_queue_snapshot_print_s": 1457.093684,
+    "last_queue_snapshot_sample": 16138,
+    "last_queue_state": "active=1 receiver=1 queue_count=1 queue_limit=6 head_instance=1",
+    "receiver_transition_T_event": null,
+    "R_event": null,
+    "reply_0x5b91d7": null,
+    "event_ring_last_reliable_counters": {"sample": 16137, "written": 174, "lost": 0, "emitted": 170},
+    "observed_event_span_before_last_snapshot_s": 276.955545625,
+    "interpretation": "The request entered launchd's port and remained queued. This does not prove that transfer never occurs; H852's first target required about 1011.52 s before pid 57 received it."
+  },
+  "backboardd": {
+    "xpcproxy_argv1": "com.apple.backboardd",
+    "xpcproxy_exec_print_s": 151.097472,
+    "actual_exec_print_s": 443.097225,
+    "pid": 57,
+    "state_at_target": "process had already exec'd; absence of receive evidence is not absence of the process",
+    "display_client_work_by_print_s": [1242.562374, 1253.033603, 1328.637586, 1336.849677, 1349.642054]
+  },
+  "data": {
+    "mount": {"line": "NATIVE_H82_DATA: status=0 stage=4 ro=0 dev=16777218 size=1073741824", "meaning": "/private/var ramblock mount reached stage 4 successfully"},
+    "persistent_store": {"state": 4, "header": 9, "first_lba": 0, "loaded_blocks": 0, "meaning": "native_ufs_store_open refused; header=9 is the initializer and loaded=0 is a read-block counter, not a boolean"},
+    "earliest_live_observation_s": 110.129587,
+    "ring_first_s": 33.816962,
+    "refusal_reason_retained": false,
+    "classification": "independent persistence/configuration issue; no evidence yet that it causes the display transaction delay"
+  },
+  "comparison": {
+    "h762": {"springboard_exec_s": 168.403214, "backboardd_exec_s": 286.970076, "first_target_time_ns": 307330583125, "second_target_to_backboardd_time_ns": 442414012812},
+    "h852": {"springboard_exec_s": 144.075508, "backboardd_exec_s": 421.012872, "first_target_time_ns": 1021252377239, "first_receive_to_pid57_time_ns": 2032777023541, "first_target_to_receive_s": 1011.524262344},
+    "h858": {"springboard_exec_s": 147.668574, "backboardd_exec_s": 443.097225, "activation_entered_print_s": 1158.104994, "first_target_time_ns": 1169663952135},
+    "same_job_path": "/usr/libexec/backboardd",
+    "case_difference": "Observed no target receive within about 277 s; this is shorter than H852's successful handoff interval and is not evidence of a permanent failure."
+  },
+  "service_handoff_static_analysis": {
+    "binary": "logs/h845-offline-callpath/backboardd",
+    "binary_sha256": "6e362a46a2b46eb2741ecc6fcb50ffecb2fbc299641159045475361e62b34634",
+    "client_chain": "BackBoardServices BKSDisplayServicesStart -> BKSDisplayServicesGetMainScreenInfo -> __BKSServerPortHelper(com.apple.backboard.display.services) -> BKSDisplayGetMainScreenInfo ID 0x5b9173",
+    "server_register_function": "0x10002378c",
+    "server_description": "BKDisplayServices MiG Server",
+    "server_service": "com.apple.backboard.display.services",
+    "registration_sequence": [
+      "0x10003a6ec receives the verified service string",
+      "_GSRegisterPurpleNamedPort(service) returns the Mach receive port",
+      "_mach_port_set_attributes configures the returned port",
+      "_dispatch_workloop_create_inactive and _dispatch_activate create the receive workloop",
+      "_dispatch_mach_create_f(..., handler 0x10000a578) creates the receive source",
+      "_dispatch_mach_connect(source, registered_port, NULL, NULL) publishes the receive path"
+    ],
+    "MIG_handler": "0x10000a578 -> 0x10000a5b8 _dispatch_mach_mig_demux",
+    "identity_status": "service identity is supported by the independent client chain plus matching server string and MIG-demux handler; dynamic registered-port equality is still unobserved",
+    "h858_state": "backboardd exec at print 443.097225 s does not prove 0x10002378c ran or that _GSRegisterPurpleNamedPort returned the target port; the target remained queued at launchd through the observed window",
+    "remaining_fork": "Either the registration/check-in path had not reached the launchd copyout, or it completed but produced a different port/receiver state. The current logs cannot distinguish these."
+  },
+  "capture_files": {
+    "live_final_raw_bytes": 1455909,
+    "live_final_raw_sha256": "3fc7e445767116402c6f80b606ab849506fb564ae08b09c3970450a872ea933f",
+    "live_final_decoded_bytes": 1202097,
+    "live_final_decoded_sha256": "e69cbe6bac435c205cc0a81da3b319865d15ac8bc5d1fa416c4956f5aa456ba4",
+    "ring_window_sha256": "9d9dcc0688635cd84573f5e26c5b3f9348880356790f37944d5b2844d54f93f4",
+    "ring_decoded_sha256": "eabf52d1579c40a24b7a9cb0a43545bbc6e6050d4b393999652e636b22e2941e",
+    "uxc1_decoded_sha256": "ddb28342a8b2cba8641b7a75033249b7c22de12bb36739e44981ae70a69b43cf"
+  },
+  "close": {
+    "request_id": 424749,
+    "crc": "67CCE3DE",
+    "kernel_ack": true,
+    "normal_reboot_armed": true,
+    "adb_recovered_device": "16149951",
+    "recovery_transport": "omni_cheeseburger",
+    "device_final_state": "TWRP recovery, read-only; no flash/erase/format or partition write"
+  },
+  "limitations": [
+    "The target remained queued only through the observed window; no conclusion about eventual completion.",
+    "No native XPC name was assigned to the bare 0x5b9173 MIG request.",
+    "No receiver-transition T event, R event, or 0x5b91d7 reply was observed for instance 1.",
+    "The live capture had print lag, so time_ns is authoritative for BKS events; kernel stage lines have only print timestamps.",
+    "The persistent ring preserved 33.816-112.178 s only and did not retain the store-open refusal reason."
+  ],
+  "next_minimal_validation": "Before another boot, resolve launchd registration/check-in and backboardd receive-right acquisition using the existing 21H461 binaries and logs. The next candidate should record one bounded marker sequence in backboardd around 0x10002378c/0x10003a6ec: registration entry, _GSRegisterPurpleNamedPort return port/error, and _dispatch_mach_connect completion, then compare that port with the focused 0x5b9173 queue. If that cannot be safely instrumented, use a proven-safe backboardd user-stack sample rather than restoring the old sampler."
+}
