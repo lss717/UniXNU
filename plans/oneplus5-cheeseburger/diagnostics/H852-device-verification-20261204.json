@@ -132,7 +132,8 @@
       "reply_time_ns": 2206418348697
     },
     "same_id_means_same_transaction": false,
-    "receiver_right_observed_to_backboardd": true
+    "receiver_right_observed_to_backboardd": true,
+    "exact_receiver_handoff_time_observable": false
   },
   "ctxreq_0x9d0a": [
     {
@@ -169,10 +170,12 @@
   "limitations": [
     "The 10-second stage exporter brackets calibration return; it does not reveal the exact transition time.",
     "The in-device BKS ring reports written=972 emitted=972 lost=460, so unrelated events may be missing even though the selected S/Q/D/R sequence was recovered.",
+    "The exact time when the port receiver changed from pid 1 to pid 57 was not captured; the send-to-backboardd-R interval cannot be attributed entirely to waiting after the handoff.",
     "No user PC or wait object was captured for backboardd tid4205 before it received the first two queued messages.",
     "No user PC or call stack was captured for SpringBoard tid334 while the original applicationDidFinishLaunching callback remained resident."
   ],
   "next_minimal_validation": [
+    "Record receiver changes on the 0x5b9173 queue with time_ns immediately after the first Q.",
     "Take one bounded user PC or wait-object snapshot for backboardd receiver tid4205 shortly after the first 0x5b9173 Q.",
     "Take one bounded user PC or call-stack snapshot for SpringBoard tid334 after stage bit14 appears.",
     "Keep the PC sampler gate disabled by default if a thread-safe targeted sampler is unavailable."
