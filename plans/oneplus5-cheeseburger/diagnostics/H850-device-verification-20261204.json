@@ -81,8 +81,8 @@
     "observer_loaded": false,
     "stage_token_observed": false,
     "close": "opcode=1 WriteFile failed with Win32 error 121 before ACK; no state change",
-    "final": "CDC remained enumerated and nonresponsive; ADB/Fastboot/EDL absent"
+    "final": "The CDC stream became unresponsive, but the device returned to Android without another command. At 2026-12-04T14:49:05+08:00 exactly one ADB target 16149951 reported boot_completed=1 with Fastboot/CDC/EDL all zero."
   },
   "conclusion": "The TLS-free observer hypothesis remains supported by offline evidence: its Mach-O flags now match the historically successful observer and its CDHash is trusted. Two device runs are inconclusive because each stopped at about 91.75 seconds, before SpringBoard exec. The formal COM reader also acquired the port about 30 seconds after the launcher's preparatory probe in both runs, creating a reproducible host-side early-handshake gap. Neither run can be treated as observer failure or a BKS negative.",
-  "required_next_action": "Physically reboot the phone again. Before another temporary boot, remove the preparatory COM open/close and hand the port directly to one reader so observation starts at the first CDC event. Keep H850 unchanged and judge the single reader's first H848S token before any BKS interpretation."
+  "required_next_action": "Before another temporary boot, remove the preparatory COM open/close and hand the port directly to one reader so observation starts at the first CDC event. Keep H850 unchanged and judge the single reader's first H848S token before any BKS interpretation."
 }
