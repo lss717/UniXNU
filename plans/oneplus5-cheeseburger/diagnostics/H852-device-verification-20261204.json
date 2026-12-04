@@ -162,6 +162,8 @@
     {
       "send_print_s": 2256.051090,
       "delivery_print_s": 2256.191200,
+      "send_event_ms": 2248274,
+      "delivery_event_ms": 2248274,
       "sender_pid": 27,
       "receiver_pid": 57,
       "receiver_tid": 2330,
@@ -170,12 +172,21 @@
     {
       "send_print_s": 2683.938565,
       "delivery_print_s": 2684.838561,
+      "send_event_ms": 2683210,
+      "delivery_event_ms": 2683211,
       "sender_pid": 27,
       "receiver_pid": 57,
       "receiver_tid": 2330,
       "pair": 3
     }
   ],
+  "ctxreq_0x9d0a_time_semantics": {
+    "event_clock": "mach_absolute_time() / 19200, stored as integer milliseconds",
+    "pair_1_event_delta_ms": 0,
+    "pair_3_event_delta_ms": 1,
+    "print_delay_cause": "The exporter calls IOSleep(900) between rows; the 140 ms and 900 ms print gaps are therefore not delivery latency.",
+    "delivery_scope": "D proves kernel delivery to the receiving task/thread. It does not prove business processing or a completed reply."
+  },
   "display": {
     "first_frame_observed": false,
     "last_panel_writes_s": 3480.283428,
