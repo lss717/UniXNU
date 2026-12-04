@@ -1,9 +1,11 @@
 --- a/bsd/kern/kern_exec.c
 +++ b/bsd/kern/kern_exec.c
-@@ -7334,6 +7334,8 @@
+@@ -7334,8 +7334,10 @@
  volatile int native_gpu_addon2_status = -1;
  volatile int native_gpu_addon3_stage = 0;
  volatile int native_gpu_addon3_status = -1;
+ volatile int native_gpu_addon4_stage = 0;
+ volatile int native_gpu_addon4_status = -1;
 +volatile int native_gpu_springboard_late_stage = 0;
 +volatile int native_gpu_springboard_late_status = -1;
  static void
