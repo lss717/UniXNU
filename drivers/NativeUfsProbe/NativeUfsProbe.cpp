@@ -764,7 +764,7 @@ extern "C" void native_bks_focus_dump (unsigned sample);
 extern "C" void native_pairport_export (void);
 extern "C" void native_sb_pc_sample_instance (const char *name, unsigned sample,
                                               unsigned instance);
-/* H848: persistent SpringBoard stage bitmap exported from a dedicated worker. */
+/* H848: persistent SpringBoard stage bitmap consumed by the existing exporter. */
 extern "C" void native_h848_stage_sample (unsigned sample);
 extern "C" void native_sb_set_quiet (int on);
 extern "C" void native_sb_trace_start (void);
@@ -839,16 +839,6 @@ a540DisplayGate (unsigned sample)
          (unsigned)native_legacy_transfer_calls,
          (unsigned)native_legacy_frame_count);
 }
-static void
-a540H848StageThread (void *, wait_result_t)
-{
-  for (unsigned sample = 0;; sample++) {
-    IOSleep (60000);
-    native_h848_stage_sample (14000 + sample * 30);
-    native_log_flush_hook ();
-  }
-}
-
 static void
 a540SpringBoardSamplerThread (void *, wait_result_t)
 {
@@ -1070,7 +1060,12 @@ static void
 a540BksFocusExporterThread (void *, wait_result_t)
 {
   IOLog ("NATIVE_BKS_EXPORT: started\n");
+  IOLog ("NATIVE_H849_STAGE: passive_export=1 period=60s\n");
   for (unsigned sample = 16000;; sample++) {
+    if (sample > 16000 && (sample - 16000) % 6 == 0) {
+      native_h848_stage_sample (14000 + ((sample - 16000) / 6) * 30);
+      native_log_flush_hook ();
+    }
     native_bks_focus_dump (sample);
     native_ctxreq_export ();
     native_log_flush_hook ();
@@ -5135,14 +5130,6 @@ NativeUfsProbe::start (IOService *provider)
     IOLog ("NATIVE_SBPC: start rc=%x\n", sbRet);
     if (sbRet == KERN_SUCCESS) {
       thread_deallocate (sbSampler);
-    }
-  }
-  {
-    thread_t h848Stage = THREAD_NULL;
-    kern_return_t h848Ret = kernel_thread_start (a540H848StageThread, nullptr, &h848Stage);
-    IOLog ("NATIVE_H848_STAGE: start rc=%x\n", h848Ret);
-    if (h848Ret == KERN_SUCCESS) {
-      thread_deallocate (h848Stage);
     }
   }
   {

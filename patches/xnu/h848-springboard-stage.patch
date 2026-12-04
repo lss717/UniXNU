@@ -55,11 +55,11 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
 +	native_h848_stage_found = 0;
 +	proc_iterate(1U | 4U, native_h848_stage_collect, NULL, NULL, NULL);
 +	if (native_h848_stage_found) {
-+		printf("NATIVE_H848_STAGE: build=H848 sample=%u pid=%d stage=%s\n",
++		printf("NATIVE_H848_STAGE: build=H849_PASSIVE_STAGE_EXPORT sample=%u pid=%d stage=%s\n",
 +		    native_h848_stage_sample_no, native_h848_stage_pid,
 +		    native_h848_stage_name);
 +	} else {
-+		printf("NATIVE_H848_STAGE: build=H848 sample=%u miss=SpringBoard\n",
++		printf("NATIVE_H848_STAGE: build=H849_PASSIVE_STAGE_EXPORT sample=%u miss=SpringBoard\n",
 +		    native_h848_stage_sample_no);
 +	}
 +}
