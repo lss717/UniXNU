@@ -63,6 +63,26 @@
       "cdc_instance": "USB\\VID_1209&PID_0001\\OP5CDCH408"
     }
   },
-  "conclusion": "The TLS-free observer hypothesis is supported offline: the current observer matches the successful historical Mach-O flags and its new CDHash is trusted. The device run is inconclusive because the kernel log stream stopped at 91.78 seconds, before SpringBoard exec on this build. It must not be treated as evidence that H850 failed to load or as a BKS negative.",
-  "required_next_action": "Physically reboot the phone. After it returns, preserve this failed run and design the next minimal check around the early CDC stall; do not repeat the identical H850 boot until the host/device stall and the observer load result are separable."
+  "retry_after_physical_restart": {
+    "start_state": "TWRP, unique ADB serial 16149951, no Fastboot or CDC",
+    "fastboot_boot_started": "2026-12-04T14:42:32.804+08:00",
+    "fastboot_boot_ok": "2026-12-04T14:42:45.064+08:00",
+    "fastboot_output": "Sending OKAY; Booting OKAY; Finished; exit_code=0; elapsed_ms=12246",
+    "cdc_ready": "2026-12-04T14:43:58.943+08:00",
+    "capture_process_started": "2026-12-04T14:43:58.992+08:00",
+    "decoder_started_after_raw_open": "2026-12-04T14:44:29.711+08:00",
+    "boot_id": "60E569ED",
+    "raw_frames": 8,
+    "raw_bytes": 816,
+    "raw_sha256": "81b48aec170d37b900ffb5a80f43c06f15fde5cfad73a7b709a7059aaa4c189f",
+    "decoded_sha256": "3da05a19ebf7043faaaab6243208e4544a03e7883e257fcb4ad352314a4dbf4d",
+    "coverage": "91.743118-91.766077 seconds only",
+    "springboard_exec_observed": false,
+    "observer_loaded": false,
+    "stage_token_observed": false,
+    "close": "opcode=1 WriteFile failed with Win32 error 121 before ACK; no state change",
+    "final": "CDC remained enumerated and nonresponsive; ADB/Fastboot/EDL absent"
+  },
+  "conclusion": "The TLS-free observer hypothesis remains supported by offline evidence: its Mach-O flags now match the historically successful observer and its CDHash is trusted. Two device runs are inconclusive because each stopped at about 91.75 seconds, before SpringBoard exec. The formal COM reader also acquired the port about 30 seconds after the launcher's preparatory probe in both runs, creating a reproducible host-side early-handshake gap. Neither run can be treated as observer failure or a BKS negative.",
+  "required_next_action": "Physically reboot the phone again. Before another temporary boot, remove the preparatory COM open/close and hand the port directly to one reader so observation starts at the first CDC event. Keep H850 unchanged and judge the single reader's first H848S token before any BKS interpretation."
 }
