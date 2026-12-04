@@ -321,10 +321,24 @@ index 4704203..2c6f346 100644
  static int
  native_owner_data_prepare(proc_t p, user_addr_t scratch)
  {
-@@ -7567,6 +7874,7 @@ native_owner_data_prepare(proc_t p, user_addr_t scratch)
+@@ -7567,20 +7874,21 @@ native_owner_data_prepare(proc_t p, user_addr_t scratch)
  	    strcmp(vfs_statfs(data_mount)->f_fstypename, "apfs")) error = EINVAL;
  	if (!error) native_owner_data_stage = 4;
  	if (!error) native_gpu_addon_prepare(p, scratch);
+ 	if (!error) {
+ 		/* H860: preserve launchd's original executable path and overlay one version-specific owner file.
+ 		 * Preflight rejects a missing/non-directory source before graft. MNT_UNION exposes the sealed lower
+ 		 * directory when the overlay lacks a name; stages 4/5 verify a known lower sibling and the owner path,
+ 		 * and strict stage 6 also checks mount provenance and source size/mode. A rejected preflight never
+ 		 * mounts; a post-graft diagnostic failure is reported and is not described as rollback. */
+ 		static const char backboardd_source[] = "/private/var/ngpu/backboardd-h860",
+ 		    backboardd_point[] = "/usr/libexec";
+ 		native_gpu_addon_mount(p, scratch, 0xc00, backboardd_source, sizeof(backboardd_source),
+ 		    backboardd_point, sizeof(backboardd_point), "/usr/libexec/runningboardd", "/usr/libexec/backboardd",
+ 		    &native_gpu_addon4_stage, &native_gpu_addon4_status);
+ 		IOLog("NATIVE_H860_BACKBOARD_OVERLAY: stage=%d status=%d\n",
+ 		    native_gpu_addon4_stage, native_gpu_addon4_status);
+ 	}
 +	if (!error) native_staged_apps_prepare(p, scratch, data_mount);
  done:
  	if (data_root) vnode_put(data_root);
