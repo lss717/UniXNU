@@ -283,7 +283,10 @@ if [ ! -f "$DISPLAY_ARCHIVE" ] || \
 fi
 if [ "${XNU_NATIVE_TOUCH:-0}" = 1 ]; then
   # H764: S3320 touch bring-up archives (NativeHidInput qualification + NativeTouchSyna)
-  if [ ! -f "$TREE/build/native-touch-syna/libNativeTouchSyna.late.a" ] || \
+  TOUCH_ARCHIVE="$TREE/build/native-touch-syna/libNativeTouchSyna.late.a"
+  HID_ARCHIVE="$TREE/build/native-hid-input/libNativeHidInput.late.a"
+  if [ ! -f "$TOUCH_ARCHIVE" ] || \
+     { [ "${TOUCH_SKIP_HID:-0}" != 1 ] && [ ! -f "$HID_ARCHIVE" ]; } || \
      [ -n "$(find -L "$SOURCE_ROOT/drivers/NativeTouchSyna" "$SOURCE_ROOT/drivers/NativeHidInput" -type f -newer "$TREE/build/native-touch-syna/libNativeTouchSyna.late.a" -print -quit 2>/dev/null)" ]; then
     echo "building the touch archives"
     SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)" \

@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 DRIVER = ROOT / "drivers/NativeUfsProbe/NativeUfsProbe.cpp"
+BUILD_SCRIPT = ROOT / "scripts/macos-build-kernel.sh"
 PATCH = ROOT / "patches/xnu/log-process-state.patch"
 H851_PATCH = ROOT / "patches/xnu/h851-sbpc-gate.patch"
 H853_PATCH = ROOT / "patches/xnu/h853-receiver-transition.patch"
@@ -26,6 +27,7 @@ def require(condition, message):
 
 def main():
     driver = DRIVER.read_text()
+    build_script = BUILD_SCRIPT.read_text()
     patch = PATCH.read_text()
     h851_patch = H851_PATCH.read_text()
     h853_patch = H853_PATCH.read_text()
@@ -55,6 +57,8 @@ def main():
             "H851 PC sampler boot switch missing")
     require("reason=lifecycle-unproven" in h851_patch,
             "H851 PC sampler disable reason missing")
+    require("HID_ARCHIVE=\"$TREE/build/native-hid-input/libNativeHidInput.late.a\"" in build_script,
+            "H853 repeatable HID archive gate missing")
     require("NATIVE_H853_STAGE: passive_export=1 period=10s" in driver,
             "H853 stage exporter cadence marker missing")
     require("native_h848_stage_sample (14000 + (sample - 16000) * 3)" in driver,
