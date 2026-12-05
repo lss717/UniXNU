@@ -1,0 +1,64 @@
+{
+  "result": "H862_OFF_RECOVERED_CDC_AND_ADVANCED_TO_BACKBOARDD",
+  "source": {
+    "unixnu": "f9b7b93620c45c32ae8c506055134cbaa959df91",
+    "device": "a1a55808d9dcc6e88a2a22af622be1eed0a7538c",
+    "native_metal": "5a437623f084e9839c3b22f161eaae5e2b6e6aa1"
+  },
+  "artifacts": {
+    "kernel_sha256": "b741f60c13ef24d85398aabec38c0c815e5d6ec958d54f426497a594974a60d4",
+    "boot_off_sha256": "b80a4e789476ca00a2dfa4c54e403d9cd80ca638441b4f61dbb5fd32324fe62e",
+    "payload_off_sha256": "1a9dc1dcf0b4c29e9ba82c96d29e49264eb72c14a2a38dd8ef328926f938bf91"
+  },
+  "device": {
+    "serial": "16149951",
+    "boot_requested": "2026-12-05T13:14:23.511+08:00",
+    "fastboot_boot_rc": 0,
+    "fastboot_boot_elapsed_ms": 12166,
+    "cdc_first_seen": "2026-12-05T13:15:52.769+08:00",
+    "open_attempts": 1,
+    "first_byte_latency_ms": 21,
+    "last_cdc_device_time_s": 599.877040,
+    "last_usb_healthy_sample_s": 587.695867,
+    "uxc1_sent": false,
+    "capture_stop": {
+      "time": "2026-12-05T13:24:24.0324714+08:00",
+      "reason": "port closed after ReadFile cancellation"
+    }
+  },
+  "capture": {
+    "frames": 2892,
+    "payload_bytes": 422175,
+    "raw_bytes": 514719,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0,
+    "raw_sha256": "308b67832e249e753e70da75fd347779b4a0f2fd0b900768e19bb25cda9f03d9",
+    "decoded_sha256": "c69f12940d6424f3c25bf12d8a1a7100266f70f31ddfa2c2241c72f861271e11",
+    "checkpoint_sha256": "65f10ac8c63cb0b06543be8f36af35167a5a96ddf85b89fc0b8a9e484b3325ce",
+    "events_sha256": "0b1ef73aaaec982e5377aaf09d3776e3f235a40094c0bbd9e37d6b5b630c50fd"
+  },
+  "progress": {
+    "h861_log_encoder_panic_absent": true,
+    "native_h862_overlay_state": "stage=7 status=0",
+    "eight_cores_online": true,
+    "native_hid_start_s": 117.001657,
+    "iohid_event_driver_start_s": 117.005572,
+    "springboard_exec_s": 145.978418,
+    "springboard_c011_s": 415.116167,
+    "springboard_c121_s": 425.117415,
+    "backboardd_exec_s": 443.400692,
+    "target_messages_observed": false,
+    "bks_or_first_frame_claim": "none"
+  },
+  "final_state": {
+    "adb": false,
+    "fastboot": false,
+    "edl": false,
+    "capture_owner": false,
+    "decoder": false,
+    "pnp_stale_com_node": "USB\\VID_1209&PID_0001\\OP5CDCH408",
+    "physical_restart_required_for_ring_pull": true
+  },
+  "next": "After physical restart, enter TWRP read-only and pull the current persistent ring to classify the ~600 s USB close. Do not run the on payload before that classification."
+}

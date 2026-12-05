@@ -33658,6 +33658,18 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 718 (2026-12-05): H862 split-heartbeat off 越过旧日志断言并恢复 CDC；boot stable to backboardd, host port closed near 600 s
+
+- 使用固定 `b80a4e78…e62e` off boot 对唯一 `16149951` 只执行一次临时 `fastboot boot`。`13:14:40.972` 完整返回 RC=0，耗时 12.166 s；boot 前 CDC 为 0、TWRP 身份和 boot SHA 均已复核。没有 flash/erase/format，未发送 UXC1，未启动 on。
+- CDC 在 `13:15:52.769` 首次出现，single-owner reader 于 `13:15:55.178` 第一次 Open 即成功，DTR/RTS=true；`21 ms` 后收到首字节，未重现 H857/H859 的首开竞态。捕获从设备时间约 `93.880 s` 开始，CR C/sequence gap/boot switch 均为 0。
+- H861 的 `27.901 s` log-encoder panic 未再出现。新 `NATIVE_H862_OVERLAY_STATE` 在 `94.1005926/107.685063/119.889176… s` 持续输出 `stage=7 status=0`，紧邻缩减参数后的 `NATIVE_UFS_ALIVE`；该结果证明拆分确实消除了该早期失败，但仍不能单独证明是唯一历史原因。
+- 八核继续 online：`148.326359 s` 为 `online=8 seen_mask=0x7f`，之后仍出现 8-core RUN/STEP。`117.001657 s` NativeHidInput start，`117.005572 s` IOHIDEventDriver start，TOUCH19 注册和事件发送可达。
+- SpringBoard 在 `145.978418 s` exec；`415.116167 s` 首次给出 `H848S-00000001-C011`，`425.117415 s` 进入 `C121` 并持续。真实 `/usr/libexec/backboardd` 于 `443.400692 s` exec，证明 off 轮保持原 launchd 路径和无 overlay 运行。因 overlay off，本轮不生成 backboardd observer 记录，不能据其缺失评价服务 observer。
+- 截至最后可靠 CDC 边界 `599.877040 s`，未观察到 `0x5b9173`、`0x5b91d7`、`0x9d0a`、`H859_BBSVC` 或 focus instance；这些不能称为永久阴性。最后可见 USB 状态为 `587.695867 s`: `started=1 connected=1 active=1 fault=0 completions=2821`。
+- 主机 reader 在墙上时间 `13:24:23.983` 收到第一次 `ReadFile` canceled，随后连续 `The port is closed`，于 `13:24:24.032` 正常执行收尾；不是 capture 到预设 700 秒超时。共保存 2,892 帧、payload `422,175 B`、raw `514,719 B`，CRC/gap/boot switch 均为 0。此时尚未发送 UXC1。
+- 收尾检查无 ADB、Fastboot、EDL 或 capture/decoder owner，但 Windows PnP 仍残留一个关闭的 `VID_1209&PID_0001\OP5CDCH408` COM8 节点。没有重开第二个 owner，也没有据 PnP 残留宣称 CDC 仍可用。当前无法软件进入 TWRP，需用户物理重启后才能只读回捞本 boot 的持久环，判断 600 秒断流是设备重置、内核停住还是 USB 端关闭。
+- raw/decoded/checkpoint/events SHA-256 分别为 `308b6783…03d9`、`c69f1294…1e11`、`65f10ac8…25ce`、`0b1ef73a…50fd`。证据目录 `display-first-frame/logs/h862-split-heartbeat/run-20261205-off-1/`。H862 是当前可执行基线；本轮没有 BKS/首帧结论，也未启动 on。
+
 ## 717 (2026-12-05): H862 将 overlay 状态从首个超长 UFS heartbeat 拆出，静态工件通过
 
 - 依据 §716 的 `libkern/os/log_encode.c:120` 断点，H862 只修改 `NativeUfsProbe`：从包含约三十个 printf 参数、与 Mother 共用的 `NATIVE_UFS_ALIVE` 中移除 `ovly=%d/%d`，另发一条独立的 `NATIVE_H862_OVERLAY_STATE: stage=%d status=%d`。其它心跳字段、八核/HID/USB/Data/UUID、observer、H861 的 `-ov` 门控及 overlay 默认 off 均保持不变。
