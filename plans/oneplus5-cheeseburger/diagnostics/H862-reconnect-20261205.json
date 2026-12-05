@@ -1,0 +1,45 @@
+{
+  "result": "COM8_RECONNECTED_SAME_BOOT",
+  "source": {
+    "unixnu": "f9b7b93620c45c32ae8c506055134cbaa959df91",
+    "device": "a1a55808d9dcc6e88a2a22af622be1eed0a7538c",
+    "native_metal": "5a437623f084e9839c3b22f161eaae5e2b6e6aa1"
+  },
+  "reconnect": {
+    "port": "COM8",
+    "open_begin": "2026-12-05T13:31:44.3050533+08:00",
+    "open_ok": "2026-12-05T13:31:44.3742150+08:00",
+    "attempt": 1,
+    "dtr": true,
+    "rts": true,
+    "first_byte_latency_ms": 2
+  },
+  "capture": {
+    "boot_id": "0x60FC5CB5",
+    "frames": 180,
+    "payload_bytes": 22987,
+    "raw_bytes": 28747,
+    "raw_sha256": "ea04d4fdeec94ec8eff111732bc4225d0e5b21f4150e0ca5764bad9aafe9eb3b",
+    "decoded_sha256": "200f9bdf2a22877d8c4d4256dfb678529a1214e6b1223058209fe2b9cb086842",
+    "checkpoint_sha256": "388806b4662e6c54afbe6489343126a5bcf6021449415376aa43f3d07d9a3ee8",
+    "events_sha256": "82f4ad232c39e661888e20fe07f775cb13b3d1f9af3bb5def17351b93e1f5a9c"
+  },
+  "sequence_continuity": {
+    "previous_last_seq": 2891,
+    "reconnect_first_seq": 2893,
+    "exactly_one_unobserved_sequence_number": true,
+    "device_dropped_before": 8430,
+    "device_dropped_after": 8430
+  },
+  "kernel_progress": {
+    "last_previous_cdc_s": 599.87704,
+    "reconnect_first_event_s": 1040.341967,
+    "usb_status_s": 1045.409751,
+    "usb_transitions": 3,
+    "usb_fault": 0,
+    "springboard_stage": "H848S-00000401-C202",
+    "panic_seen": false,
+    "target_messages_seen": false
+  },
+  "conclusion": "The USB transport closed near 600 seconds, but the kernel continued on the same boot; a physical replug restored a bounded capture. This does not evaluate overlay on or BKS."
+}

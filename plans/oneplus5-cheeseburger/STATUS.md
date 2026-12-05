@@ -33658,6 +33658,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 719 (2026-12-05): COM8 physical replug recovered the H862 USB transport on the same boot; kernel advanced to C202
+
+- 用户物理拔插 USB 后，按请求不重启镜像，只使用 single-owner capture 重开一次 COM8。`13:31:44.305` OPEN 开始，`13:31:44.374` 首次尝试即成功，DTR/RTS=true；`13:31:44.403` 收到首字节，延迟 2 ms。没有第二个 COM owner，也没有发送 UXC1。
+- 重连采集 30 秒后正常结束：180 帧、22,987 B payload、28,747 B raw，CRC/gap/boot switch 均为 0。boot id 仍为 `0x60FC5CB5`，与 §718 同一 boot。上一段最后完整帧 seq=2891，重连首帧 seq=2893，只跨过一个未接收序号；设备 dropped 计数前后均为 8430。故这是主机链路断开期间的一个帧序号缺口，不是 boot 变化或新内核。
+- 同 boot 在 1040–1069 秒继续推进且没有 panic。`1045.409751 s` USB 状态为 `started=1 connected=1 active=1 fault=0 completions=2920 transitions=3`；`1045.569697 s` SpringBoard 已从断流前的 `H848S-00000001-C121` 推进到 `H848S-00000401-C202`，之后持续到 `1065/1066 s`。这直接修正 §718 的收尾边界：约 600 秒是主机/USB transport 丢失，内核并未因此停止，物理重启不是恢复该事件的必要条件。
+- 新窗口仍没有 `0x5b9173`、`0x5b91d7`、`0x9d0a`、`H859_BBSVC` 或非零 focus instance；overlay 仍为 off，因而 backboardd observer 不加载。该结果不评价 overlay on 或 BKS 处理，也仍不是首帧阴性。
+- raw/decoded/checkpoint/events SHA-256 分别为 `ea04d4fd…eb3b`、`200f9bdf…6842`、`388806b4…3ee8`、`82f4ad23…5a9c`。证据目录 `display-first-frame/logs/h862-split-heartbeat/run-20261205-off-1/reconnect-1/`。当前无 ADB、Fastboot、EDL 或 capture owner，残留 COM8 节点但句柄已由 collector 正常关闭；设备没有重启，后续若要继续必须再开一次有界 single-owner 窗口或由用户再次物理拔插。
+
 ## 718 (2026-12-05): H862 split-heartbeat off 越过旧日志断言并恢复 CDC；boot stable to backboardd, host port closed near 600 s
 
 - 使用固定 `b80a4e78…e62e` off boot 对唯一 `16149951` 只执行一次临时 `fastboot boot`。`13:14:40.972` 完整返回 RC=0，耗时 12.166 s；boot 前 CDC 为 0、TWRP 身份和 boot SHA 均已复核。没有 flash/erase/format，未发送 UXC1，未启动 on。
