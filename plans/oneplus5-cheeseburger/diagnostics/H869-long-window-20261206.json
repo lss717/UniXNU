@@ -1,0 +1,131 @@
+{
+  "status": "SPRINGBOARD_BKS_HANDOFF_AND_REPLY_CONFIRMED_NO_SELECTOR_OR_FRAME",
+  "date": "2026-12-06",
+  "run": "H869 reuse, run-20261206-2",
+  "source": {
+    "artifact_reused_without_rebuild": true,
+    "unixnu": "44d585a67f5d7bd6f107bad82b48fc4123475533",
+    "native_mobile_display": "34e1d4e9eda4e0ade1b3d002c47e9f120ef5d879",
+    "device": "12f6681f106f27bbf1a0196c5292a7ac13dc5f6e"
+  },
+  "artifacts": {
+    "kernel_sha256": "06b1f6e9da64ae1f5933eceb8d14c03c9fb1f35eba8c237af40c27462a4eb215",
+    "payload_sha256": "1ca91c060bffb1eb7579285e9a71ca62a7b185b47b4571e6c25a9f7e00db6c4a",
+    "boot_sha256": "f5960c288abd4b8a871187a4972181cdee8907e0acf90155274b2292a960caab",
+    "preboot_verification": "H869_ARTIFACT_PASS"
+  },
+  "boot": {
+    "serial": "16149951",
+    "identity": {
+      "model": "ONEPLUS A5000",
+      "project_name": "16859"
+    },
+    "valid_fastboot_boot_count": 1,
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12135,
+    "partition_write": false
+  },
+  "capture": {
+    "boot_id": "60DCEABE",
+    "coverage_start_s": 91.020264,
+    "coverage_end_s": 2024.461146,
+    "frames": 12507,
+    "raw_bytes": 2356234,
+    "raw_sha256": "97cfdbf6b2fb30d2d48bf33d77f8c88ded5ab90d889e56764f584aa79bcb2034",
+    "decoded_bytes": 1970598,
+    "decoded_sha256": "775cc0fbf7c900835865474d42b684ab2ff42eb45569ea56127338c929b790d1",
+    "payload_bytes": 1956010,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0
+  },
+  "timeline": {
+    "springboard_exec_s": 144.184588,
+    "provider_start_s": 149.008091,
+    "springboard_stage_transitions": [
+      {"time_s": 422.431956, "stage": "H848S-00000001-C121"},
+      {"time_s": 576.658316, "stage": "H848S-00000001-C151"},
+      {"time_s": 586.795373, "stage": "H848S-00000401-C151"},
+      {"time_s": 657.368908, "stage": "H848S-00000401-C202"},
+      {"time_s": 1645.385961, "stage": "H848S-00000441-C202"},
+      {"time_s": 1926.373747, "stage": "H848S-000004c1-C202"}
+    ],
+    "chronod_target_instance": {
+      "sender_pid": 189,
+      "sender": "chronod",
+      "s_time_s": 1376.845543,
+      "q_time_s": 1376.901821,
+      "kmsg_instance": 1,
+      "queue": "0xfffffff4f2518700",
+      "receiver_while_observed": 1,
+      "explicit_per_instance_r_observed": false
+    },
+    "springboard_target_instance": {
+      "sender_pid": 27,
+      "sender": "SpringBoard",
+      "s_time_s": 1655.388511,
+      "q_time_s": 1655.388573,
+      "kmsg_instance": 2,
+      "queue": "0xfffffff4f2518700",
+      "receiver_before_s": 1,
+      "receiver_transition_s": 1916.372530,
+      "receiver_after": 57,
+      "receiver_comm": "backboardd",
+      "receive_tid": 4475,
+      "r_time_s": 1916.372333,
+      "queue_count_after_r": 0
+    },
+    "reply": {
+      "id": "0x5b91d7",
+      "sender_pid": 57,
+      "sender": "backboardd",
+      "recipient_pid": 27,
+      "recipient": "SpringBoard",
+      "request_instance": 2,
+      "s_time_s": 1916.372394,
+      "direct_delivery_time_s": 1916.372452,
+      "delivery_tid": 333,
+      "focus_responder_pid": 57,
+      "focus_response": "0x5b91d7"
+    }
+  },
+  "display_client": {
+    "service_present": true,
+    "start_display_calls": 1,
+    "start_call_ret": true,
+    "observed_selectors": [8, 28, 88, 57, 15, 22, 8, 29, 33, 79, 74, 12, 79, 6, 27, 17, 84, 50],
+    "selector_4_or_5_observed": false,
+    "validation_observed": false,
+    "transfer_observed": false,
+    "retirement_observed": false,
+    "presented_frame_event_6_observed": false
+  },
+  "other_protocol_checks": {
+    "target_005b9173_occurrences": 111,
+    "target_009d0a_occurrences": 0,
+    "cadisplay_failure_occurrences": 0,
+    "springboard_exit_occurrences": 0,
+    "ioacceleratores_failed_match_occurrences": "frequent after the BKS reply; H762 also records 4673 equivalent failed matches, so this is not sufficient causal evidence"
+  },
+  "safe_close": {
+    "uxc1_request": 424759,
+    "ack_time_s": 2031.465540,
+    "reboot_armed_time_s": 2031.649694,
+    "reboot_execute_time_s": 2031.649830,
+    "mach_reboot_time_s": 2031.751820,
+    "shutdown_raw_sha256": "cb0f227f3808b469f7c5d5cc1d87d9f76b83ab411333ee1bbe0d33705df5189c",
+    "shutdown_decoded_sha256": "b6060b41a6e89686cc139a2588455837647e06d798b6946deca5124078068142"
+  },
+  "comparison": {
+    "H762": "SpringBoard 0x5b9173 S/Q at 334.590; explicit R at 464.430 after receiver transfer to backboardd; 0x5b91d7 reply followed; selector 4 first appeared at 2487.485.",
+    "H862": "SpringBoard 0x5b9173 handoff to backboardd around 1966; selector 4/5 later appeared around 3362 in the retained long-run log.",
+    "H869": "The BKS handoff and reply completed at 1916 and stage advanced, but selector 4/5 had not appeared by 2024. This is not a BKS-port failure and is not old enough to judge the selector stage."
+  },
+  "device_final_state": "Android, unique serial 16149951, sys.boot_completed=1, no capture/decoder/fastboot owner",
+  "limitations": [
+    "The chronod message instance 1 remained the queue head through the sampled interval; no distinct per-instance R line for that message was captured, although the later SpringBoard instance 2 has an explicit R and reply.",
+    "No selector 4/5, validation, transfer, retirement, 0x9d0a or presented frame appeared by 2024 seconds.",
+    "H762 and H862 put the comparable selector window hundreds of seconds after BKS completion, so the 2024-second negative does not prove a selector-stage failure."
+  ],
+  "next_minimal_question": "Reuse the same artifact for a third single-owner run and observe from the completed 0x5b9173/0x5b91d7 transaction through at least the historical selector window; identify the SpringBoard thread/state between its post-reply stage and the first selector 4 request."
+}
