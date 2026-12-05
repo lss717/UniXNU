@@ -1,0 +1,72 @@
+{
+  "status": "COMPLETE",
+  "date": "2026-12-05",
+  "boot": {
+    "slot_boot": "1ea1d1aa",
+    "slot_build": "H635",
+    "header_boot_id": 87596493717,
+    "header_uptime_s": 4535,
+    "slots_written": 2596,
+    "slot_count": 247,
+    "write_errors": 25,
+    "matches_extended_host_boot": true
+  },
+  "pull": {
+    "device_serial": "16149951",
+    "mode": "TWRP recovery",
+    "partition": "userdata_ios",
+    "window_bytes": 33554432,
+    "ring_window_sha256": "78d486314e3a966981a836c57aa8cacb91fdcabbea9a27edc177d97e2c031e3",
+    "decoded_sha256": "663280710787d9bf722d3c746cf0df066350af64879097878f2f678f9b1c20ff",
+    "coverage_start_s": 4479.667705,
+    "coverage_end_s": 4562.055517,
+    "partition_write": false,
+    "fastboot_boot": false
+  },
+  "display_tail": {
+    "gate_samples": 8,
+    "first_gate_s": 4485.877683,
+    "last_gate_s": 4558.769966,
+    "gate": "dpy=4/38/1/7/0 s345=1/4/4 val=0 xf=0 fr=0",
+    "native_frame": 0,
+    "retirement_observed": 0,
+    "accepted_validation": 0,
+    "selector4_events": 0,
+    "selector5_events": 0,
+    "springboard_stage_last_s": 4556.357762,
+    "springboard_stage": "H848S-0003f4ff-C202"
+  },
+  "service_and_platform": {
+    "bks_receiver_pid": 57,
+    "bks_port_active_samples": 8,
+    "bks_queue_count": 0,
+    "cpu_online": 8,
+    "cpu_seen_mask": "0xff",
+    "ufs_last_s": 4550.009978,
+    "ufs_seq_done": "1662823/1662823",
+    "ufs_timeout_ocs_dbto_recover": "0/0/0/0",
+    "panic": false
+  },
+  "usb_tail": {
+    "last_status_s": 4532.729210,
+    "started": 1,
+    "connected": 1,
+    "active": 0,
+    "fault": 0,
+    "completions": 28112,
+    "bytes": 5984146,
+    "age_ms": 833637,
+    "transitions": 2,
+    "configured": 1,
+    "tx_bytes": 5084639,
+    "rx_bytes": 0,
+    "dropped": 361742
+  },
+  "conclusion": "The persistent tail proves the H862 off boot continued for at least 4562 seconds after the host-pulled capture ended. USB remained configured and fault-free while the host endpoint was inactive; eight cores and UFS remained healthy. The display gate stayed unchanged with zero validation, transfer, and presented frames.",
+  "limitations": [
+    "The 247-slot ring retained only 4479.667705-4562.055517 s and cannot fill the 3698.577383-4479.667705 s gap.",
+    "No early BKS or 0x9d0a event is present in this tail, so ring rotation cannot recover that evidence.",
+    "No safe user-space stack or wait object is present for the selector-4 caller."
+  ],
+  "next": "Keep the device parked in TWRP and proceed offline on the selector-4 dispatch target and swap callback registration. A later device candidate should add only CPU and entry/return markers to the existing selector wrapper if source review cannot close why status=0 does not reach native_legacy_swap_validation."
+}

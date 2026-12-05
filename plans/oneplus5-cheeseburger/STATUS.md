@@ -33658,6 +33658,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 725 (2026-12-05): H862 off persistent tail proves boot alive to 4562 s; display still stopped before swap validation
+
+- 用户物理重启后，设备恢复为唯一 TWRP `16149951`。使用既有 `h103-log-pull.py --slots 247` 只读回捞 `userdata_ios` 末 32 MiB；未清日志、未写分区、未重新 boot。环 header 的 `slot_boot=1ea1d1aa`、`slot_build=H635` 与 §724 的 host boot 完全一致，`slots_written=2596/247`、header uptime `4535 s`、`write_errors=25`。
+- 环实际覆盖 `4479.667705–4562.055517 s`，只保留本轮约 82.4 秒尾段；它不能填补 host capture 末尾 `3698.577383 s` 到环首 `4479.667705 s` 之间约 781 秒，也不能补早期 `0x9d0a`。但这段足以证明该 H862 off boot 在 host 停止读取后仍继续运行到至少 4562 秒。
+- 后段 8 次 `NATIVE_DISPLAY_GATE` 全部保持 `dpy=4/38/1/7/0 s345=1/4/4 val=0 xf=0 fr=0`（`4485.878–4558.770 s`）；尾段没有 `NATIVE_FRAME`、`retirement observed`、accepted validation、selector 4/5、`0x5b9173/0x5b91d7/0x9d0a` 或 panic。SpringBoard 在 `4514.689–4556.358 s` 仍是 `H848S-0003f4ff-C202`，BKS 端口 8 次均为 `active=1 receiver=57 queue_count=0`，说明服务端口未丢失但后段没有新的目标事务。
+- `4501.793/4532.729 s` 的 USB 状态为 `started=1 connected=1 active=0 fault=0 completions=28112 bytes=5984146 age_ms≈802700/833637 transitions=2`；`CHEESEBURGER_USB: alive` 仍为 `configured=1`，末尾 tx 固定为 `5,084,639 B`、drops `361742`。这与 host reader 已关闭一致，不支持控制器 fault 或设备重新枚举；本 boot 没有恢复实际 TX 的原因是主机没有重新打开同一 owner，而不是端点 fault。
+- 后段 UFS 仍健康：`4550.010 s` 为 `seq=1662823 done=1662823 timeout=0 ocs_err=0 dbto=0 recover=0 flight=0`；八核 beat 仍为 `cpus=8 avail=8 seen=0xff`。因此首帧缺口继续限定在 selector 4/5 之后、swap validation 之前的显示路径，而不是内核停止、UFS 或 CPU bring-up。
+- evidence `display-first-frame/logs/h862-split-heartbeat/ring-off-2-long-20261205/`；32 MiB ring window SHA-256 `78d48631…c031e3`，decoded SHA-256 `66328071…1c20ff`。机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H862-off2-persistent-tail-20261205.json`。设备当前停在唯一 TWRP，无 capture/decoder/Fastboot owner；本轮未执行任何启动、刷写、擦除或格式化。
+
 ## 724 (2026-12-05): H862 off extended to 3698 s; display reached selector 4/5, but no swap validation, transfer or presented frame
 
 - 用户要求把 H862 off 同一次启动继续观察更久，因此在本机唯一 `16149951` 上从 recovery 只执行一次 `fastboot boot`；`15:34:22.236` 命令完整返回 RC=0、12.130 s。CDC 于 `15:35:33.523` 出现，单 owner 在 attempt 4 于 `15:35:43.913` 打开 COM8，首字节 3 ms 后到达。采集配置为 3600 s、`export_at=999999`，未发送 UXC1、未 flash/erase/format、未写分区。
