@@ -191,7 +191,7 @@ def main():
         '"/usr/libexec/backboardd"',
         'vnode_vtype(probe) != VDIR',
         'NATIVE_H860_BACKBOARD_OVERLAY',
-        'PE_parse_boot_argn("sheng-backboard-overlay"',
+        'PE_parse_boot_argn("-ov"',
         'NATIVE_H861_BACKBOARD_OVERLAY',
         '*stage = 7',
         '&native_gpu_addon4_stage, &native_gpu_addon4_status',

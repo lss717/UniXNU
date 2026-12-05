@@ -35,7 +35,7 @@ index a5ff474..4704203 100644
 +	 * single factor. Other addon mounts do not parse this argument. */
 +	if (strict_union) {
 +		uint32_t overlay_value = 0;
-+		int overlay_found = PE_parse_boot_argn("sheng-backboard-overlay", &overlay_value, sizeof(overlay_value));
++		int overlay_found = PE_parse_boot_argn("-ov", &overlay_value, sizeof(overlay_value));
 +		int overlay_enabled = overlay_found && overlay_value == 1;
 +		if (!overlay_enabled) {
 +			*stage = 7;
