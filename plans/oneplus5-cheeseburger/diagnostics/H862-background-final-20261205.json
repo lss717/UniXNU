@@ -1,0 +1,55 @@
+{
+  "result": "NO_FIRST_FRAME_IN_COVERED_H862_LOG",
+  "boot_id": "0x60FC5CB5",
+  "capture": {
+    "started": "2026-12-05T13:37:43.6978956+08:00",
+    "ended": "2026-12-05T14:02:30.578345+08:00",
+    "frames": 12791,
+    "payload_bytes": 2103657,
+    "raw_bytes": 2513595,
+    "crc_errors": 0,
+    "sequence_gaps": 3,
+    "boot_switches": 0,
+    "uxc1_sent": false,
+    "raw_sha256": "3c6b99b47d9cdab4fc213fb0ae12675127971ffe952679092ace91439d164ec7",
+    "decoded_sha256": "61b40fa9a800bf0f6ad1ce498fa6dd4759fed2816711e65f0b900ede20a3e962",
+    "checkpoint_sha256": "c28abf3a744db98d953fae286307c4661b878970a34c43eb867624473640c493",
+    "capture_log_sha256": "e82985935624420746c6873dc29dad2e2174aed73ca77e2d146cd855f4a80d14"
+  },
+  "last_covered": {
+    "device_time_s": 2878.303776,
+    "native_frame_count": 0,
+    "panic_count": 0,
+    "display_gate": "dpy=4/18/0/1/0 val=0 xf=0 fr=0",
+    "springboard_stage": "H848S-000374c7-C202"
+  },
+  "bks_progress": {
+    "receiver_transfer_s": 1966.470695,
+    "receiver": 57,
+    "old_instances_received_tid": 4744,
+    "new_instance_received_tid": 5717,
+    "reply_id": "0x5b91d7",
+    "reply_delivered_tid": 332,
+    "context_request_id": "0x9d0a",
+    "context_request_delivery_tids": [2132]
+  },
+  "comparison": {
+    "h762_first_presented_s": 2487.58841,
+    "h862_last_zero_frame_s": 2878.303776,
+    "excess_covered_seconds_without_client_frame": 390.715366
+  },
+  "limitations": [
+    "Three host-side sequence gaps",
+    "Persistent ring for this boot has not yet been pulled after the final return to Android",
+    "No user-space wait object at the display client boundary",
+    "0x9d0a D proves delivery, not business completion"
+  ],
+  "device_state": {
+    "adb": "16149951 OnePlus5",
+    "boot_completed": "1",
+    "fastboot": false,
+    "cdc": false,
+    "capture_owner": false
+  },
+  "next": "Enter TWRP read-only, pull this boot's ring, reconcile sequence gaps, then compare H762 and H862 after the first presented threshold for SpringBoard/backboardd display waits."
+}

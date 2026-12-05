@@ -33658,6 +33658,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 722 (2026-12-05): H862 background capture closed after 2880 s; BKS completed, no first frame in covered log
+
+- 后台 capture 在 `14:02:30.526` 再次收到 `ReadFile operation canceled`，随后端口连续返回 `The port is closed`，`14:02:30.578` 正常结束；最终保存 raw `2,513,595 B`、decoded `2,117,842 B`、12,791 frames、payload `2,103,657 B`。CRC error=0、boot switch=0、累计 sequence gaps=3，未发送 UXC1。
+- 覆盖末尾为设备时间 `2878.303776 s`，`NATIVE_FRAME` 总数为 0，`NATIVE_PANIC` 为 0。最后三次 `NATIVE_DISPLAY_GATE`（2857.948/2867.100/2878.304 s）仍是 `dpy=4/18/0/1/0 val=0 xf=0 fr=0`：有显示客户端和 IOKit calls，但没有 accepted validation、client transfer 或 client frame。对照 H762 在 `2487.588410 s` 已 `presented=1`，H862 到多出约 390 秒仍未出现同口径首帧。
+- 这不是 BKS 阴性。后台窗口内已证明 launchd→backboardd queue transfer、两笔旧请求 R、instance 3 的完整 S/Q/R、`0x5b91d7` 回复及两次 `0x9d0a` 交付。当前剩余分岔已收敛到显示 client/swap/scanout 提交，或 backboardd 对显示请求的业务处理。
+- 当前唯一设备 `16149951` 已自行回到 Android，`sys.boot_completed=1`、当前 uptime `1769.33 s`；ADB 正常，Fastboot/CDC/capture/decoder owner 均为 0。没有 flash、erase、format、分区写或新 boot。
+- raw/decoded/checkpoint/capture SHA-256 分别为 `3c6b99b4…4ec7`、`61b40fa9…e962`、`c28abf3a…c493`、`e8298593…0d14`。证据目录 `display-first-frame/logs/h862-split-heartbeat/background-20261205-1/`。由于主机链路有 3 个序号缺口，结论应表述为“覆盖日志内无首帧”，最终门禁判据仍是 `NATIVE_FRAME` 或 `NATIVE_LEGACY: retirement observed presented>=1`。
+- 下一步应在不重新 boot 的前提下，从 Android 转 TWRP 只读回捞本轮持久环，补齐 3 个 host sequence gap；随后以 H762 的 `2487.588` 为锚，比较 H862 同一时段后的 SpringBoard 用户栈/等待对象和 backboardd display 线程。不要继续增加通用 BKS/XPC 探针。
+
 ## 721 (2026-12-05): H862 live BKS handoff and replies completed; no client frame reached scanout
 
 - 后台持续流在 `1966.470695 s` 记录 `NATIVE_BKS_PORT_RECEIVER`：queue `0xfffffff3fd685100` 从 pid `1` 转到 pid `57`，当时 queue_count=2。随后 `1966.566104/622863 s` 两条 `R` id=`0x5b9173` 分别对应 instance 1/2 的 reply port `0xfffffff3fdb6e7a0`/`0xfffffff3fdca3840`，均由 backboardd `ctx_pid=57`、tid `4744` 接收，result=0。因此 1403–1842 秒观察到的 pid1 持有期是长等待，但最终确实发生接收权移交，不能写成永久不交接。
