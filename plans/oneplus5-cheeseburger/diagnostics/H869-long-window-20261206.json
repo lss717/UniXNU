@@ -65,6 +65,7 @@
       "sender": "SpringBoard",
       "s_time_s": 1655.388511,
       "q_time_s": 1655.388573,
+      "s_to_q_us": 14.427,
       "kmsg_instance": 2,
       "queue": "0xfffffff4f2518700",
       "receiver_before_s": 1,
