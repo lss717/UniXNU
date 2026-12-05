@@ -63,7 +63,10 @@
     "reply_time_s": 2130.929146,
     "context_request_id": "0x9d0a",
     "context_request_ms": 2978770,
-    "context_delivery_print_s": 2982.778056
+    "context_event_s": 2978.770,
+    "context_delivery_print_s": 2982.778056,
+    "reset_after_context_event_s": 5.868713,
+    "time_semantics": "S and D share event ms=2978770; printed times are not delivery latency"
   },
   "selector": {
     "h863_dispatch_marker_count": 0,
@@ -81,6 +84,7 @@
     "classification": "kPEPanicRestartCPU",
     "explicit_panic_string": null,
     "last_bks_stack_trigger_s": 2974.086059,
+    "last_context_event_s": 2978.770,
     "last_context_delivery_print_s": 2982.778056
   },
   "data_store": {
