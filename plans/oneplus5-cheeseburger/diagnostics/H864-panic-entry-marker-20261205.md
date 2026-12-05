@@ -22,3 +22,20 @@ The marker performs no allocation, lock, storage write, stack walk or format-arg
 ## Acceptance
 
 If the H863-style reset recurs, the stream must contain `NATIVE_H864_DEBUGGER` before the CPU signal failures. Offline map `caller`, `pc`, `msg` and `panic_fmt` against the matching kernel to identify the first failing caller. If this marker is absent, the CPU-stop output path itself is not reachable early enough and the next step must use a lock-free RAM/console channel. Do not infer the panic cause from the final reset line alone.
+
+## Observed result
+
+H864 ran once on serial `16149951` and produced two markers. The first
+(`2173.134611 s`, `op=1`) was a normal `DBOP_STACKSHOT`; the capture continued.
+The second (`2973.293062 s`) was the actual `DBOP_PANIC`, on tid 9637/cpu 1,
+with exception 6, `caller=0xfffffff0072ccae0`, and panic-format pointer
+`0xfffffff00706d583`. Exact-kernel mapping resolves the return address to the
+instruction after `bl _panic` in `hw_wait_while_equals32_panic` and the format
+to `wait_while_equals32[%p] timeout ... current value: 0x%08x` at
+`osfmk/kern/locks.c:604-607`. Seven CPU-signal failures follow, then the PSCI
+reset at `2973.490903 s`.
+
+The marker intentionally does not dereference panic varargs, so the lock
+address/value and the caller of `hw_wait_while_equals32` remain the next
+missing observation. The H864 capture did not contain `0x5b91d7`, selector
+4/5, accepted swap validation, transfer or retirement.

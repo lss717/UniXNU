@@ -1,0 +1,116 @@
+{
+  "status": "PANIC_CAUSE_CLASS_IDENTIFIED_WAIT_WHILE_EQUALS32",
+  "date": "2026-12-05",
+  "source": {
+    "unixnu": "71656aeb537ab842b22b510873863014f2d4fadf",
+    "device": "37dacc8c6bfeb57a4dfd5249e37549c17648dba6",
+    "native_mobile_display": "e39165ffee4dac709298b60f6bad4cd1e514b60f"
+  },
+  "artifacts": {
+    "boot_sha256": "4466b2097f046dec0a2dcad6fa507c70cada8e52098487d1cfaa3681ac2b61c3",
+    "payload_sha256": "7bd8f29ce7492dcc0eb228653f3f5653763977d5c67a57fce35ca6fbf268cbfe",
+    "kernel_sha256": "5579bac23707280b2a09d6bb295dc558bcd4c68afd55a9113e1b653209903f49",
+    "data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE"
+  },
+  "boot": {
+    "serial": "16149951",
+    "fastboot_boot_count": 1,
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12132,
+    "partition_write": false,
+    "cdc_seen": "19:20:47.344",
+    "single_owner_open": "19:21:02.323",
+    "first_byte_ms": 4
+  },
+  "capture": {
+    "raw_bytes": 4410366,
+    "decoded_bytes": 3737650,
+    "raw_sha256": "c52ce4ee0c4150915af8b848df64501597041a86f6c4489fdde6aa9c41757e01",
+    "decoded_sha256": "6678306edf7dd5b78564b02fe858c466365a6e237b170c1e5c756a4618817a89",
+    "frames": 21823,
+    "sequence_gaps": 3,
+    "crc_errors": 0,
+    "boot_switches": 0,
+    "last_device_time_s": 2973.490903
+  },
+  "stage": {
+    "final": "H848S-000374d7-C202",
+    "h863_dispatch_marker_count": 0,
+    "selector4_events": 0,
+    "selector5_events": 0,
+    "accepted_retirement": 0
+  },
+  "protocol": {
+    "first_request_id": "0x5b9173",
+    "first_sq_time_s": 1167.075487,
+    "second_sq_time_s": 1370.011635,
+    "receiver_transfer_time_s": 1753.548574,
+    "receiver_transfer": "1->57",
+    "receive_tid": 4090,
+    "later_request_instance4_qr_s": [2801.569745, 2801.569806],
+    "later_receive_tid": 8838,
+    "instance5_receive_time_s": 2913.211328,
+    "instance5_receive_tid": 9395,
+    "reply_id_5b91d7_observed": false
+  },
+  "nonfatal_stackshot": {
+    "time_s": 2173.134611,
+    "op": 1,
+    "op_name": "DBOP_STACKSHOT",
+    "tid": 4184,
+    "cpu": 7,
+    "capture_continued": true
+  },
+  "panic": {
+    "entry_time_s": 2973.293062,
+    "op": 3,
+    "op_name": "DBOP_PANIC",
+    "panic": true,
+    "count": 1,
+    "sync": 1,
+    "caller": "0xfffffff0072ccae0",
+    "caller_mapping": "return address after bl _panic in hw_wait_while_equals32_panic",
+    "tid": 9637,
+    "cpu": 1,
+    "exception": 6,
+    "pc": "0xfffffff0072ac3f8",
+    "pc_mapping": "DebuggerTrapWithState+0xec; raw instruction e7ffdeff",
+    "message_pointer": "0xfffffff007068378",
+    "message": "panic",
+    "panic_format_pointer": "0xfffffff00706d583",
+    "panic_format": "wait_while_equals32[%p] timeout after %llu ticks; current value: 0x%08x, start time: %llu, now: %llu, timeout: %llu @%s:%d",
+    "source_location": "osfmk/kern/locks.c:604-607",
+    "cpu_signal_failures_s": [
+      2973.293098,
+      2973.293104,
+      2973.293108,
+      2973.293113,
+      2973.293117,
+      2973.293122,
+      2973.293127
+    ],
+    "reset_time_s": 2973.490903,
+    "reset_record": "ArmDTPlatform: restart type=4 via PSCI SYSTEM_RESET",
+    "missing_due_to_non_dereference": [
+      "lock address",
+      "current value",
+      "start/now/timeout",
+      "external caller of hw_wait_while_equals32"
+    ]
+  },
+  "context_request": {
+    "id": "0x9d0a",
+    "last_pair_s_print_times": [2942.989989, 2943.889988],
+    "last_event_ms": 2940943,
+    "completion_before_panic_s": 32.350074,
+    "interpretation": "not a necessary predecessor of the reset"
+  },
+  "data_store": {
+    "state": 1,
+    "header": 3,
+    "loaded": true,
+    "conclusion": "healthy in H864; not required for reset"
+  },
+  "device_final_state": "Android, unique serial 16149951; no capture/decoder/Fastboot owner",
+  "next": "Add a bounded pre-panic record in hw_wait_while_equals32_panic for lock address, current value, timeout state and return address, then identify the external waiter/holder without restoring unsafe PC sampling."
+}
