@@ -1,0 +1,111 @@
+{
+  "status": "SCAN_ENABLED_TARGET_WINDOW_NOT_REACHED",
+  "date": "2026-12-06",
+  "run": "H870 client-scan run-20261206-1",
+  "source": {
+    "kernel_reused_from_H869": true,
+    "unixnu": "44d585a67f5d7bd6f107bad82b48fc4123475533",
+    "native_mobile_display": "34e1d4e9eda4e0ade1b3d002c47e9f120ef5d879",
+    "device_config_commit": "cedd4eb0f1012f0a9f54681da0d39b3410241c51"
+  },
+  "artifacts": {
+    "kernel_sha256": "06b1f6e9da64ae1f5933eceb8d14c03c9fb1f35eba8c237af40c27462a4eb215",
+    "payload_sha256": "caca688bc50172ce80418b0edf794085a1b3ec003c6f54dc8874bc006a080ce0",
+    "boot_sha256": "70d68725213bb66a71cb8bf33d144a2bbc7a705c4c5862c937b68ad61fd3b337",
+    "kernel_equals_H869": true,
+    "kernel_args_bytes": 995,
+    "kernel_args_with_actual_zap_and_nul_bytes": 1016,
+    "kernel_args_worst_zap_and_nul_bytes": 1024,
+    "kernel_args_sha256": "f3867d32894947d6f08adfaa9074020e2239a5d2efef92f34e3da65f9f085db5",
+    "scan_budget_from_config": 1,
+    "owner_data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "segment_digest": "ca62165bb3dd11d5e7de5eb0cea561892814b86a7236c6e64c8b416e2ffe20d1",
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue": "0xc00",
+    "boot_kernel_readback_equal": true,
+    "boot_ramdisk_readback_equal": true
+  },
+  "boot": {
+    "serial": "16149951",
+    "identity": {
+      "model": "ONEPLUS A5000",
+      "project_name": "16859"
+    },
+    "valid_fastboot_boot_count": 1,
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12178,
+    "partition_write": false
+  },
+  "capture": {
+    "boot_id": "612BEDB2",
+    "coverage_start_s": 95.580232,
+    "coverage_end_s": 3516.350861,
+    "frames": 26374,
+    "raw_bytes": 5407492,
+    "raw_sha256": "561de9be07a1e1b59e48dfaecfcf400f1b6968a1e929ef0818f783afa3976667",
+    "decoded_bytes": 4596610,
+    "decoded_sha256": "964ccad49e0f9ff1d35426be6895019674287f070bd29a17b8176f6ccd99580c",
+    "payload_bytes": 4563524,
+    "crc_errors": 0,
+    "sequence_gaps_after_full_decode": 0,
+    "boot_switches": 0
+  },
+  "target_evidence": {
+    "selector4_records": 0,
+    "selector5_records": 0,
+    "client_sequence_records": 18,
+    "client_kind0_frame_records": 0,
+    "swap_validation_records": 0,
+    "transfer_records": 0,
+    "retirement_records": 0,
+    "frame_event_mask_d_records": 0,
+    "scan_runtime_consumption": "NOT OBSERVED; the configured budget cannot be exercised before selector 4",
+    "old_frame_event_1_log_time_s": 471.567907,
+    "old_frame_event_5_log_time_s": 568.745825,
+    "last_client_selector_log_time_s": 1702.749526,
+    "last_springboard_stage_log_time_s": 3513.831579,
+    "last_springboard_stage": "H848S-0003f4ff-C202"
+  },
+  "context_request_009d0a": {
+    "records": 38,
+    "sd_pairs": 19,
+    "first_S_log_time_s": 2262.911552,
+    "first_D_log_time_s": 2263.811564,
+    "last_S_log_time_s": 3352.958172,
+    "last_D_log_time_s": 3353.858171,
+    "from_pid": 27,
+    "to_pid": 57,
+    "port": "0xfffffff29eb24240"
+  },
+  "bks_context": {
+    "target_message": "0x5b9173",
+    "receiver_transition_log_time_s": 1855.288887,
+    "receiver_transition": "1 to 57",
+    "target_reply_0x5b91d7_observed": false,
+    "last_focus_instance": 6,
+    "last_focus_log_time_s": 3513.873872,
+    "last_focus_response": "0x0"
+  },
+  "provider": {
+    "native_legacy_display_service_nonzero": true,
+    "first_service_log_time_s": 157.210671,
+    "primary_scanout_nonzero": true,
+    "first_primary_scanout_log_time_s": 105.691089,
+    "last_primary_scanout_log_time_s": 3504.767630
+  },
+  "comparison": {
+    "H869_same_kernel_selector4_log_time_s": 3421.903220,
+    "H869_first_client_transfer_log_time_s": 3422.053239,
+    "H870_last_stage_was_same_family_but_delayed": "H870 remained at C202 at 3513.831579 s; H869 had already reached selector 4 and transferred at 3422 s in the earlier run.",
+    "interpretation": "The scan argument was not consumed in H870. No conclusion about client pixel content or visible first frame is available from this run."
+  },
+  "safe_close": {
+    "uxc1_request": 424761,
+    "ack_log_time_s": 3516.240810,
+    "reboot_armed_log_time_s": 3516.242041,
+    "reboot_execute_log_time_s": 3516.248035,
+    "mach_reboot_log_time_s": 3516.349366
+  },
+  "device_final_state": "Android, unique serial 16149951, sys.boot_completed=1, no active capture/decoder/watcher process",
+  "next_minimal_validation": "Reuse the verified H870 artifact and watch live until the first selector-4 call, preserving a safe-close reserve. The run succeeds only after a kind=0 client-surface scan is associated with transfer and retirement; otherwise report the final stage and do not infer black pixels."
+}
