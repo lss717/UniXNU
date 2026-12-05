@@ -1,7 +1,7 @@
 diff --git a/osfmk/kern/debug.c b/osfmk/kern/debug.c
 --- a/osfmk/kern/debug.c
 +++ b/osfmk/kern/debug.c
-@@ -1703,6 +1703,24 @@ handle_debugger_trap(unsigned int exception, unsigned int code, unsigned int sub
+@@ -1703,6 +1703,25 @@ handle_debugger_trap(unsigned int exception, unsigned int code, unsigned int sub
  	debugger_op db_prev_op = debugger_current_op;
  
  	DEBUGGER_TRAP_TIMESTAMP(0);
