@@ -237,6 +237,8 @@ static void h103ProbeIomfb (void);
 // The display archive is force-loaded into the kernel and exports this symbol;
 // call it directly like the original code (a weak import can bind to null).
 extern "C" int native_legacy_test_pattern(void);
+extern "C" volatile uint32_t native_h868_start_diag[16];
+extern "C" volatile uint32_t native_h868_pattern_diag[16];
 
 // H104i: after backboardd is up, ask the XNU proc-diag helper to dump the
 // display-side thread states. The helper lives in the kernel because the
@@ -3453,6 +3455,22 @@ h103ProbeIomfb (void)
     OSSafeReleaseNULL (service);
     OSSafeReleaseNULL (matching);
   }
+  IOLog ("NATIVE_H868_START_STATUS: calls=%u base=%u enabled=%u phase=%u provider=%u mapping=%u primary=%u pm=%u reg=0x%x change=0x%x final=%u reason=0x%x\n",
+         (unsigned)native_h868_start_diag[0], (unsigned)native_h868_start_diag[1],
+         (unsigned)native_h868_start_diag[2], (unsigned)native_h868_start_diag[3],
+         (unsigned)native_h868_start_diag[4], (unsigned)native_h868_start_diag[5],
+         (unsigned)native_h868_start_diag[6], (unsigned)native_h868_start_diag[7],
+         (unsigned)native_h868_start_diag[8], (unsigned)native_h868_start_diag[9],
+         (unsigned)native_h868_start_diag[10], (unsigned)native_h868_start_diag[11]);
+  IOLog ("NATIVE_H868_PATTERN_STATUS: calls=%u nodisp=%u enter=%u nomap=%u dims=%u stride=%u nobase=%u ok=%u last=%u w=%u h=%u stride_bytes=%u bytes=%u flags=%x skip=%u timer=%u\n",
+         (unsigned)native_h868_pattern_diag[0], (unsigned)native_h868_pattern_diag[1],
+         (unsigned)native_h868_pattern_diag[2], (unsigned)native_h868_pattern_diag[3],
+         (unsigned)native_h868_pattern_diag[4], (unsigned)native_h868_pattern_diag[5],
+         (unsigned)native_h868_pattern_diag[6], (unsigned)native_h868_pattern_diag[7],
+         (unsigned)native_h868_pattern_diag[8], (unsigned)native_h868_pattern_diag[9],
+         (unsigned)native_h868_pattern_diag[10], (unsigned)native_h868_pattern_diag[11],
+         (unsigned)native_h868_pattern_diag[12], (unsigned)native_boot_flags,
+         (unsigned)(gH103SkipPattern?1u:0u), (unsigned)gH103HbTimerOn);
 }
 
 bool

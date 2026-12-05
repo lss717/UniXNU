@@ -43,6 +43,11 @@
 不修改正常 surface 内容、validation、CPU/Legacy copy 或送显路径，也不构成首帧修复。
 左上角 16×16 状态方块和右上角 2×2 状态面板保持不变。
 
+> H867 实机上用户未看到左上和右上方块。两者虽然共用未删除的
+> `native_legacy_test_pattern()`/`drawTestPattern()` 代码，但 provider 停止或
+> `bootMapping` 为空时会在绘制前返回；因此“源码保留”不能当作“方块仍显示”。
+> H868 用只读计数区分未调用、无 display、无 mapping、几何/stride/base 无效与成功绘制。
+
 ## 2×2 主面板
 
 ### 左上格：用户态启动推进

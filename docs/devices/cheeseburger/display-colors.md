@@ -45,6 +45,12 @@ Unmodified boots therefore return without repainting them. This removes diagnost
 surface content, validation, CPU/Legacy copy, or presentation, and it is not a
 first-frame fix. The independent top-left 16x16 cells and top-right 2x2 panel remain.
 
+> The user did not see either corner in the recent H867 runs. Although both
+> share source with the retained status path, `drawTestPattern()` returns before
+> drawing when the provider has stopped or `bootMapping` is absent. Source being
+> present is not proof that either corner rendered. H868 distinguishes calls,
+> missing display, missing mapping, invalid geometry/stride/base, and success.
+
 ## The 2×2 panel
 
 ### Top-left: user-space frontier
