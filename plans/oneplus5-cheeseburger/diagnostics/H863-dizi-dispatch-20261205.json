@@ -84,6 +84,7 @@
     "classification": "kPEPanicRestartCPU",
     "explicit_panic_string": null,
     "last_bks_stack_trigger_s": 2974.086059,
+    "stack_trigger_limit": "call-site marker only; sampler body is gated by native-sbpc=1 and emitted no NATIVE_SBPC: sample= result",
     "last_context_event_s": 2978.770,
     "last_context_delivery_print_s": 2982.778056
   },
@@ -103,5 +104,5 @@
     "fills_selector_or_reset_gap": false
   },
   "device_final_state": "TWRP recovery, serial 16149951; no capture/decoder/Fastboot owner",
-  "next": "Offline explain the panic reset and isolate the existing NATIVE_BKS_STACK_TRIGGER path before repeating H863. Do not treat the missing selector as a negative result."
+  "next": "Offline explain the panic reset and add safe persisted panic caller/thread evidence before repeating H863. Do not treat the call-site-only NATIVE_BKS_STACK_TRIGGER marker as proof that the gated sampler ran, and do not treat the missing selector as a negative result."
 }
