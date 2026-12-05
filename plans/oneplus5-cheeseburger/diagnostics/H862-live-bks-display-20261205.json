@@ -1,0 +1,54 @@
+{
+  "status": "RUNNING",
+  "boot_id": "0x60FC5CB5",
+  "bks": {
+    "queue": "0xfffffff3fd685100",
+    "receiver_transfer_s": 1966.470695,
+    "receiver_old_pid": 1,
+    "receiver_new_pid": 57,
+    "old_instances_received": [1, 2],
+    "old_receive_tid": 4744,
+    "new_instance_sent_s": 2207.672014,
+    "new_instance_received_tid": 5717,
+    "reply_id": "0x5b91d7",
+    "reply_delivery_s": 2207.67276,
+    "reply_receive_tid": 332,
+    "reply_request_instance": 3,
+    "event_ring_lost": 360
+  },
+  "context_request": {
+    "id": "0x9d0a",
+    "send_s": 2247.451838,
+    "delivery_s": 2248.351846,
+    "destination_pid": 57,
+    "receive_tid": 2132,
+    "millisecond_key": 2245080
+  },
+  "display": {
+    "last_gate_s": 2512.739799,
+    "clients": 4,
+    "calls": 18,
+    "failures": 0,
+    "scanout_validation_calls": 0,
+    "client_transfer_calls": 0,
+    "client_frame_count": 0,
+    "native_frame_marker_count": 0,
+    "springboard_stage": "H848S-000374c7-C202",
+    "panel_progress_writes": 0,
+    "panel_activity_kind": "probe/pattern/slot/usb only"
+  },
+  "capture": {
+    "reader_pid": 12388,
+    "decoder_pid": 42512,
+    "last_checkpoint_time": "2026-12-05T13:56:43+08:00",
+    "frames": 9815,
+    "payload_bytes": 1645534,
+    "raw_bytes": 1960129,
+    "crc_errors": 0,
+    "sequence_gaps": 2,
+    "boot_switches": 0,
+    "uxc1_sent": false
+  },
+  "conclusion": "BKS receive handoff and reply are proven. A visible/first client frame is still not proven: all client transfer and client frame counters remain zero.",
+  "next": "Keep the stream running for a real client transfer. If it remains zero, identify SpringBoard's post-didFinish user-space wait or backboardd display-thread state."
+}

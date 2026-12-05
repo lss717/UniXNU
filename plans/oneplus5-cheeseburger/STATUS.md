@@ -33658,6 +33658,16 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 721 (2026-12-05): H862 live BKS handoff and replies completed; no client frame reached scanout
+
+- 后台持续流在 `1966.470695 s` 记录 `NATIVE_BKS_PORT_RECEIVER`：queue `0xfffffff3fd685100` 从 pid `1` 转到 pid `57`，当时 queue_count=2。随后 `1966.566104/622863 s` 两条 `R` id=`0x5b9173` 分别对应 instance 1/2 的 reply port `0xfffffff3fdb6e7a0`/`0xfffffff3fdca3840`，均由 backboardd `ctx_pid=57`、tid `4744` 接收，result=0。因此 1403–1842 秒观察到的 pid1 持有期是长等待，但最终确实发生接收权移交，不能写成永久不交接。
+- `2207.672014 s` 出现新的 instance 3 `S`，同队列 `0x5b9173 from=27 to=57`；紧接 `Q`，`R` 于 `2207.672413 s` 由 backboardd tid `5717` 完成。`2207.672592 s` 生成 reply id `0x5b91d7 from=57 to=27`，`2207.672760 s` 以 `D` 交付给 SpringBoard tid `332`，`request_instance=3`。这确认 BKS 请求、backboardd 接收和协议回复链在本轮 H862 off 上都可达。
+- `0x9d0a` 于 `2247.451838 s` 由 SpringBoard pid27 发往 backboardd pid57，`2248.351846 s` 以 `D` 交付给 backboardd tid `2132`，两条均属 `ms=2245080`。D 只证明消息交付，不证明业务处理完成。
+- 关键仍然是否定的首帧证据：全文没有 `NATIVE_FRAME`。`2512.739799 s` 最新 `NATIVE_DISPLAY_GATE` 仍为 `dpy=4/18/0/1/0 val=0 xf=0 fr=0`，即显示 clients=4、18 calls、0 failures，但 swap validation、client transfer 和 client frame 均为 0。SpringBoard `H848S-000374c7-C202` 持续到至少 `2507.866202 s`。
+- `NATIVE_PANEL_ACTIVITY/WRITES` 中 `progress` 路径为 0；非零 `pat/slot/usb` 是 legacy/probe 的合成、slot 和 USB 提交活动，不能当作用户首帧。`NATIVE_DISPLAY_OPEN` 只证明 IOPMrootDomain/IOSurfaceRoot 等能力被打开，不等于收到第一笔 SpringBoard client frame。
+- 后台 reader PID `12388` 和 decoder PID `42512` 仍在运行。最新检查点 `13:56:43` 为 9,815 帧、1,645,534 B payload、1,960,129 B raw；CRC error=0、boot switch=0，累计有 2 个 sequence gap。采集没有 UXC1、没有新 boot、没有 on 轮次。
+- 当前最早可证实的剩余缺口已越过 launchd/backboardd BKS 交接，转为首个显示 client 没有调用 swap/transfer，或提交链路与 ADT/服务路径仍不匹配。需要继续等待一次真实 client transfer；若仍长期为零，下轮应安全取得 SpringBoard 在 didFinish/首次 scene commit 后的用户态等待点或 backboardd 显示处理线程状态，而不是继续增加通用 XPC 探针。BKS event ring 在 2467 秒报告 `lost=360`，其它次要事件存在环覆盖缺口；上述目标 T/R 和 `0x5b91d7` 均有直接记录。
+
 ## 720 (2026-12-05): H862 background stream captured two `0x5b9173` instances queued to launchd with no receiver transfer
 
 - 按用户要求，在物理复插后用单一 owner 于 `13:37:43` 再次接管 COM8；首次 open 成功，首字节在 open 后 3 ms 到达。后台 reader PID `12388` 设置 7200 秒窗口，独立 decoder PID `42512` 读取其 raw 文件；`ExportAt=999999`，不会发送 UXC1。
