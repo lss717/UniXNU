@@ -1,0 +1,115 @@
+{
+  "status": "DISPLAY_PROVIDER_AND_CORNER_DRAW_RESTORED_NO_CLIENT_FRAME",
+  "date": "2026-12-06",
+  "source": {
+    "unixnu": "44d585a67f5d7bd6f107bad82b48fc4123475533",
+    "native_mobile_display": "34e1d4e9eda4e0ade1b3d002c47e9f120ef5d879",
+    "device": "12f6681f106f27bbf1a0196c5292a7ac13dc5f6e"
+  },
+  "fix": {
+    "root_cause": "LegacyDisplayProbe.cpp read lp=4 only in the unit-scale fallback; early provider construction defaulted to phase 1 and never published pendingLegacyDisplay, while the late path defaulted to phase 0.",
+    "change": "A shared offline-legacy-phase/lp parser now feeds all three phase consumers. Bounded H869 fields record provider construction through display->start(nub).",
+    "unexpected_regression": false
+  },
+  "artifacts": {
+    "kernel_sha256": "06b1f6e9da64ae1f5933eceb8d14c03c9fb1f35eba8c237af40c27462a4eb215",
+    "kernel_bytes": 52850688,
+    "segment_digest": "ca62165bb3dd11d5e7de5eb0cea561892814b86a7236c6e64c8b416e2ffe20d1",
+    "payload_sha256": "1ca91c060bffb1eb7579285e9a71ca62a7b185b47b4571e6c25a9f7e00db6c4a",
+    "payload_bytes": 79691776,
+    "boot_sha256": "f5960c288abd4b8a871187a4972181cdee8907e0acf90155274b2292a960caab",
+    "boot_bytes": 81270784,
+    "firmware_sha256": "3318f6afe41c0c7efd7c3485ec8eb6df1dcddaf5ec8ad390a427aa0c8cdd8e53",
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue": "0xc00",
+    "kernel_args_bytes": 983,
+    "kernel_args_with_zap_and_nul_bytes": 1012,
+    "data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "complete_pmgr_report": "SHENG_PMGR_RUNTIME_BUILD_PASS",
+    "embedded_readbacks": {
+      "boot_kernel_equals_firmware": true,
+      "boot_ramdisk_equals_payload": true,
+      "payload_fat_kernel_equals_kernel": true
+    },
+    "marker_counts": {
+      "TOUCH19": 4,
+      "NativeHidInput": 42,
+      "IOHIDEventDriver": 12,
+      "IOHIDFamily": 27,
+      "CheeseburgerUsb": 4,
+      "H857_USB_RECOVERY": 1,
+      "sheng_pmgr_run": 1,
+      "NATIVE_H868_START_STATUS": 1,
+      "NATIVE_H868_PATTERN_STATUS": 1,
+      "NATIVE_H869_PROBE_STATUS": 1
+    }
+  },
+  "boot": {
+    "serial": "16149951",
+    "identity": {
+      "model": "ONEPLUS A5000",
+      "project_name": "16859"
+    },
+    "valid_fastboot_boot_count": 1,
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12133,
+    "partition_write": false,
+    "capture_port": "COM8"
+  },
+  "capture": {
+    "boot_id": "60E4D584",
+    "coverage_start_s": 90.623685,
+    "coverage_end_s": 406.194434,
+    "frames": 1776,
+    "raw_bytes": 322936,
+    "raw_sha256": "0c641b736ccda43de6221be1769614f25387197ffcf5ce932d0804d866332e10",
+    "decoded_bytes": 268246,
+    "decoded_sha256": "996ad3b389fde046503bf816c76bd98a9e4868177787858bc2254824e8ceb242",
+    "payload_bytes": 266104,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0
+  },
+  "display_provider": {
+    "time_s": 148.925823,
+    "service_class": "NativeLegacyDisplay",
+    "service_pointer": "0xfffffff377097000",
+    "start_display_calls": 1,
+    "start_status": "base=1 enabled=1 phase=4 provider=1 mapping=1 primary=1 pm=1 reg=0x0 change=0x0 final=6 reason=0x0",
+    "h869": "early=1 dup=0 family=0 premod=1 postmod=0 console_rc=0 video=1 phase=4 late=1 nopending=0 late_console=0 late_video=1 late_phase=4 nubinit=1 nubattach=1 nubstart=1 dt=1 probe=1 attach=1 start_call=1 start_ret=1 surface=1 final=8 reason=0x3e phase_source=2 released=0"
+  },
+  "corner_status": {
+    "shared_pattern_calls": 99,
+    "no_display": 0,
+    "entered_draw": 99,
+    "successful_draws": 99,
+    "geometry": "1080x1920 stride=4320",
+    "visible_on_panel_confirmed": false,
+    "interpretation": "The common left/right status-cell path is no longer blocked by a null display and completed 99 draws; physical visibility still requires user or image confirmation."
+  },
+  "downstream": {
+    "springboard_exec_s": 149.543149,
+    "scanout_primary": 1,
+    "bks_peer_events_observed": true,
+    "target_005b9173_observed": false,
+    "selector_4_or_5_observed": false,
+    "validation_observed": false,
+    "transfer_observed": false,
+    "retirement_observed": false,
+    "presented_frame_event_6_observed": false
+  },
+  "safe_close": {
+    "uxc1_request": 424758,
+    "ack_time_s": 413.870503,
+    "reboot_execute_time_s": 413.927068,
+    "shutdown_raw_sha256": "bf7243d4c378931366d1d94faa8eda11eeb33b8085fd51af68c2746f10741d65",
+    "shutdown_decoded_sha256": "0350ba7bc0212881e2b47c382852e962e5d89733169a36baa8d3d6d6d5b44a64"
+  },
+  "device_final_state": "Android, unique serial 16149951, sys.boot_completed=1",
+  "limitations": [
+    "No physical image was captured, so successful corner draws are not proof that the user saw both groups.",
+    "The run ended at 406 s and did not cover H858's 1169 s target-port instance or H841's roughly 1008 s request point.",
+    "No selector, validate, transfer, retirement, 0x5b9173 or presented frame appeared in the covered interval."
+  ],
+  "next_minimal_question": "With NativeLegacyDisplay now present, determine why SpringBoard passes 149 s through peer IPC but does not reach the display user-client selector path; extend the same single-owner run through the historical target window before adding new probes."
+}

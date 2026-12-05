@@ -57,6 +57,12 @@ not because one corner path was separately disabled. Before a real client frame,
 both status groups should draw when the provider and `bootMapping` exist; after a
 real frame the client surface may intentionally cover them.
 
+H869 corrected the upstream `lp=4` parsing gap in both Legacy probe paths. In
+the valid run the provider started (`start_call=1`, `start_ret=1`) and the shared
+painter completed 99 draws with no null display. This proves the corner drawing
+path executes; a physical photo or user observation is still required to confirm
+visibility of both groups.
+
 ## The 2×2 panel
 
 ### Top-left: user-space frontier
