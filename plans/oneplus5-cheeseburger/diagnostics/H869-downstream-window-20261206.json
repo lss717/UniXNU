@@ -61,10 +61,10 @@
       {"log_time_s": 3423.084515, "event": "retirement", "done": 2, "presented": 2, "frames": 2},
       {"log_time_s": 3423.084623, "selector": 5, "status": 0},
       {"log_time_s": 3454.780571, "selector": 4, "status": 0, "out0": 3},
-      {"log_time_s": 3454.788522, "event": "transfer", "status": 0, "bytes": 8294400},
+      {"log_time_s": 3454.788522, "event": "transfer", "status": 0, "bytes": 8294400, "surface": "null", "blank_fill": true},
       {"log_time_s": 3454.789482, "event": "retirement", "done": 3, "presented": 3},
       {"log_time_s": 3454.791973, "selector": 4, "status": 0, "out0": 4},
-      {"log_time_s": 3454.799734, "event": "transfer", "status": 0, "bytes": 8294400},
+      {"log_time_s": 3454.799734, "event": "transfer", "status": 0, "bytes": 8294400, "surface": "null", "blank_fill": true},
       {"log_time_s": 3454.799800, "event": "retirement", "done": 4, "presented": 4},
       {"log_time_s": 3454.799895, "selector": 5, "status": 0}
     ]
