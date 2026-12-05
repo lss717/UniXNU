@@ -51,6 +51,12 @@ first-frame fix. The independent top-left 16x16 cells and top-right 2x2 panel re
 > present is not proof that either corner rendered. H868 distinguishes calls,
 > missing display, missing mapping, invalid geometry/stride/base, and success.
 
+H868 observed `startDisplay calls=0` and `pattern calls=94 nodisp=94 enter=0`.
+Both corners were therefore absent because `gTestDisplay` was never created,
+not because one corner path was separately disabled. Before a real client frame,
+both status groups should draw when the provider and `bootMapping` exist; after a
+real frame the client surface may intentionally cover them.
+
 ## The 2×2 panel
 
 ### Top-left: user-space frontier

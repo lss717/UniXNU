@@ -1,0 +1,106 @@
+{
+  "status": "DISPLAY_START_NOT_CALLED_BOTH_CORNER_PATHS_BLOCKED_BY_NULL_DISPLAY",
+  "date": "2026-12-06",
+  "source": {
+    "unixnu": "489bad0e25a4460195f3fee6847e398da74a92cf",
+    "device": "f849bbea521d525c0bd0fd1650d468985ecb9887",
+    "native_mobile_display": "89c9edae0aeb8c267e2aef9a3a6715562d4dad3b"
+  },
+  "artifacts": {
+    "kernel_sha256": "e32a2ff2f34b3383dd076e46c09f29439024dc2ce4f04934de68ae294f2cc4af",
+    "kernel_bytes": 52834304,
+    "segment_digest": "14c59ffbb5fc9d32f38339b1d42cf7f4bb09d1328e547647347902ab3ec46ff3",
+    "payload_sha256": "43150cdc81ce4e84605e5322f1a2133a47eb5de9bb5bd9224af7f403fa681a73",
+    "boot_sha256": "19e84746883564eac983170dd83ddaa54b0d72e88d8cedad99dc177c9684aa3c",
+    "kernel_args_bytes": 983,
+    "kernel_args_with_zap_and_nul_bytes": 1012,
+    "data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "gpu_addon_sha256": "3b49d213aaf7c2aa50617cc3cb2486391cfc636bcd20c37871c4615688ceb216",
+    "trust_cache_sha256": "3b90f20c4210051e4188a8351a4401d3cdbb14c3fae24d7f37d39c26068a1199",
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue": "0xc00"
+  },
+  "boot": {
+    "serial": "16149951",
+    "valid_fastboot_boot_count": 1,
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12146,
+    "partition_write": false,
+    "com_open_attempts": 2,
+    "first_byte_ms_after_open": 3
+  },
+  "capture": {
+    "boot_id": "60845CEB",
+    "coverage_start_s": 95.857748,
+    "coverage_end_s": 199.715805,
+    "raw_bytes": 140148,
+    "raw_sha256": "1dfd1cae3e362a096822a302eafe5ae8ef06e833d19fd9d4ecd44d0e9969b044",
+    "frames": 812,
+    "payload_bytes": 114164,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0,
+    "decoded_bytes": 115175,
+    "decoded_sha256": "b966e0f94e01d80e64edd166f6d5ee66d39dcb476b64eec33d84acfce2a14451"
+  },
+  "start_display": {
+    "calls": 0,
+    "base_started": 0,
+    "enabled": 0,
+    "phase": 0,
+    "provider": 0,
+    "boot_mapping": 0,
+    "primary": 0,
+    "pm_init": 0,
+    "register_power_driver": "0x0",
+    "change_power_state": "0x0",
+    "final": 0,
+    "reason_mask": "0x0",
+    "interpretation": "The virtual startDisplay entry was never reached; none of its PM fields executed."
+  },
+  "corner_pattern": {
+    "calls_at_148s": 94,
+    "no_display_at_148s": 94,
+    "entered_draw_at_148s": 0,
+    "calls_at_209s": 142,
+    "no_display_at_209s": 142,
+    "skip_pattern": 0,
+    "timer_mode": 0,
+    "left_top_and_right_top_share_same_path": true,
+    "interpretation": "Both corner groups are blocked at the shared function because gTestDisplay is null."
+  },
+  "provider": {
+    "service_present": false,
+    "service_pointer": "0x0",
+    "scanout_primary": 0,
+    "selector_4_or_5_observed": false,
+    "validation_observed": false,
+    "transfer_observed": false,
+    "retirement_observed": false,
+    "frame_presented": false,
+    "springboard_trap_observed": false
+  },
+  "panel_bars": {
+    "default_disabled": true,
+    "mapped_1_runs_0_observed": true
+  },
+  "rejected_artifact": {
+    "reason": "PMGR stub only; reset before CDC",
+    "kernel_sha256": "9a840671350f2bb944e7d1b7e051fe18761fdf0b9f68b77b17979e0026e66149",
+    "payload_sha256": "af7a2a8f18a3c29f85c4c1d6e4ce88bbf80ad36e11a7fe59c14d59636ef85e8b",
+    "boot_sha256": "ce9758708e3e5fe58af44d1d7b927cf4331a40f703e3a6526fc216bfd5a17e34",
+    "counted_as_display_experiment": false
+  },
+  "persistent_ring": {
+    "window_sha256": "e2fabfb9c3e0412f0fd74956a36e85feac280747b0fbadaa9eebd0eda66789f4",
+    "report_sha256": "7e07a705ceaccac14f715713a575eeb567c83cc98e8d349bfbc4aabb0fdd0755",
+    "merged_report_sha256": "d90a84c288b0e13a0fdb24d3c9e3743e2dca0ff7b7f5e9f93e48b8891796c26e",
+    "merged_slots": 247
+  },
+  "safe_close": {
+    "uxc1_request": 424757,
+    "ack_time_s": 210.474453
+  },
+  "device_final_state": "Android, unique serial 16149951, sys.boot_completed=1",
+  "remaining_question": "Why native_legacy_display_late_probe does not reach display->start. Instrument pendingLegacyDisplay creation/init, GOP video validity, IOSurface wait, nub attach/start and display probe/attach before adding any further PM-internal probe."
+}
