@@ -79,13 +79,15 @@
     "h869": "early=1 dup=0 family=0 premod=1 postmod=0 console_rc=0 video=1 phase=4 late=1 nopending=0 late_console=0 late_video=1 late_phase=4 nubinit=1 nubattach=1 nubstart=1 dt=1 probe=1 attach=1 start_call=1 start_ret=1 surface=1 final=8 reason=0x3e phase_source=2 released=0"
   },
   "corner_status": {
-    "shared_pattern_calls": 99,
+    "first_sample": "calls=99 nodisp=0 enter=99 ok=99 at 148.925795 s",
+    "final_sample": "calls=285 nodisp=0 enter=285 ok=285 at 393.007094 s",
+    "shared_pattern_calls": 285,
     "no_display": 0,
-    "entered_draw": 99,
-    "successful_draws": 99,
+    "entered_draw": 285,
+    "successful_draws": 285,
     "geometry": "1080x1920 stride=4320",
     "visible_on_panel_confirmed": false,
-    "interpretation": "The common left/right status-cell path is no longer blocked by a null display and completed 99 draws; physical visibility still requires user or image confirmation."
+    "interpretation": "The common left/right status-cell path is no longer blocked by a null display and completed 285 draws; physical visibility still requires user or image confirmation."
   },
   "downstream": {
     "springboard_exec_s": 149.543149,

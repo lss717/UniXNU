@@ -54,7 +54,7 @@ H868 实测结果为 `startDisplay calls=0`，共享绘制入口则已被调用 
 `bootMapping` 正常，两角状态应可显示；真实帧建立后允许用户画面覆盖这些诊断。
 
 H869 修正了 Legacy probe 的两处上游 `lp=4` 解析缺口。有效轮次中 provider 已启动
-（`start_call=1`、`start_ret=1`），共享绘制入口完成 99 次有效绘制且无空 display。
+（`start_call=1`、`start_ret=1`），共享绘制入口到末次采样完成 285 次有效绘制且无空 display。
 这证明绘制路径已经执行；两角在屏幕上的实际可见性仍需用户观察或拍照确认。
 
 ## 2×2 主面板
