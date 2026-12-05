@@ -1,0 +1,88 @@
+{
+  "status": "PHASE_ALIAS_FIXED_PANEL_BARS_OFF_PROVIDER_STILL_NOT_PUBLISHED",
+  "date": "2026-12-06",
+  "source": {
+    "unixnu": "736fe2eb0b4221ba125742a699d2789fb407de06",
+    "device": "bf91b5c466d5511fb4899c8a0c6fc3746fc75af1",
+    "native_mobile_display": "50fc2354925f906218371fceac92bc8b5723d9b0"
+  },
+  "artifacts": {
+    "kernel_sha256": "7985caeefec2b689fc7204d7f4e222265c26e318da86584b3296802dd4a55675",
+    "kernel_bytes": 52834304,
+    "segment_digest": "d006968f12548f847821e9193595f16e1131e0311aa1a7359288d1b0071681a8",
+    "payload_sha256": "0c27c7c89d4db27b1bcf0d55fdc852c5d1799cc1e7ef2a2430f5e28e657c4683",
+    "boot_sha256": "b33c925760fa380852b8897b9ffd8120e19597f7c0d465c73a89397fa8d868cf",
+    "kernel_args_sha256": "f67c467c395d224c83910a6e7d9215732d73db008f2c7e8d0d550e8e31139465",
+    "kernel_args_bytes": 983,
+    "kernel_args_with_zap_and_nul_bytes": 1012,
+    "data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "gpu_addon_sha256": "3b49d213aaf7c2aa50617cc3cb2486391cfc636bcd20c37871c4615688ceb216",
+    "trust_cache_sha256": "3b90f20c4210051e4188a8351a4401d3cdbb14c3fae24d7f37d39c26068a1199",
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue": "0xc00"
+  },
+  "boot": {
+    "serial": "16149951",
+    "fastboot_boot_count_for_valid_artifact": 1,
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12129,
+    "partition_write": false,
+    "com_open_attempts": 1,
+    "first_byte_ms_after_open": 3
+  },
+  "capture": {
+    "boot_id": "60F3B6D3",
+    "coverage_start_s": 92.084127,
+    "coverage_end_s": 366.219210,
+    "raw_bytes": 278137,
+    "raw_sha256": "32e0c4cfc764a0b83704c1cfd3631ceb36f854b2f24133adb5df5fed13c413ca",
+    "frames": 1587,
+    "payload_bytes": 227353,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0,
+    "decoded_bytes": 229221,
+    "decoded_sha256": "42518f30623388a9095f0ba4b1797a16ee2a05ff1e3e13822ef51b74c6d4c8d6"
+  },
+  "panel_bars": {
+    "default_disabled": true,
+    "marker": "native-panel-bars",
+    "marker_count": 1,
+    "board_enables": false,
+    "mapped_1_runs_0_observed": true,
+    "normal_surface_path_changed": false
+  },
+  "display": {
+    "provider_service": 0,
+    "probe_times_s": [153.564783, 215.866352, 276.782537, 337.990835],
+    "scanout_primary": 0,
+    "dispatch_markers": 0,
+    "validation_count": 0,
+    "transfer_count": 0,
+    "retirement_count": 0,
+    "frame_presented": false,
+    "springboard_traps": 0
+  },
+  "rejected_artifact": {
+    "reason": "clean bootstrap linked PMGR stub only",
+    "kernel_sha256": "33b9f6383fc3d3f419873a91369bdcf2af76d15c9ccdf05e3a16a33fef465beb",
+    "boot_sha256": "13c7ccb8b20e911db847ee2d6d9ba5e27d34c075318973a1fbaa926a697ce1cf",
+    "panic": "AMFI: No PMGR?",
+    "panic_time_s": 54.347752,
+    "counted_as_display_experiment": false
+  },
+  "persistent_ring": {
+    "window_sha256": "a143bddcfaca133b21d95b221ce0f82efce264742bac1e5ee594e00f531ceea9",
+    "report_sha256": "e8e3320789476364dbf606d2181f3cdcb751790ed591b3e0afa1f01d674e2660",
+    "merged_report_sha256": "efa69c9881c4741b2281ae7b7e97627edcfb17480a69785dd2d50259126ce0b3",
+    "merged_slots": 247
+  },
+  "safe_close": {
+    "uxc1_request": 424755,
+    "ack_time_s": 391.540386,
+    "normal_reboot_executed_time_s": 391.550827
+  },
+  "device_final_state": "Android, unique serial 16149951, sys.boot_completed=1",
+  "interpretation": "The dashed phase parsing regression is removed and the six-colour bars are default-off. The provider still stops before service publication, so the next unresolved point is inside startDisplay's logical-PM initialization; selector semantics were not exercised.",
+  "next": "H868: add bounded one-shot startDisplay/PM outcome markers for enabled, phase, provider, bootMapping, primary, PMinit, registerPowerDriver and changePowerStateToPriv. Do not alter selector or surface code."
+}
