@@ -1,0 +1,76 @@
+{
+  "candidate": "H860",
+  "date": "2026-12-05",
+  "result": "returned-to-Android-before-H860-USB-or-persistent-ring",
+  "source_commits": {
+    "UniXNU": "f2ab86ad979e2cf55e24f44759c1572549b892f5",
+    "NativeMetal": "5a437623f084e9839c3b22f161eaae5e2b6e6aa1",
+    "UniXNU-cheeseburger": "a977b46e6f683def1e0925de686ac4f6d4f142e4"
+  },
+  "artifacts": {
+    "kernel_sha256": "4ea173d01c390d8e0e2cc54d288e7b391bf00b339a929e5024c9e50752054728",
+    "payload_sha256": "9ee9e8e52f8105514fbd2e00dd5f1c4f0375089ec56f3806200df43fd394bc48",
+    "boot_sha256": "e15eb9ec0c3965c4238c7a47c10902ce9045cb087bbac465e5bfc7cae192e9a4",
+    "gpu_addon_sha256": "3b49d213aaf7c2aa50617cc3cb2486391cfc636bcd20c37871c4615688ceb216",
+    "trust_sha256": "3b90f20c4210051e4188a8351a4401d3cdbb14c3fae24d7f37d39c26068a1199",
+    "springboard_observer_sha256": "f873a533655d5399796c90dc636a52bb091918e6e20eace7c950e2711beeb614",
+    "backboardd_observer_sha256": "46eb5af56ca2827620ea8768259db81f14c7f16ba74e16035360beb6bfa7bf02",
+    "patched_backboardd_sha256": "27523e5a3d4de438c96ac39dd2f0c838a31502ff83447356ceef630aa773e9fb",
+    "data_seed_sha256": "b83c649c84af4a95aa44c2561ddb73f7525012588b59b678378fd65556615897",
+    "kernel_segments_sha256": "d154848610c709eb1d46744a3821f5ff1641ef8da714a69f0bc1f62b1d23b59e",
+    "fat_kernel_offset": "0x201c00",
+    "fat_residue": "0xc00",
+    "fat_kernel_clusters": "1437-53032"
+  },
+  "static_gates": {
+    "kernel_size": 52834304,
+    "segment_count": 18,
+    "native_h860_backboard_overlay_marker_count": 1,
+    "addon_entries": 11,
+    "backboardd_job_arguments": ["/usr/libexec/backboardd"],
+    "owner_overlay_file": "backboardd-h860/backboardd",
+    "old_bin_path_present": false,
+    "boot_ramdisk_equals_payload": true,
+    "payload_entries_rechecked": ["kernel.macho", "kernel.macho.gpuaddon", "kernel.macho.trustcache", "scratch-data.img"],
+    "watched_lower_sibling": "/usr/libexec/runningboardd",
+    "mount_mode": "bindfs MNT_RDONLY|MNT_UNION",
+    "provenance_stages": "4=lower sibling visible, 5=owner target visible, 6=distinct mount provenance plus source size/mode match",
+    "postcheck_limit": "A post-graft diagnostic failure is reported but does not unmount; the preflight failure path occurs before graft."
+  },
+  "device_test": {
+    "device": "16149951",
+    "previous_state": "TWRP",
+    "fastboot_boot_count": 1,
+    "fastboot_boot_rc": 0,
+    "fastboot_boot_completed_at": "2026-12-05T07:48:18.113+08:00",
+    "fastboot_boot_elapsed_ms": 12210,
+    "cdc_observed": false,
+    "first_bytes": 0,
+    "uxc1_sent": false,
+    "device_returned_to_android_without_agent_reboot_command": true,
+    "android_boot_completed": 1,
+    "android_state_observed": "16149951 device product:OnePlus5",
+    "bootreason": "bootloader",
+    "h860_ring_evidence": false,
+    "ring_boot_id_observed": "0x192f89837",
+    "ring_slot_stamp": "boot=21cba456 build=H635",
+    "ring_interpretation": "The pulled ring retained the previous H859 content and carried no H860 overlay marker; H860 did not prove kernel/USB/log-ring entry.",
+    "final_state": "TWRP 3.4.0_9-10-mauronofrio after one authorized adb reboot recovery",
+    "partition_writes": false
+  },
+  "files": {
+    "run_events_sha256": "cb3950bea5d773a065530cc0478615b815822eb02061f98ce22273fa40e96073",
+    "fastboot_log_sha256": "883dfdf438ed1363dcdb36d097a678a7d58abd8d4ca332126c5a86be33ba5ce5",
+    "ring_window_sha256": "b4f2eea6dbf8df51c45325cb62f2771dc477903067a5e50f80aa4a0408554208",
+    "ring_report_sha256": "9c52fabbf15677d19cf9b2bd18a0c29240494c9d117be7c190b362ddc495d3a9",
+    "static_audit_sha256": "ae7dfdefecf6254d8ce5a2b147f6cd608c476f0396afd8a147dfc0997cfd697e"
+  },
+  "classification": "not-a-BKS-negative; failure boundary is before the verified H860 USB console and before a fresh persistent-ring stamp",
+  "limitations": [
+    "Fastboot Booting OKAY does not prove the payload kernel executed.",
+    "No H860 NATIVE_H860_BACKBOARD_OVERLAY stage/status was captured because no CDC and no fresh ring appeared.",
+    "The ring report's backboardd denial path /private/var/ngpu/bin/backboardd belongs to H859 and cannot be attributed to H860.",
+    "No cause is assigned between firmware handoff, pre-USB kernel failure, and early host enumeration failure."
+  ],
+  "next_minimal_validation": "Offline compare the H860 boot handoff bytes and pre-USB control flow against H859; treat this boot as a delivery failure, not a display result. The next device run should only happen after a reviewed payload/layout or pre-USB isolation change and a fresh explicit device-test decision."
+}
