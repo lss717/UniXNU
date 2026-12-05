@@ -96,9 +96,18 @@
   },
   "h762_comparison": {
     "first_selector4_s": 2487.485303,
+    "selector_sequence": "n17 selector68 -> n18 selector4 -> n19 selector68 -> validation -> selector5",
+    "selector4_to_selector68_ms": 7.037,
     "accepted_validation_after_selector4_ms": 7.211,
     "first_retirement_s": 2487.588410,
     "first_presented_frame": 1
+  },
+  "offline_selector_comparison": {
+    "h862_sequence": "n17 selector68 -> n18 selector4 -> n19 selector68 -> selector5",
+    "h862_selector4_to_selector68_ms": 154.909,
+    "h862_selector68_to_selector5_ms": 0.220,
+    "h862_accepted_validation": false,
+    "cpu_attribution": "unavailable: H762 has no NATIVE_SMP rows; H862 nearest SMP samples prove eight online cores but do not map tid 2383 to a CPU"
   },
   "conclusion": "The extended boot proves that backboardd can receive the target BKS request, reply with 0x5b91d7, and invoke display selectors 4/5. Unlike H762, selector 4 success is not followed by swap validation, transfer, or a presented frame through 3698.577383 s.",
   "limitations": [
