@@ -1,0 +1,119 @@
+{
+  "status": "PANIC_NOT_REPRODUCED_SELECTOR_TARGET_NULL",
+  "date": "2026-12-05",
+  "source": {
+    "unixnu": "1d2bdeaf3e595d5c7334b13178ebae8d731e7a1f",
+    "device": "7e5a979618871b17d173c95fb8e9209a05d6d510",
+    "native_mobile_display": "e39165ffee4dac709298b60f6bad4cd1e514b60f",
+    "native_metal": "5a437623f084e9839c3b22f161eaae5e2b6e6aa1"
+  },
+  "artifacts": {
+    "kernel_sha256": "a4cba6901c298e71da760e0bb71bbf2d08268da7da8b75a693f122afa89311de",
+    "payload_sha256": "bf9f9384d73c8d6e41798fa26a81a8760a4ca61a49d30079900892bb016c27f2",
+    "boot_sha256": "4ce89aabe16b4c9c1393ec8eda6abba39f60943c13c237f860e91b3bdc97071c",
+    "kernel_segments_sha256": "d006968f12548f847821e9193595f16e1131e0311aa1a7359288d1b0071681a8",
+    "data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "gpu_addon_sha256": "3b49d213aaf7c2aa50617cc3cb2486391cfc636bcd20c37871c4615688ceb216",
+    "trust_cache_sha256": "3b90f20c4210051e4188a8351a4401d3cdbb14c3fae24d7f37d39c26068a1199",
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue": "0xc00"
+  },
+  "markers": {
+    "NATIVE_H865_LOCK_TIMEOUT": 0,
+    "NATIVE_H864_DEBUGGER": 7,
+    "DBOP_PANIC": 0,
+    "DBOP_STACKSHOT": 7,
+    "cpu_signal_failures": 0,
+    "psci_reset": 0,
+    "TOUCH19": 4,
+    "NativeHidInput": 42,
+    "IOHIDEventDriver": 12,
+    "IOHIDFamily": 27,
+    "CheeseburgerUsb": 4
+  },
+  "boot": {
+    "serial": "16149951",
+    "fastboot_boot_count": 1,
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12214,
+    "partition_write": false,
+    "first_owner_open_timeout": true,
+    "second_owner_same_boot_open": "21:25:52.404",
+    "first_byte_ms_after_second_open": 2
+  },
+  "capture": {
+    "boot_id": "6F23AAB0",
+    "coverage_start_s": 220.421062,
+    "coverage_end_s": 3619.100041,
+    "early_gap_s": 220.421062,
+    "raw_bytes": 5796488,
+    "raw_sha256": "03cea2581676677a872b060bdadfb7c87da9147592ece25d43f1e49118b1238e",
+    "frames": 27001,
+    "payload_bytes": 4932456,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0,
+    "decoded_bytes": 4966597,
+    "decoded_sha256": "69fa54983817ab0918ce8c8a83caed4c0d03f908d4445b1c6e7ca2fd7b93104c"
+  },
+  "stage": {
+    "changes": [
+      {"time_s": 456.298992, "stage": "H848S-00000001-C121"},
+      {"time_s": 639.409609, "stage": "H848S-00000401-C151"},
+      {"time_s": 689.831000, "stage": "H848S-00000401-C202"},
+      {"time_s": 1055.605673, "stage": "H848S-00000441-C202"},
+      {"time_s": 1782.795539, "stage": "H848S-000004c1-C202"},
+      {"time_s": 2178.631610, "stage": "H848S-000014c7-C202"},
+      {"time_s": 2210.750024, "stage": "H848S-000374c7-C202"},
+      {"time_s": 2805.700348, "stage": "H848S-000374d7-C202"},
+      {"time_s": 3160.773568, "stage": "H848S-000374f7-C202"},
+      {"time_s": 3184.874142, "stage": "H848S-0003f4ff-C202"}
+    ],
+    "final": "H848S-0003f4ff-C202"
+  },
+  "bks": {
+    "receiver_transfer_time_s": 1783.100578,
+    "receiver_transfer": "1->57",
+    "target_event_count": 57,
+    "last_receive_time_s": 3451.207878,
+    "last_receive_tid": 10970
+  },
+  "selector": {
+    "dispatch_markers": 8,
+    "selector4_markers": 4,
+    "selector5_markers": 4,
+    "first_time_s": 3342.870874,
+    "last_time_s": 3368.529400,
+    "pid": 57,
+    "tid": 2478,
+    "status": 0,
+    "provider_match": 1,
+    "target_match": 0,
+    "target": "0x0",
+    "dispatch": "0x0",
+    "ref": "0x0",
+    "val": 0,
+    "xf": 0,
+    "fr": 0,
+    "validation_observed": false,
+    "transfer_observed": false,
+    "retirement_observed": false,
+    "frame_presented": false
+  },
+  "display": {
+    "final_gate_s": 3617.854630,
+    "dpy": "4/38/1/7/0",
+    "s345": "1/4/4",
+    "val": 0,
+    "xf": 0,
+    "fr": 0,
+    "data_status": "state=1 header=3 loaded=1"
+  },
+  "interpretation": {
+    "panic": "not reproduced in this boot; H865 timeout values remain unobserved",
+    "selector": "provider is correct but target/dispatch/ref are null at all repeated selector 4/5 calls",
+    "first_frame": "not observed"
+  },
+  "device_final_state": "temporary H865 boot still presenting COM8; no ADB/Fastboot/capture/decoder owner",
+  "next": "Move offline to the selector 4/5 target derivation: identify who supplies target and why target/dispatch/ref remain null while provider_match is true."
+}

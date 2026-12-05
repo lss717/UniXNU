@@ -44,3 +44,22 @@ If the timeout log is absent while H864 panic recurs, the terminal path did not
 reach this callback and the next step must instrument one earlier stage.
 
 No selector or first-frame conclusion follows from a pre-selector panic.
+
+## Observed result
+
+H865 was booted once on serial `16149951`. The timeout callback did not fire:
+`NATIVE_H865_LOCK_TIMEOUT=0`, while the H864 entry marker occurred seven times,
+all as nonfatal `DBOP_STACKSHOT` (`op=1`). There was no `DBOP_PANIC`, CPU-signal
+failure or PSCI reset.
+
+The same boot advanced beyond the historical reset and repeatedly reached
+selector 4/5. All eight `NATIVE_H863_DISPATCH` records had status 0 and a
+matching NativeLegacy provider, but `target=0`, `dispatch=0`, `ref=0`,
+`target_match=0`, and `val/xf/fr=0`. No validated swap, transfer, retirement
+or presented frame followed.
+
+The canonical offline decode covers `220.421062-3619.100041 s`, has 27,001
+frames, zero CRC errors and zero sequence gaps. The first 220.421 seconds were
+not captured because the host missed the initial CDC enumeration window; this
+boot therefore proves the later selector result but cannot describe the
+earliest boot timeline.
