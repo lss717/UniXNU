@@ -157,7 +157,11 @@ export XNU_NATIVE_UFS_PROBE=1
 export XNU_NATIVE_USB_PROBE=1
 export XNU_NATIVE_KEYSTORE=1
 export XNU_NATIVE_TOUCH=${XNU_NATIVE_TOUCH:-1}
-export TOUCH_SKIP_HID=${TOUCH_SKIP_HID:-1}   # H764-T: HID qualification port pending
+# H863: the qualified eight-core/HID/display baseline includes both
+# NativeHidInput and NativeTouchSyna. Previous rounds exposed the failure mode
+# where this stale default silently produced a kernel with TOUCH19=0 and a
+# short NativeHidInput marker count; keep skipping an explicit opt-in only.
+export TOUCH_SKIP_HID=${TOUCH_SKIP_HID:-0}
 export XNU_OWNER_ROOT_AUDIT=0
 export XNU_VERIFIED_ROOT_PROBE=0
 export XNU_OWNER_ROOT_TRUST=0
