@@ -35,6 +35,16 @@ are visible without user space. This page records what every colour in every cel
 > mean the display backend stopped working; confirm with
 > `plans/oneplus5-cheeseburger/STATUS.md` and the persistent log.
 
+## Retired six-colour test bars
+
+Starting with H867, the six 64x8 solid-colour diagnostics at x=480 are permanently
+retired. `NativeA540C3.cpp:native_a540_hb_panel_selftest()` previously wrote them
+directly into scanout every thirtieth UFS heartbeat (`beat % 30 == 27`). H867 removes
+that scheduled call and returns at the top of the function so a later accidental call
+cannot repaint them. This removes diagnostic pixels only; it does not change normal
+surface content, validation, CPU/Legacy copy, or presentation, and it is not a
+first-frame fix. The independent top-left 16x16 cells and top-right 2x2 panel remain.
+
 ## The 2×2 panel
 
 ### Top-left: user-space frontier
