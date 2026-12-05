@@ -33658,6 +33658,13 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 723 (2026-12-05): H862 early persistent ring recovered, but stops near 1108 s and cannot cover the post-2487 s display window
+
+- 设备在后台 capture 结束并自行回到 Android 后，确认唯一 `16149951` 身份并只执行一次 `adb reboot recovery`。在 TWRP 用现有 `h103-log-pull.py --slots 247` 只读拉取 `userdata_ios` 末 32 MiB；未清日志、未写分区、未重新 boot。
+- 环 header boot_id `21299053757`、slot boot `2381278a`、slot build `H635`、`slots_written=43/247`、`uptime_s=1078`、`write_errors=259`、state=3。解码窗口从 `31.024569 s` 开始，末段仅到约 `1109 s`；其中 `1101.269406 s` 为 `NATIVE_UFS_LOG_FAIL: slot=42 seq=42 errors=256 delta=83150 n=83150 blocks=21 reason=4`。因此持久环没有覆盖 host capture 的后段 `2487–2880 s`，不能用来补首帧窗口的三个 host gap。
+- 该环窗口内 `NATIVE_FRAME`、`retirement observed`、`NATIVE_BKS_PORT_RECEIVER`、`0x5b91d7`、`0x9d0a` 与 `NATIVE_PANIC` 均为 0；这些零值只描述约 31–1108 秒的窗口，不能外推后段。H862 后段的无首帧结论仍来自连续 host raw/decoded，覆盖至 `2878.303776 s`。
+- 环 window/report SHA-256 为 `7a4f4f40…e64bae`、`957a435f…6d921c`。设备最终停在唯一 `16149951` TWRP，无 capture/decoder/Fastboot/CDC owner。下一项是纯离线对齐 H762 与 H862 的 backboardd 显示线程、selector 4/5 前置条件和时间跨度；现有证据不支持继续调查 CPU bring-up。
+
 ## 722 (2026-12-05): H862 background capture closed after 2880 s; BKS completed, no first frame in covered log
 
 - 后台 capture 在 `14:02:30.526` 再次收到 `ReadFile operation canceled`，随后端口连续返回 `The port is closed`，`14:02:30.578` 正常结束；最终保存 raw `2,513,595 B`、decoded `2,117,842 B`、12,791 frames、payload `2,103,657 B`。CRC error=0、boot switch=0、累计 sequence gaps=3，未发送 UXC1。
