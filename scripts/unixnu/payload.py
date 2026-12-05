@@ -94,8 +94,13 @@ def check_board_kernel_baseline(spec, kernel, arguments, line):
         actual = values.get(key, [])
         if actual != [wanted]:
             raise Error(f'kernel argument {key!r} is {actual!r}; board baseline requires exactly {wanted!r}')
+    allowed_additions = set(spec.get('allowed_kernel_arg_additions', []))
+    for addition in allowed_additions:
+        if arguments.count(addition) > 1:
+            raise Error(f'allowed kernel argument addition {addition!r} occurs more than once')
+    baseline_arguments = [argument for argument in arguments if argument not in allowed_additions]
     expected_args = spec.get('kernel_args_sha256')
-    args_digest = hashlib.sha256(line.encode()).hexdigest()
+    args_digest = hashlib.sha256(' '.join(baseline_arguments).encode()).hexdigest()
     if expected_args and args_digest != expected_args:
         raise Error(f'kernel argument baseline hash {args_digest} != {expected_args}')
     expected_segments = spec.get('kernel_segments_sha256')
