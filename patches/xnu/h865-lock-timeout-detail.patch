@@ -1,0 +1,61 @@
+diff --git a/osfmk/kern/locks.c b/osfmk/kern/locks.c
+--- a/osfmk/kern/locks.c
++++ b/osfmk/kern/locks.c
+@@ -104,6 +104,16 @@ KALLOC_TYPE_DEFINE(KT_GATE, gate_t, KT_PRIV_ACCT);
+ 
+ struct lck_spinlock_to_info PERCPU_DATA(lck_spinlock_to_info);
+ volatile lck_spinlock_to_info_t lck_spinlock_timeout_in_progress;
++
++#if defined(__arm64__)
++/* H865: remember the caller and expected value on the waiting CPU. The panic
++ * callback records the observed value and timing before entering panic(). */
++struct h865_wait_context {
++	uintptr_t caller;
++	uint32_t expected;
++};
++static struct h865_wait_context PERCPU_DATA(h865_wait_context);
++#endif
+ 
+ SECURITY_READ_ONLY_LATE(boolean_t) spinlock_timeout_panic = TRUE;
+ 
+@@ -599,6 +609,25 @@ hw_wait_while_equals32_panic(void *_lock, hw_spin_timeout_t to, hw_spin_state_t st)
+ 		return HW_LOCK_TIMEOUT_CONTINUE;
+ 	}
+ 
++#if defined(__arm64__)
++	/* H865: capture only scalar lock state before the existing panic call.
++	 * This is intended for the terminal timeout path, adds no thread, and
++	 * performs no allocation, stack walk, sampler, or persistent I/O. */
++	struct h865_wait_context *h865_wait = PERCPU_GET(h865_wait_context);
++	thread_t h865_thread = current_thread();
++	uint32_t h865_observed = *address;
++	kprintf("NATIVE_H865_LOCK_TIMEOUT: lock=%p expected=0x%08x current=0x%08x elapsed=%llu start=%llu now=%llu timeout=%llu caller=0x%lx callback_lr=0x%lx thread=%p tid=%llu cpu=%u\n",
++	    address, h865_wait->expected, h865_observed,
++	    (unsigned long long)HW_SPIN_TIMEOUT_ARG(to, st),
++	    (unsigned long long)st.hwss_start,
++	    (unsigned long long)st.hwss_now,
++	    (unsigned long long)to.hwst_timeout,
++	    h865_wait->caller,
++	    (unsigned long)__builtin_return_address(0),
++	    h865_thread, h865_thread ? thread_tid(h865_thread) : 0ULL,
++	    cpu_number());
++#endif
++
+ 	panic("wait_while_equals32[%p] " HW_SPIN_TIMEOUT_FMT "; "
+ 	    "current value: 0x%08x, " HW_SPIN_TIMEOUT_DETAILS_FMT,
+ 	    address, HW_SPIN_TIMEOUT_ARG(to, st),
+@@ -638,7 +667,14 @@ hw_wait_while_equals64_policy = {
+ uint32_t
+ hw_wait_while_equals32(uint32_t *address, uint32_t current)
+ {
++#if defined(__arm64__)
++	struct h865_wait_context *h865_wait = PERCPU_GET(h865_wait_context);
++
++	h865_wait->caller = (uintptr_t)__builtin_return_address(0);
++	h865_wait->expected = current;
++#endif
++
+ 	hw_spin_policy_t  pol   = &hw_wait_while_equals32_policy;
+ 	hw_spin_timeout_t to    = hw_spin_compute_timeout(pol);
+ 	hw_spin_state_t   state = { };
+ 	uint32_t          v;
