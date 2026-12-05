@@ -1,0 +1,96 @@
+{
+  "status": "FAILED_LOGICAL_PM_PHASE_ALIAS_PARSE",
+  "date": "2026-12-06",
+  "source": {
+    "unixnu": "739c671bd799ed47b86a391e21d340fc252f7b28",
+    "device": "5b95031c08da507e1f462a7184142bcba78299bc",
+    "native_mobile_display": "935e9d8cb44400e8ab300e4039d398bd45152a44"
+  },
+  "artifacts": {
+    "kernel_sha256": "747393df3f1fbc9e8e3535b528c856bf738e597b82c3ddb875663549610a64b2",
+    "payload_sha256": "3c3685f8d71f0d04b33f82808bbd96050f72c4005b0ebfbe2c89da0a6763232a",
+    "boot_sha256": "98ff0f96a4c7caab157602aebcb00c651a09d7c7c68bfe2a028fd269e51eabaa",
+    "kernel_segments_sha256": "d006968f12548f847821e9193595f16e1131e0311aa1a7359288d1b0071681a8",
+    "kernel_args_sha256": "bfb3f06e3d6559b6126a3d27153726ef46712f1d8c540acd9533f61f855738fe",
+    "kernel_args_bytes": 984,
+    "kernel_args_with_zap_and_nul_bytes": 1013,
+    "data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue": "0xc00"
+  },
+  "boot": {
+    "serial": "16149951",
+    "fastboot_boot_count": 1,
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12102,
+    "partition_write": false,
+    "com_open_attempts": 3,
+    "first_byte_ms_after_open": 4
+  },
+  "capture": {
+    "boot_id": "60EAD12E",
+    "coverage_start_s": 101.434888,
+    "coverage_end_s": 2066.689337,
+    "raw_bytes": 2088310,
+    "raw_sha256": "3639c7fddd17ca37f4796429640c2cbcebefbd31dfecad61186bd0a9629c7b79",
+    "frames": 11846,
+    "payload_bytes": 1708965,
+    "crc_errors": 0,
+    "sequence_gaps": 2,
+    "boot_switches": 0,
+    "decoded_bytes": 1721518,
+    "decoded_sha256": "955e089ad421b306ddf3e904b1374e19186d7de7899cc9bc49abc9c9c5242ed3"
+  },
+  "bks": {
+    "first_send_s": 960.232482,
+    "first_send_pid": 27,
+    "second_send_s": 1348.015853,
+    "second_send_pid": 129,
+    "receiver_transfer_s": 1516.154957,
+    "receiver_transfer": "1->56",
+    "post_restart_send_s": 1966.700299,
+    "post_restart_receive_s": 1966.944355,
+    "post_restart_receive_tid": 4150,
+    "reply_id": "0x5b91d7"
+  },
+  "display": {
+    "dispatch_markers": 0,
+    "validation_count": 0,
+    "retirement_count": 0,
+    "early_frame_events": 1,
+    "early_frame_event": "event=1 client=0 xfer=0 frames=0 at 425.554283 s",
+    "native_legacy_service": 0,
+    "observed_probe_times_s": [2276.156326, 2396.870489, 2457.701431]
+  },
+  "springboard_traps": [
+    {"time_s": 1576.271468, "pid": 27, "pc": "0x1a31b32ec", "image": "FrontBoardServices+0x1e2ec", "message": "failed to find the main CADisplay"},
+    {"time_s": 1954.124174, "pid": 273, "pc": "0x1a31b32ec", "image": "FrontBoardServices+0x1e2ec", "message": "failed to find the main CADisplay"},
+    {"time_s": 2107.861126, "pid": 299, "pc": "0x1a31b32ec", "image": "FrontBoardServices+0x1e2ec", "message": "failed to find the main CADisplay"},
+    {"time_s": 2159.167459, "pid": 335, "pc": "0x1a31b32ec", "image": "FrontBoardServices+0x1e2ec", "message": "failed to find the main CADisplay"},
+    {"time_s": 2213.008432, "pid": 347, "pc": "0x1a31b32ec", "image": "FrontBoardServices+0x1e2ec", "message": "failed to find the main CADisplay"},
+    {"time_s": 2387.164493, "pid": 382, "pc": "0x1a31b32ec", "image": "FrontBoardServices+0x1e2ec", "message": "failed to find the main CADisplay"}
+  ],
+  "root_cause": {
+    "source": "generated Darwin pexpert/gen/bootargs.c:92-121",
+    "finding": "A token beginning with '-' is handled as boolean and stores 1, so -lp=4 sets phase to 1 rather than 4.",
+    "provider_effect": "NativeLegacyDisplay.cpp:652-674 takes the phase!=4 branch, stops the provider, and returns false.",
+    "persistent_evidence": "NATIVE_IOMFB_PROBE reports NativeLegacyDisplay match=1 service=0 and class=- at 2276.156326, 2396.870489, and 2457.701431 s; H762 and H865 report a live service/class."
+  },
+  "persistent_ring": {
+    "header_boot_id": 47225608231,
+    "window_bytes": 33554432,
+    "window_sha256": "30afad45db9e8ea2e7fb4469b31e1218d1183b5914a96b8f5d3613f21582cdd2",
+    "report_sha256": "ce2b9709ff4796fee66fcb373175b53f378d235092284ae02b5470a7bd8d79a9",
+    "slots_written": 62,
+    "slot_count": 247,
+    "merged_slots": 247
+  },
+  "safe_close": {
+    "uxc1_request": 424753,
+    "ack_time_s": 2526.048057,
+    "normal_reboot_executed_time_s": 2526.607612,
+    "android_returned": true
+  },
+  "device_final_state": "TWRP after read-only persistent-ring pull",
+  "next": "H867: change the non-boolean phase alias from -lp=4 to lp=4, retain -lpm, and require a nonzero NativeLegacyDisplay service plus selector-4-to-validation linkage."
+}

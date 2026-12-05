@@ -48,3 +48,18 @@ will identify the provider callback. A successful H866 run must show validation
 after the next selector 4; if it does not, the remaining downstream question is
 the actual `getTargetAndMethodForIndex()` method/object tuple, not the outer
 wrapper arguments.
+
+## Result
+
+The single H866 boot exposed an error in the proposed short spelling. The
+generated Darwin `bootargs.c:92-121` treats every token beginning with `-` as
+a boolean and stores `1`; consequently `-lp=4` set phase to 1. The provider
+then took the `phase!=4` early-stop path and unregistered
+`NativeLegacyDisplay`. Later probes report `match=1 service=0`, while H762 and
+H865 probes report a live service/class. SpringBoard repeatedly terminated in
+`FrontBoardServices+0x1e2ec` with `failed to find the main CADisplay` before
+selector 4.
+
+The next minimal change is `lp=4` (without the dash), the same five bytes and
+therefore the same complete command-line size. Keep `-lpm`: it is a genuine
+boolean and correctly yields 1.
