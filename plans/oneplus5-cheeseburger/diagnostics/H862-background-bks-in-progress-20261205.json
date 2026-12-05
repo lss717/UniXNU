@@ -1,0 +1,41 @@
+{
+  "status": "RUNNING",
+  "boot_id": "0x60FC5CB5",
+  "capture": {
+    "started": "2026-12-05T13:37:43.6978956+08:00",
+    "reader_pid": 12388,
+    "decoder_pid": 42512,
+    "planned_seconds": 7200,
+    "uxc1_enabled": false,
+    "last_checkpoint_time": "2026-12-05T13:45:08+08:00",
+    "frames": 3529,
+    "payload_bytes": 631771,
+    "raw_bytes": 744699,
+    "crc_errors": 0,
+    "gaps": 0,
+    "boot_switches": 0
+  },
+  "target": {
+    "id": "0x5b9173",
+    "queue": "0xfffffff3fd685100",
+    "receiver_pid": 1,
+    "first_instance_observed_s": 1403.514056,
+    "second_instance_observed_s": 1589.058724,
+    "second_reply_port": "0xfffffff3fdca3840",
+    "last_snapshot_s": 1842.634087,
+    "stuck_observation_seconds": 438.7,
+    "queue_count": 2,
+    "head_instance": 1,
+    "receiver_transition_seen": false,
+    "reply_seen": false,
+    "response_seen": false
+  },
+  "missing_evidence": [
+    "NATIVE_BKS_PORT_RECEIVER transition",
+    "target receive tid",
+    "0x5b91d7 reply",
+    "0x9d0a",
+    "launchd user stack or wait object"
+  ],
+  "interpretation": "At least two target-ID requests accumulated on the pid-1 receive queue. No transfer to another receiver was observed during the current window. This is a live in-progress result, not a permanent no-handoff claim."
+}

@@ -33658,6 +33658,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 720 (2026-12-05): H862 background stream captured two `0x5b9173` instances queued to launchd with no receiver transfer
+
+- 按用户要求，在物理复插后用单一 owner 于 `13:37:43` 再次接管 COM8；首次 open 成功，首字节在 open 后 3 ms 到达。后台 reader PID `12388` 设置 7200 秒窗口，独立 decoder PID `42512` 读取其 raw 文件；`ExportAt=999999`，不会发送 UXC1。
+- 后台流仍是 boot `0x60FC5CB5`。到设备时间 `1842.6 s` 时 capture checkpoint 为 3,529 帧、`631,771 B` payload、`744,699 B` raw，CRC/gap/boot switch 均为 0，记录接收 `744+` KiB 的累计字节；进程保持运行。
+- `1403.514056 s` 首次看到目标 focus：`id=0x5b9173`、request queue `0xfffffff3fd685100`、reply `0xfffffff3fdb6e7a0`、`focus_instance=1`。`1403.956540 s` 端口快照为 `receiver=1 queue_count=1 head_id=0x5b9173 head_instance=1`。H853 源码中该 `receiver` 初始来自 S 事件的 `to_pid`，因此这里明确是 pid 1（launchd），不是进程内扫描序号。
+- `1578.624359 s` 同一 queue 的 `queue_count` 增为 2；`1589.058724 s` focus 变为 instance 2，reply 端口变为 `0xfffffff3fdca3840`。因此至少两笔 `0x5b9173` 已进入同一 launchd 队列，不能把 message ID 相同当成同一消息实例。
+- 从 `1403.956540 s` 至 `1842.634087 s`（约 438.7 秒）持续采样均保持 `receiver=1`，队首仍是 instance 1，`queue_count=2`；未见 `NATIVE_BKS_PORT_RECEIVER`（kind T）、目标 D/R、`0x5b91d7`、`0x9d0a`、非零 responder，也没有 panic。H762 的对照端口应进入 backboardd；本轮目前的最早可观测分歧是 launchd 持有 receive right 且未取走已入队请求。
+- 该结果仍属于进行中观测：后台 reader/decoder 保持连接，libdispatch 或 launchd 是否稍后取走、端口是否换主仍待继续检查。证据目录 `display-first-frame/logs/h862-split-heartbeat/background-20261205-1/`；当前没有发送 UXC1、没有新 boot、没有 on 轮次。
+
 ## 719 (2026-12-05): COM8 physical replug recovered the H862 USB transport on the same boot; kernel advanced to C202
 
 - 用户物理拔插 USB 后，按请求不重启镜像，只使用 single-owner capture 重开一次 COM8。`13:31:44.305` OPEN 开始，`13:31:44.374` 首次尝试即成功，DTR/RTS=true；`13:31:44.403` 收到首字节，延迟 2 ms。没有第二个 COM owner，也没有发送 UXC1。
