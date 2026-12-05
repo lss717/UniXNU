@@ -1,0 +1,98 @@
+{
+  "status": "CLIENT_FRAME_REACHED_SCANOUT_PIXEL_CONTENT_NOT_CONFIRMED",
+  "date": "2026-12-06",
+  "run": "H869 reuse, run-20261206-3",
+  "source": {
+    "artifact_reused_without_rebuild": true,
+    "unixnu": "44d585a67f5d7bd6f107bad82b48fc4123475533",
+    "native_mobile_display": "34e1d4e9eda4e0ade1b3d002c47e9f120ef5d879",
+    "device": "12f6681f106f27bbf1a0196c5292a7ac13dc5f6e"
+  },
+  "artifacts": {
+    "kernel_sha256": "06b1f6e9da64ae1f5933eceb8d14c03c9fb1f35eba8c237af40c27462a4eb215",
+    "payload_sha256": "1ca91c060bffb1eb7579285e9a71ca62a7b185b47b4571e6c25a9f7e00db6c4a",
+    "boot_sha256": "f5960c288abd4b8a871187a4972181cdee8907e0acf90155274b2292a960caab"
+  },
+  "boot": {
+    "serial": "16149951",
+    "identity": {"model": "ONEPLUS A5000", "project_name": "16859"},
+    "valid_fastboot_boot_count": 1,
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12198,
+    "partition_write": false
+  },
+  "capture": {
+    "boot_id": "60C9CEDB",
+    "coverage_start_s": 95.582348,
+    "coverage_end_s": 3496.060958,
+    "frames": 26559,
+    "raw_bytes": 5574278,
+    "raw_sha256": "bd0816cc830064020e13ba76a9a1e958645cc3559a94dcc24e3ea55b89b2e915",
+    "decoded_bytes": 4758247,
+    "decoded_sha256": "a113dde1247a486df7a1f54d5ac4332cecd56bd46258cec00ebfbfc135cf11c6",
+    "payload_bytes": 4724390,
+    "crc_errors": 0,
+    "sequence_gaps_after_full_decode": 0,
+    "boot_switches": 0,
+    "streaming_decoder_note": "The live decoder reported two transient gaps before capture close; complete offline decode of the final raw stream reported no gaps."
+  },
+  "timeline": {
+    "provider_start_s": 150.478659,
+    "springboard_exec_s": 151.254712,
+    "context_request_009d0a": {
+      "first_s_log_time_s": 2702.325469,
+      "first_d_log_time_s": 2703.225477,
+      "event_ms": 2698886,
+      "from_pid": 27,
+      "to_pid": 57,
+      "transfer_tid": 2341,
+      "port": "0xfffffff392bf88e0",
+      "pair": true,
+      "total_sd_pairs_observed": 20
+    },
+    "selector_and_present": [
+      {"log_time_s": 3421.903198, "selector": 4, "status": 0, "out0": 1},
+      {"log_time_s": 3421.918517, "event": "swap_validate", "accepted": 1, "reason": 0},
+      {"log_time_s": 3422.053239, "event": "transfer", "status": 0, "bytes": 8294400},
+      {"log_time_s": 3422.053391, "event": "retirement", "done": 1, "presented": 1, "frames": 1},
+      {"log_time_s": 3422.605014, "event": "NATIVE_FRAME", "mask": "0xd", "client": 4, "xfer": 1},
+      {"log_time_s": 3422.984504, "selector": 4, "status": 0, "out0": 2},
+      {"log_time_s": 3423.083529, "event": "transfer", "status": 0, "bytes": 8294400},
+      {"log_time_s": 3423.084515, "event": "retirement", "done": 2, "presented": 2, "frames": 2},
+      {"log_time_s": 3423.084623, "selector": 5, "status": 0},
+      {"log_time_s": 3454.780571, "selector": 4, "status": 0, "out0": 3},
+      {"log_time_s": 3454.788522, "event": "transfer", "status": 0, "bytes": 8294400},
+      {"log_time_s": 3454.789482, "event": "retirement", "done": 3, "presented": 3},
+      {"log_time_s": 3454.791973, "selector": 4, "status": 0, "out0": 4},
+      {"log_time_s": 3454.799734, "event": "transfer", "status": 0, "bytes": 8294400},
+      {"log_time_s": 3454.799800, "event": "retirement", "done": 4, "presented": 4},
+      {"log_time_s": 3454.799895, "selector": 5, "status": 0}
+    ]
+  },
+  "evidence_layers": {
+    "transport": "PASS: selector 4 and 5 returned success; client surfaces were transferred to scanout; retirement reported presented=1 then presented=2; NATIVE_FRAME event mask 0xd contains bit 0x8.",
+    "event_mask": "0xd = 0x1 backboardd exec + 0x4 display client + 0x8 first client transfer. Bit 0x8 is bit 3 in zero-based numbering.",
+    "pixel_content": "UNRESOLVED: sheng-fb-scan was absent, so scanBudget remained 0 and client surfaces were not entered into native_legacy_frame_stats. The later frames=2 kind=1 nonblack=0 record is two blank-fill frames, not either selector-4 client frame. The 16x16 grid sampled source and scanout points and was all 0xff000000 at the reported corners; it is too sparse and does not prove the complete surface was black.",
+    "physical_visibility": "NOT CONFIRMED: no photo, framebuffer export or user observation was recorded."
+  },
+  "code_evidence": {
+    "frame_scan_default": "NativeLegacyDisplay.cpp: scanBudget defaults to 0 at line 257 and is enabled only by sheng-fb-scan=N at lines 875-883.",
+    "blank_fill_record": "NativeLegacyDisplay.cpp:806-830 records a null-surface blank fill as kind=1 with zero nonblack count; this is not a client-surface content scan.",
+    "client_frame_record": "NativeLegacyDisplay.cpp:874-883 records kind=0 client content only when scanBudget is nonzero.",
+    "event_mask_source": "NativeUfsProbe.cpp:2293-2311 sets bit 0x8 for native_legacy_transfer_calls and prints the combined event mask.",
+    "pixel_scan_source": "NativeLegacyRequest.h:80-102 counts pixels whose RGB channels are nonzero over a complete surface when explicitly enabled."
+  },
+  "comparison": {
+    "H762_success_reference": "H762 reached selector 4 at 2487.485 s, transferred and retired presented=1 at 2487.588 s, and printed NATIVE_FRAME event=d at 2488.315 s. Its client-grid sample was also same=256 diff=0 with 0xff000000 values, yet the activation UI was separately observed. Therefore this sparse sample cannot label H869's client frames black.",
+    "interpretation": "H869 reaches the same transport/retirement/event-mask class as H762. Pixel-level content and physical visibility remain separate unresolved evidence."
+  },
+  "safe_close": {
+    "uxc1_request": 424760,
+    "ack_log_time_s": 3495.967223,
+    "reboot_armed_log_time_s": 3495.968465,
+    "reboot_execute_log_time_s": 3495.968483,
+    "mach_reboot_log_time_s": 3496.060100
+  },
+  "device_final_state": "Android, unique serial 16149951, sys.boot_completed=1, no capture/decoder/fastboot owner",
+  "next_minimal_question": "Preserve this transport baseline and obtain bounded pixels from the first two selector-4 surfaces, preferably through an offline export or explicit small sheng-fb-scan budget, then determine whether they contain a recognizable UI."
+}
