@@ -2,7 +2,7 @@ diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
 index a5ff474..4704203 100644
 --- a/bsd/kern/kern_exec.c
 +++ b/bsd/kern/kern_exec.c
-@@ -7193,6 +7193,388 @@ uint64_t native_owner_data_seed_base, native_owner_data_seed_size;
+@@ -7193,6 +7193,402 @@ uint64_t native_owner_data_seed_base, native_owner_data_seed_size;
  uint8_t native_owner_data_seed_sha256[32];
  char native_owner_data_device_path[64];
  
@@ -31,6 +31,20 @@ index a5ff474..4704203 100644
 +	const char *strict_source_leaf = "/private/var/ngpu/backboardd-h860/backboardd";
 +	uint64_t strict_source_size = 0;
 +	uint32_t strict_source_mode = 0;
++	/* H861: keep the H860 delivery path available while making its runtime effect an explicit
++	 * single factor. Other addon mounts do not parse this argument. */
++	if (strict_union) {
++		uint32_t overlay_value = 0;
++		int overlay_found = PE_parse_boot_argn("sheng-backboard-overlay", &overlay_value, sizeof(overlay_value));
++		int overlay_enabled = overlay_found && overlay_value == 1;
++		if (!overlay_enabled) {
++			*stage = 7;
++			*status = 0;
++		}
++		IOLog("NATIVE_H861_BACKBOARD_OVERLAY: enabled=%d found=%d value=%u stage=%d status=%d\n",
++		    overlay_enabled, overlay_found, overlay_value, *stage, *status);
++		if (!overlay_enabled) return;
++	}
 +	*stage = 1;
 +	error = vnode_lookup(source, 0, &probe, vfs_context_current());
 +	if (error) {
