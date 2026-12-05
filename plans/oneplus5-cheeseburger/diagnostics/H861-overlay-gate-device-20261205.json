@@ -1,0 +1,71 @@
+{
+  "result": "H861_OFF_KERNEL_PANIC_BEFORE_CDC",
+  "source": {
+    "unixnu": "982250470d54ed908fc9ccfd9c623147d4391cc0",
+    "device": "2ef60387809e6e555e7bd4164b949710822f81e9",
+    "native_metal": "5a437623f084e9839c3b22f161eaae5e2b6e6aa1"
+  },
+  "artifacts": {
+    "kernel_sha256": "ca0c72b12541dc9e9dd991c039edb189f08137c63dcdbb51c7975fb525b378a2",
+    "kernel_bytes": 52834304,
+    "kernel_segments_sha256": "d154848610c709eb1d46744a3821f5ff1641ef8da714a69f0bc1f62b1d23b59e",
+    "payload_off_sha256": "85fc24deda1221379f4d18720f2545370cc2506eba29fbfcf94ec8106ddb9097",
+    "payload_on_sha256": "720d74a16362b1af59af905a19c966df63db312fd118e97afe006b1842b5b731",
+    "boot_off_sha256": "99c9a68df86c0e12be4f8052974701573eace9ff42f5f2c9b932e5c539c6434d",
+    "boot_on_sha256": "7a7cdce4c9563b8086c24ef3b61d630d2d2de94d1038e6e552bb7d440103dcf3",
+    "gpu_addon_sha256": "3b49d213aaf7c2aa50617cc3cb2486391cfc636bcd20c37871c4615688ceb216",
+    "trust_sha256": "3b90f20c4210051e4188a8351a4401d3cdbb14c3fae24d7f37d39c26068a1199",
+    "data_seed_sha256": "b83c649c84af4a95aa44c2561ddb73f7525012588b59b678378fd65556615897"
+  },
+  "paired_payload_audit": {
+    "same_kernel_addon_trust_data_aapad": true,
+    "adt_difference_bytes": 64,
+    "adt_difference_field": "random-seed",
+    "toml_difference_after_removing_ov": false,
+    "off_args_bytes": 996,
+    "on_args_bytes": 1000,
+    "actual_zap_arg_bytes_including_leading_space": 20,
+    "final_args_with_zap_and_nul_bytes": 1021
+  },
+  "device": {
+    "serial": "16149951",
+    "boot_started": "2026-12-05T12:51:15.901+08:00",
+    "fastboot_boot_rc": 0,
+    "fastboot_boot_elapsed_ms": 12150,
+    "cdc_seen": false,
+    "uxc1_sent": false,
+    "android_return": {
+      "time": "2026-12-05T12:54:10.3605598+08:00",
+      "device": "OnePlus5",
+      "boot_completed": "1",
+      "bootreason": "bootloader"
+    },
+    "final_state": {
+      "adb": "16149951 recovery omni_cheeseburger",
+      "fastboot": false,
+      "cdc": false,
+      "capture_owner": false
+    }
+  },
+  "persistent_ring": {
+    "header_boot_id": "0x21E60E2E",
+    "slot_boot": "1ec535b5",
+    "slot_build": "H635",
+    "slots_written": 2,
+    "last_progress_s": 27.901163,
+    "panic_s": 27.901190,
+    "panic": "log_encode.c:120 Assertion failed: log_fits_cmd(ctx, cmd_sz)",
+    "last_marker": "NATIVE_UFS_ALIVE ovly=0/-1",
+    "h861_overlay_marker_seen": false,
+    "springboard_seen": false,
+    "window_sha256": "2f879cea7f6063e29a1ac769d670d7e39bbf4c41ddab75b101cc194e1b6bc87b",
+    "report_sha256": "0623c7581e849d8e8207f13797a5ecbe40f66ee8cdbc103edcf95b17e8ee40d6"
+  },
+  "interpretation": {
+    "confirmed": "H861 off booted a new kernel but panicked during early log encoding before CDC or load_init overlay code.",
+    "leading_candidate": "H860 added two arguments to the already large NATIVE_UFS_ALIVE IOLog; both H859/H861 rendered lines are nearly equal in bytes, but command encoding capacity is a separate constraint.",
+    "not_proven": "The exact overflowing call and whether any additional H860 to H861 build difference contributes require the H862 split-log control.",
+    "bks_mount_conclusion": "none"
+  },
+  "next": "H862: split ovly out of NATIVE_UFS_ALIVE without changing the boot baseline; verify CDC before considering an on-control boot."
+}
