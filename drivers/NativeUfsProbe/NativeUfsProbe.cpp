@@ -239,6 +239,7 @@ static void h103ProbeIomfb (void);
 extern "C" int native_legacy_test_pattern(void);
 extern "C" volatile uint32_t native_h868_start_diag[16];
 extern "C" volatile uint32_t native_h868_pattern_diag[16];
+extern "C" volatile uint32_t native_h869_probe_diag[32];
 
 // H104i: after backboardd is up, ask the XNU proc-diag helper to dump the
 // display-side thread states. The helper lives in the kernel because the
@@ -3471,6 +3472,20 @@ h103ProbeIomfb (void)
          (unsigned)native_h868_pattern_diag[10], (unsigned)native_h868_pattern_diag[11],
          (unsigned)native_h868_pattern_diag[12], (unsigned)native_boot_flags,
          (unsigned)(gH103SkipPattern?1u:0u), (unsigned)gH103HbTimerOn);
+  IOLog ("NATIVE_H869_PROBE_STATUS: early=%u dup=%u family=%u premod=%u postmod=%u console_rc=%u video=%u phase=%u late=%u nopending=%u late_console=%u late_video=%u late_phase=%u nubinit=%u nubattach=%u nubstart=%u dt=%u probe=%u attach=%u start_call=%u start_ret=%u surface=%u final=%u reason=0x%x phase_source=%u released=%u\n",
+         (unsigned)native_h869_probe_diag[0], (unsigned)native_h869_probe_diag[1],
+         (unsigned)native_h869_probe_diag[2], (unsigned)native_h869_probe_diag[3],
+         (unsigned)native_h869_probe_diag[4], (unsigned)native_h869_probe_diag[5],
+         (unsigned)native_h869_probe_diag[6], (unsigned)native_h869_probe_diag[7],
+         (unsigned)native_h869_probe_diag[11], (unsigned)native_h869_probe_diag[12],
+         (unsigned)native_h869_probe_diag[13], (unsigned)native_h869_probe_diag[14],
+         (unsigned)native_h869_probe_diag[15], (unsigned)native_h869_probe_diag[16],
+         (unsigned)native_h869_probe_diag[17], (unsigned)native_h869_probe_diag[18],
+         (unsigned)native_h869_probe_diag[19], (unsigned)native_h869_probe_diag[20],
+         (unsigned)native_h869_probe_diag[21], (unsigned)native_h869_probe_diag[22],
+         (unsigned)native_h869_probe_diag[23], (unsigned)native_h869_probe_diag[26],
+         (unsigned)native_h869_probe_diag[24], (unsigned)native_h869_probe_diag[25],
+         (unsigned)native_h869_probe_diag[28], (unsigned)native_h869_probe_diag[27]);
 }
 
 bool
