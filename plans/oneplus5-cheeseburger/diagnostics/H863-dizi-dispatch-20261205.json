@@ -1,0 +1,103 @@
+{
+  "status": "INCONCLUSIVE_PANIC_RESET_BEFORE_SELECTOR",
+  "date": "2026-12-05",
+  "references": {
+    "dizi_device": "a7a5c282b6bd721411626bb0bf02b52f2162d7b7",
+    "unixnu_core_main": "f383c9fad229bee0e9b2161fd05c6eaf78bc858e",
+    "gop_framebuffer": "2bb3503f0d6206a14011abe5104448e82700f19d",
+    "dizi_board_half_provenance": "ruan 72cc448"
+  },
+  "source": {
+    "unixnu": "73de48aed24f7f86f7b9d6603afecf6434d9f08a",
+    "native_mobile_display": "e39165ffee4dac709298b60f6bad4cd1e514b60f",
+    "device": "1ea387701a7be5da5fdeff1273dd3d00cdb84b2f"
+  },
+  "artifacts": {
+    "kernel_sha256": "6064d8a0e9d85c039fbe545bad42106a21fae388618177a8accd6eab10d03bc6",
+    "kernel_size": 52834304,
+    "payload_sha256": "d75d6b50087c1fff8597783fc45bd5d0e18227400403819671e2b33c36a22cce",
+    "boot_sha256": "e5166d913a4c80095a850a6220af5f586c997afeb7c6d4477468f8f137360bec",
+    "boot_size": 81270784,
+    "kernel_segments_sha256": "1ecd7d2a3796e81bb8afa6e96403507918b7282496e485a466b62cc46ccad95b",
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue": "0xc00",
+    "addon_sha256": "3b49d213aaf7c2aa50617cc3cb2486391cfc636bcd20c37871c4615688ceb216",
+    "trust_sha256": "3b90f20c4210051e4188a8351a4401d3cdbb14c3fae24d7f37d39c26068a1199",
+    "data_sha256": "b83c649c84af4a95aa44c2561ddb73f7525012588b59b678378fd65556615897",
+    "data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE"
+  },
+  "build_regression_fixed": {
+    "problem": "macos-build-kernel.sh defaulted TOUCH_SKIP_HID=1",
+    "discarded_marker_counts": {"TOUCH19": 0, "NativeHidInput": 1, "IOHIDEventDriver": 11},
+    "final_marker_counts": {"TOUCH19": 4, "NativeHidInput": 42, "IOHIDEventDriver": 12, "IOHIDFamily": 27, "CheeseburgerUsb": 4, "H857_USB_RECOVERY": 1, "NATIVE_H863_DISPATCH": 1}
+  },
+  "boot": {
+    "serial": "16149951",
+    "fastboot_boot_count": 1,
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12151,
+    "uxc1_sent": false,
+    "partition_write": false,
+    "cdc_seen": "2026-12-05T18:04:29.088+08:00",
+    "first_capture_byte_ms": 3
+  },
+  "capture": {
+    "raw_bytes": 4309743,
+    "frames": 21706,
+    "payload_bytes": 3615151,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0,
+    "last_device_time_s": 2984.638713,
+    "raw_sha256": "150cbda8aac93228ac780e45ebc1f0bb72557ad958a8c06f211048b59a54bcf2",
+    "decoded_sha256": "405d6b391b98820022521825a38f6be80c17f8a3a5c4bbe860e2d43cf22c6b0b"
+  },
+  "protocol": {
+    "first_bks_send_time_s": 1201.359545,
+    "receiver_transfer_time_s": 1831.320970,
+    "receiver_pid": 57,
+    "receive_tids": [3622],
+    "third_instance_send_time_s": 2130.928535,
+    "third_instance_receive_tid": 4729,
+    "reply_id": "0x5b91d7",
+    "reply_time_s": 2130.929146,
+    "context_request_id": "0x9d0a",
+    "context_request_ms": 2978770,
+    "context_delivery_print_s": 2982.778056
+  },
+  "selector": {
+    "h863_dispatch_marker_count": 0,
+    "selector4_events": 0,
+    "selector5_events": 0,
+    "validation_calls": 0,
+    "transfer_calls": 0,
+    "retirement_events": 0,
+    "verdict": "not reached; provider/target hypothesis remains untested"
+  },
+  "reset": {
+    "debugger_signal_failures_s": [2984.396962, 2984.397000],
+    "restart_time_s": 2984.638713,
+    "restart_type": 4,
+    "classification": "kPEPanicRestartCPU",
+    "explicit_panic_string": null,
+    "last_bks_stack_trigger_s": 2974.086059,
+    "last_context_delivery_print_s": 2982.778056
+  },
+  "data_store": {
+    "state": 4,
+    "header": 9,
+    "loaded": 0,
+    "text_fixups_applied": 7,
+    "text_fixups_requested": 12,
+    "conclusion": "independent persistent-store refusal; root and BKS remained active"
+  },
+  "ring": {
+    "coverage_start_s": 29.638998,
+    "coverage_end_s": 103.430796,
+    "ring_window_sha256": "76631d32b2f3a284870f72ea94ea235984da6b19e5773a6eeff8396405590cb5",
+    "decoded_sha256": "c59b3f0863a3c6ff3f732422994ab20947061369dfb8aecb0be423cbc77a90eb",
+    "fills_selector_or_reset_gap": false
+  },
+  "device_final_state": "TWRP recovery, serial 16149951; no capture/decoder/Fastboot owner",
+  "next": "Offline explain the panic reset and isolate the existing NATIVE_BKS_STACK_TRIGGER path before repeating H863. Do not treat the missing selector as a negative result."
+}
