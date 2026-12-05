@@ -39,9 +39,9 @@ are visible without user space. This page records what every colour in every cel
 
 Starting with H867, the six 64x8 solid-colour diagnostics at x=480 are permanently
 retired. `NativeA540C3.cpp:native_a540_hb_panel_selftest()` previously wrote them
-directly into scanout every thirtieth UFS heartbeat (`beat % 30 == 27`). H867 removes
-that scheduled call and returns at the top of the function so a later accidental call
-cannot repaint them. This removes diagnostic pixels only; it does not change normal
+directly into scanout every thirtieth UFS heartbeat (`beat % 30 == 27`). H867 adds a
+default-off gate at the top of the function and no production board passes its opt-in.
+Unmodified boots therefore return without repainting them. This removes diagnostic pixels only; it does not change normal
 surface content, validation, CPU/Legacy copy, or presentation, and it is not a
 first-frame fix. The independent top-left 16x16 cells and top-right 2x2 panel remain.
 

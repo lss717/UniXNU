@@ -1205,10 +1205,11 @@ heartbeatThread (void *, wait_result_t)
     /* H612: a third offset so the surface test never shares a beat with the
      * H609 submit test or the H611 blit test. */
     if ((beat % 30) == 22 && (native_a540_c3_state() & 4u)) native_a540_hb_surface_selftest();
-    /* H867: permanently disable the six-colour panel test bars. They wrote
-     * diagnostic colours directly into scanout at a fixed, repeating cadence.
-     * Keep panel_watch read-only for diagnostics, and leave the independent
-     * NativeLegacy top-left status cells and normal surface copy path intact. */
+    /* H867: the panel test function remains linked for layout stability but
+     * defaults off internally. This keeps the six diagnostic bars out of the
+     * scanout while the independent NativeLegacy status cells and normal
+     * surface copy path remain active. */
+    if ((beat % 30) == 27 && (native_a540_c3_state() & 4u)) native_a540_hb_panel_selftest();
     /* H628: sample the panel blocks every beat, not just when the test redraws. */
     native_a540_hb_panel_watch();
     if (beat == 1 || (beat % 10) == 0) {
