@@ -33658,6 +33658,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - `01:02:11.208` Windows 首次看到 H854 的 `VID_1209:PID_0001\OP5CDCH408`，capture 在 44 ms 后启动；但 `01:02:11.819` 的首次 COM8 open 于 `01:02:12.163` 返回“指定不存在的设备”，host raw 为 0 B。PnP 随即移除，ADB/Fastboot 也均为 0。`01:09:34` 使用已修改为 PnP 事件触发的单 owner 重试，COM8 仍不存在，`01:10:41` 主动停止，没有盲等或再次 boot。
 - 这一结果只能说明首次 PnP 枚举存在 host 打开窗口/设备重枚举竞态，不能判定内核恢复失败或成功；本轮没有到达可控 UXC1，也没有完成物理拔插验收。设备当前 ADB、Fastboot、CDC、9008 均不可枚举，需要物理重启后在 TWRP 只读拉取当前 boot 的持久环，检索 `NATIVE_USB_RECOVERY` 的 fault/attempt/backoff/controller-ready/success/terminal 行，确认是否已经恢复、是否在最早枚举 fault 后耗尽重试，或内核是否在此前停止。证据目录 `display-first-frame/logs/h854-usb-recovery/`，机器摘要 `plans/oneplus5-cheeseburger/diagnostics/H854-device-attempt-20261205.json`。
 
+## 717 (2026-12-05): H862 将 overlay 状态从首个超长 UFS heartbeat 拆出，静态工件通过
+
+- 依据 §716 的 `libkern/os/log_encode.c:120` 断点，H862 只修改 `NativeUfsProbe`：从包含约三十个 printf 参数、与 Mother 共用的 `NATIVE_UFS_ALIVE` 中移除 `ovly=%d/%d`，另发一条独立的 `NATIVE_H862_OVERLAY_STATE: stage=%d status=%d`。其它心跳字段、八核/HID/USB/Data/UUID、observer、H861 的 `-ov` 门控及 overlay 默认 off 均保持不变。
+- 该假设依据：H859 成功轮的 `NATIVE_UFS_ALIVE` 输出行与本轮几乎同长（240 vs 239 characters），所以最终文本长度不是充分解释；H860 在同一超大 vararg 调用中新增两个参数，而 `log_fits_cmd` 检查内部命令记录容量，二者是不同约束。H862 是一次单变量命令数缩减，不宣称已证实根因。
+- 源码为 UniXNU `f9b7b93620c45c32ae8c506055134cbaa959df91`、UniXNU-cheeseburger `a1a55808d9dcc6e88a2a22af622be1eed0a7538c`，NativeMetal 仍为 `5a437623f084e9839c3b22f161eaae5e2b6e6aa1`。最终 kernel 为 52,834,304 B、SHA-256 `b741f60c13ef24d85398aabec38c0c815e5d6ec958d54f426497a594974a60d4`；18 段摘要仍为 `d154848610c709eb1d46744a3821f5ff1641ef8da714a69f0bc1f62b1d23b59e`，全部 TOUCH19/NativeHidInput/IOHIDEventDriver/CoreUSB 与 H860/H861/H862 marker 均精确匹配。
+- 离线预生成同一 kernel 的配对工件：off payload `1a9dc1dc…bf91`/boot `b80a4e78…e62e`，on payload `5a8a6b5a…3b6a`/boot `beca1833…d963`。off 参数 996 B；on 仅增加 `-ov` 后 1000 B，boot 结构/加载窗口与 H861 相同。Windows 副本已保存到 `display-first-frame/logs/h862-split-heartbeat/`。
+- 本轮没有上机，也没有发送 UXC1；设备仍在唯一 `16149951` 的 TWRP，Fastboot/CD C/capture owner 均为 0。下一步只需授权一次 H862 off 临时 boot 作单变量验证：优先看新持久环是否越过 27.9 s、`NATIVE_H862_OVERLAY_STATE` 是否出现以及 CDC 是否恢复；off 通过前不启动 on，也不据 off 成败评价 BKS。
+
 ## 716 (2026-12-05): H861 overlay off 仍在新持久环的早期日志编码断言处 panic；H860 mount 运行路径不是本次无 CDC 的必要条件
 
 - 构建基线固定为 UniXNU `982250470d54ed908fc9ccfd9c623147d4391cc0`、UniXNU-cheeseburger `2ef60387809e6e555e7bd4164b949710822f81e9`、NativeMetal `5a437623f084e9839c3b22f161eaae5e2b6e6aa1`。干净两阶段 wrapper 使用完整 OWNER_DATA_MOUNT、LegacyDisplay、NativeTouchSyna/NativeHidInput、八核和 UUID 环境；PMGR 只从冻结 H860 kernel `4ea173d0…54728` 的两个 AON vtable 槽取址，最终 kernel 另行链接。PMGR 报告 `SHENG_PMGR_RUNTIME_BUILD_PASS`，reference SHA 正确，NativeHidInput 通过 21H461 ABI 资格检查。

@@ -1,0 +1,45 @@
+{
+  "result": "H862_STATIC_ARTIFACTS_READY",
+  "source": {
+    "unixnu": "f9b7b93620c45c32ae8c506055134cbaa959df91",
+    "device": "a1a55808d9dcc6e88a2a22af622be1eed0a7538c",
+    "native_metal": "5a437623f084e9839c3b22f161eaae5e2b6e6aa1"
+  },
+  "change": {
+    "file": "drivers/NativeUfsProbe/NativeUfsProbe.cpp",
+    "removed_from": "NATIVE_UFS_ALIVE",
+    "removed_fields": [
+      "native_gpu_addon4_stage",
+      "native_gpu_addon4_status"
+    ],
+    "added": "NATIVE_H862_OVERLAY_STATE: stage=%d status=%d",
+    "runtime_semantics_changed": false,
+    "overlay_default": "off"
+  },
+  "kernel": {
+    "sha256": "b741f60c13ef24d85398aabec38c0c815e5d6ec958d54f426497a594974a60d4",
+    "bytes": 52834304,
+    "segments_sha256": "d154848610c709eb1d46744a3821f5ff1641ef8da714a69f0bc1f62b1d23b59e",
+    "required_markers_all_match": true
+  },
+  "artifacts": {
+    "payload_off_sha256": "1a9dc1dcf0b4c29e9ba82c96d29e49264eb72c14a2a38dd8ef328926f938bf91",
+    "payload_on_sha256": "5a8a6b5a058a098def6c3582590097d0f98ce14a692029eac924679ac9143b6a",
+    "boot_off_sha256": "b80a4e789476ca00a2dfa4c54e403d9cd80ca638441b4f61dbb5fd32324fe62e",
+    "boot_on_sha256": "beca183393a2ba6acbf0db19b4f1616e4adda2e5cb8fd18d4d4354ef816dd963",
+    "off_args_bytes": 996,
+    "on_args_bytes": 1000
+  },
+  "device": {
+    "boot_attempted": false,
+    "uxc1_sent": false,
+    "state": "TWRP",
+    "serial": "16149951"
+  },
+  "next_acceptance": [
+    "H862 off kernel reaches the new persistent ring past 27.9 seconds",
+    "NATIVE_H862_OVERLAY_STATE is visible with overlay stage 0 or 7",
+    "CDC enumerates and the single-owner reader receives continuous data",
+    "Do not launch the on payload until off has passed"
+  ]
+}
