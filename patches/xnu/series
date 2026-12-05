@@ -171,3 +171,4 @@ h848-springboard-stage.patch
 h851-sbpc-gate.patch
 h853-receiver-transition.patch
 h853-stage-markers.patch
+h864-debugger-entry.patch

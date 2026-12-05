@@ -1,0 +1,29 @@
+diff --git a/osfmk/kern/debug.c b/osfmk/kern/debug.c
+--- a/osfmk/kern/debug.c
++++ b/osfmk/kern/debug.c
+@@ -1703,6 +1703,24 @@ handle_debugger_trap(unsigned int exception, unsigned int code, unsigned int sub
+ 	debugger_op db_prev_op = debugger_current_op;
+ 
+ 	DEBUGGER_TRAP_TIMESTAMP(0);
++
++#if defined(__arm64__)
++	/* H864: persist the first debugger/panic identity before CPU-stop output can
++	 * disappear. This path deliberately performs no locking, allocation or
++	 * dereference of the panic format arguments. The pointers can be mapped
++	 * against the exact linked kernel; tid/cpu/PC identify the failing context. */
++	if (CPUDEBUGGEROP != DBOP_NONE) {
++		thread_t h864_thread = current_thread();
++		arm_saved_state_t *h864_state = (arm_saved_state_t *)state;
++		kprintf("NATIVE_H864_DEBUGGER: op=%d panic=%d count=%u sync=%u caller=0x%lx tid=%llu cpu=%u exc=%u code=0x%x sub=0x%x pc=0x%llx state=%p msg=%p panic_fmt=%p\n",
++		    (int)CPUDEBUGGEROP, debugger_is_panic ? 1 : 0,
++		    CPUDEBUGGERCOUNT, CPUDEBUGGERSYNC ? 1 : 0,
++		    CPUPANICCALLER,
++		    h864_thread ? thread_tid(h864_thread) : 0ULL,
++		    cpu_number(), exception, code, subcode,
++		    h864_state ? (unsigned long long)get_saved_state_pc(h864_state) : 0ULL,
++		    state, CPUDEBUGGERMSG, CPUPANICSTR);
++	}
++#endif
+ 
+ 	DebuggerLock();
+ 	ret = DebuggerHaltOtherCores(CPUDEBUGGERSYNC, (CPUDEBUGGEROP == DBOP_STACKSHOT));
