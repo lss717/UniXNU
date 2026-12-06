@@ -1,0 +1,152 @@
+diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
+--- a/osfmk/arm64/machine_routines.c
++++ b/osfmk/arm64/machine_routines.c
+@@ -1586,6 +1586,85 @@ init_ast_check(
+ {
+ }
+ 
++struct h875_ast_signal_record {
++	uint32_t sequence;
++	uint32_t cpu;
++	int phys_id;
++	uint32_t signal_before;
++	uint32_t signal_after;
++	uint32_t signal_calls_before;
++	uint32_t signal_calls_after;
++	uint32_t ast_entries_before;
++	uint32_t ast_entries_after;
++	uint32_t fast_ipi;
++	int signal_result;
++	uintptr_t target;
++};
++
++static struct h875_ast_signal_record h875_ast_signals[16];
++static uint32_t h875_ast_sequence;
++static uint32_t h875_ast_signal_calls[16];
++static uint32_t h875_ast_entries[16];
++
++void
++native_h875_ast_enter(unsigned cpu)
++{
++	if (cpu < 16) {
++		__atomic_add_fetch(&h875_ast_entries[cpu], 1, __ATOMIC_RELAXED);
++	}
++}
++
++static void
++native_h875_record_ast_signal(cpu_data_t *target, processor_t processor,
++    uint32_t before, uint32_t after, uint32_t calls_before,
++    uint32_t calls_after, uint32_t entries_before, uint32_t entries_after,
++    kern_return_t result)
++{
++	uint32_t sequence = __atomic_add_fetch(&h875_ast_sequence, 1,
++	    __ATOMIC_RELAXED);
++	struct h875_ast_signal_record *record =
++	    &h875_ast_signals[target->cpu_number & 15u];
++
++	__atomic_store_n(&record->sequence, 0, __ATOMIC_RELAXED);
++	record->cpu = target->cpu_number;
++	record->phys_id = target->cpu_phys_id;
++	record->signal_before = before;
++	record->signal_after = after;
++	record->signal_calls_before = calls_before;
++	record->signal_calls_after = calls_after;
++	record->ast_entries_before = entries_before;
++	record->ast_entries_after = entries_after;
++	record->fast_ipi = gFastIPI;
++	record->signal_result = result;
++	record->target = (uintptr_t)processor;
++	__atomic_store_n(&record->sequence, sequence, __ATOMIC_RELEASE);
++}
++
++void
++native_h875_ast_dump(unsigned cpu)
++{
++	struct h875_ast_signal_record *record;
++	uint32_t sequence;
++
++	if (cpu >= 16) {
++		return;
++	}
++	record = &h875_ast_signals[cpu];
++	sequence = __atomic_load_n(&record->sequence, __ATOMIC_ACQUIRE);
++	if (sequence == 0) {
++		IOLog("NATIVE_H875_SIGPAST: cpu=%u record=missing calls=%u ast_entries=%u\n",
++		    cpu, __atomic_load_n(&h875_ast_signal_calls[cpu], __ATOMIC_ACQUIRE),
++		    __atomic_load_n(&h875_ast_entries[cpu], __ATOMIC_ACQUIRE));
++		return;
++	}
++	IOLog("NATIVE_H875_SIGPAST: seq=%u cpu=%u phys=%d before=0x%08x after=0x%08x rc=0x%x fast=%u calls=%u/%u ast_entries=%u/%u target=%p\n",
++	    sequence, record->cpu, record->phys_id, record->signal_before,
++	    record->signal_after, record->signal_result, record->fast_ipi,
++	    record->signal_calls_before, record->signal_calls_after,
++	    record->ast_entries_before, record->ast_entries_after,
++	    (void *)record->target);
++}
++
+ /*
+  *	Routine:        cause_ast_check
+  *	Function:
+@@ -1594,6 +1662,24 @@ cause_ast_check(
+ {
+ 	if (current_processor() != processor) {
+-		cpu_signal(processor_to_cpu_datap(processor), SIGPast, (void *)NULL, (void *)NULL);
++		cpu_data_t *target = processor_to_cpu_datap(processor);
++		uint32_t signal_before = __atomic_load_n(&target->cpu_signal,
++		    __ATOMIC_ACQUIRE);
++		uint32_t calls_before = __atomic_load_n(
++		    &h875_ast_signal_calls[target->cpu_number & 15u], __ATOMIC_RELAXED);
++		uint32_t entries_before = __atomic_load_n(
++		    &h875_ast_entries[target->cpu_number & 15u], __ATOMIC_RELAXED);
++		kern_return_t signal_result = cpu_signal(target, SIGPast,
++		    (void *)NULL, (void *)NULL);
++		uint32_t calls_after = __atomic_add_fetch(
++		    &h875_ast_signal_calls[target->cpu_number & 15u], 1,
++		    __ATOMIC_RELAXED);
++		uint32_t signal_after = __atomic_load_n(&target->cpu_signal,
++		    __ATOMIC_ACQUIRE);
++		uint32_t entries_after = __atomic_load_n(
++		    &h875_ast_entries[target->cpu_number & 15u], __ATOMIC_RELAXED);
++		native_h875_record_ast_signal(target, processor, signal_before,
++		    signal_after, calls_before, calls_after, entries_before,
++		    entries_after, signal_result);
+ 		KERNEL_DEBUG_CONSTANT_IST(KDEBUG_TRACE, MACHDBG_CODE(DBG_MACH_SCHED, MACH_REMOTE_AST), processor->cpu_id, 1 /* ast */, 0, 0, 0);
+ 	}
+ }
+diff --git a/osfmk/arm/cpu_common.c b/osfmk/arm/cpu_common.c
+--- a/osfmk/arm/cpu_common.c
++++ b/osfmk/arm/cpu_common.c
+@@ -572,6 +572,8 @@ cpu_has_SIGPdebug_pending(void)
+ 	return cpu_data_ptr->cpu_signal & SIGPdebug;
+ }
+ 
++extern void native_h875_ast_enter(unsigned cpu);
++
+ void
+ cpu_signal_handler_internal(boolean_t disable_signal)
+ {
+@@ -624,6 +626,7 @@ cpu_signal_handler_internal(boolean_t disable_signal)
+ 			cpu_handle_xcall(cpu_data_ptr);
+ 		}
+ 		if (cpu_signal & SIGPast) {
++			native_h875_ast_enter(cpu_data_ptr->cpu_number);
+ 			os_atomic_andnot(&cpu_data_ptr->cpu_signal, SIGPast, acquire);
+ 			INTERRUPT_MASKED_DEBUG_START(ast_check, DBG_INTR_TYPE_IPI);
+ 			ast_check(current_processor());
+diff --git a/osfmk/kern/locks.c b/osfmk/kern/locks.c
+--- a/osfmk/kern/locks.c
++++ b/osfmk/kern/locks.c
+@@ -135,5 +135,6 @@ struct h865_wait_context {
+ };
+ static struct h865_wait_context PERCPU_DATA(h865_wait_context);
++extern void native_h875_ast_dump(unsigned cpu);
+ 
+ #define H873_RR_RECORD_COUNT 128u
+ #define H873_RR_RECORD_MASK  (H873_RR_RECORD_COUNT - 1u)
+@@ -785,5 +786,6 @@ hw_wait_while_equals32_panic(void *_lock, hw_spin_timeout_t to, hw_spin_state_t st)
+ 			    __atomic_load_n(&record->ack_seen, __ATOMIC_ACQUIRE),
+ 			    record->ack_cpu, (unsigned long long)record->ack_tid,
+ 			    record->ack_state_before, record->ack_state_after);
++			native_h875_ast_dump(record->target_cpu);
+ 		} else {
+ 			kprintf("NATIVE_H873_RR_WAIT: seq=%u field=%p state_wait=0x%08x wait_cpu=%u waiter_tid=%llu waiter_pid=%d arm_record=missing\n",
