@@ -1,0 +1,62 @@
+{
+  "status": "H874_DEVICE_SELF_RESET_ON_RR_IPI_ACK_TIMEOUT",
+  "source": {
+    "unixnu": "32b765cfe15009c31f8307331bd6868b3454d03e",
+    "device": "38da8a33be896916dca2cba4ab7ab1718df1d995",
+    "native_mobile_display": "96ca624c02be8d49f07efbf7fb25685ba761650e"
+  },
+  "artifacts": {
+    "kernel_sha256": "2b5f3a2331cf67f6243e4352379bc1bc28e21515d931be500cb074e94add9f4d",
+    "payload_sha256": "5bd0e2f920b5d3aa616371a5a5e49cc56a9d0549d8a82d44f60ef4f4d2d853c2",
+    "boot_sha256": "c12eedc10753042ac2433e0db7a7819d04e01864f73a3c810d04f4577aa66aaa",
+    "segment_digest": "76fc37abb5914627db91d7c1970773202aef14c863c477e18a48cabc8029fbda"
+  },
+  "capture": {
+    "boot": 1626435923,
+    "first_uptime_s": 91.037479,
+    "last_uptime_s": 3069.400589,
+    "frames": 22124,
+    "crc_errors": 0,
+    "gaps": 0,
+    "boot_switches": 0,
+    "raw_bytes": 4278031,
+    "raw_sha256": "a745b2d67a16083201d837e0d33aea065dd7bcbaf6dd03b5c57b6a787fa71409",
+    "decoded_bytes": 3570063,
+    "decoded_sha256": "bb52da555311e30af334180a6b07f28641fd7fb070082b0dcb7d09e562c64592",
+    "manual_mode": true,
+    "uxc1_sent": false
+  },
+  "rr_wait": "[ 3069.224339]: NATIVE_H873_RR_WAIT: seq=12 field=0xfffffff47f6abf74 state_wait=0x00010000 wait_cpu=1 waiter_tid=334 waiter_pid=27 sender_cpu=1 sender_tid=334 sender_pid=27 target=0xfffffff47f6abea0 target_tid=9427 target_pid=27 target_cpu=0 target_last_processor=0xfffffff007b28180 target_state=0x00010000 processor_state=6 active=1 on_cpu=1 ack_seen=0 ack_cpu=0 ack_tid=0 ack_before=0x00000000 ack_after=0x00000000",
+  "lock_timeout": "[ 3069.224315]: NATIVE_H865_LOCK_TIMEOUT: lock=0xfffffff47f6abf74 expected=0x00010000 current=0x00010000 elapsed=12583421 start=58916478532 now=58929061953 timeout=12582912 caller=0xfffffff0072dd3f8 callback_lr=0xfffffff0072d0d90 thread=0xfffffff47fe6cc90 tid=334 cpu=1",
+  "panic": "[ 3069.225080]: NATIVE_H864_DEBUGGER: op=3 panic=1 count=1 sync=1 caller=0xfffffff007a2bcec tid=334 cpu=1 exc=6 code=0x0 sub=0x0 pc=0xfffffff0072b03f8 state=0xfffffff7407aea20 msg=0xfffffff0070683c8 panic_fmt=0xfffffff00706d850",
+  "reset": "[ 3069.400589]: ArmDTPlatform: restart type=4 via PSCI SYSTEM_RESET",
+  "target_identity": {
+    "thread": "0xfffffff47fe6abea0",
+    "tid": 9427,
+    "pid": 27,
+    "cpu": 0,
+    "processor_state": 6,
+    "processor_state_name": "PROCESSOR_RUNNING",
+    "active": true,
+    "on_cpu": true,
+    "ack_seen": false,
+    "last_observed_activity": "[ 3069.120102]: NATIVE_IOTIME: op=match_one comm=SpringBoard cls=IOAcceleratorES tid=9427 t=17801us ret=0xe00002f0"
+  },
+  "waiter": {
+    "thread": "0xfffffff47fe6cc90",
+    "tid": 334,
+    "pid": 27,
+    "cpu": 1
+  },
+  "h874_target_probe_records": [],
+  "device_final": {
+    "serial": "16149951",
+    "mode": "Android",
+    "boot_completed": "1"
+  },
+  "limitations": [
+    "The H874 coordinate readback did not execute because the device panicked before selector 4.",
+    "The result proves the target thread was active/on CPU 0 with ACK pending not observed through the 0.524 s spin; it does not prove whether IPI delivery or CPU 0 AST servicing failed.",
+    "No automatic reboot was sent; the device reset itself."
+  ]
+}
