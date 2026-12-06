@@ -1,0 +1,96 @@
+{
+  "build": "H877",
+  "date": "2026-12-07",
+  "purpose": "Distinguish HID-to-backboardd delivery from backboardd-to-SpringBoard sendEvent delivery without changing display or synchronization semantics.",
+  "sources": {
+    "unixnu": "287ae67cd7d076305271f6ccbf2e508723096f94",
+    "native_metal": "0e93635875e6d5166cd827ec0d0ac034fa582985",
+    "device": "058a919ed184ea522f09c55cfaaf34823e8fc0a9"
+  },
+  "artifacts": {
+    "kernel": {
+      "sha256": "74536e8873a20e789c6a6cde96f675ce2e6232934a5ef60ce08b3960e815af02",
+      "bytes": 52871168,
+      "segments": 18,
+      "segments_sha256": "9db4974285d35a5c9586a9f119f93236ab00280043285e3892e5b9b31d8cdc1c"
+    },
+    "gpu_addon": {
+      "sha256": "316ed724052fad7705349f3463e4f0a6d40b529ccbe755d7425a39bdc6c864b0",
+      "bytes": 870488
+    },
+    "owner_trust": {
+      "sha256": "4c10b55a0229e71f5d460d28a14ee255a5f4b71c3864f97782f7d3491e4c489c",
+      "bytes": 61528
+    },
+    "payload": {
+      "sha256": "276046a5767784429da75680cf5b9ba32bee538300b63dfcecf5b9b4ef56d041",
+      "bytes": 79691776,
+      "kernel_args_bytes": 1000,
+      "kernel_args_sha256": "f3867d32894947d6f08adfaa9074020e2239a5d2efef92f34e3da65f9f085db5",
+      "addition": "-ov",
+      "kernel_fat_first_cluster": 1437,
+      "kernel_fat_last_cluster": 53068,
+      "kernel_fat_clusters": 51632,
+      "kernel_fat_contiguous": true,
+      "kernel_fat_offset": "0x201c00",
+      "kernel_fat_residue_4k": "0xc00",
+      "aapad_bytes": 2048
+    },
+    "boot": {
+      "sha256": "b06056230006da9ef3e926de83a29b3f6f5ed9233e0d2be336f34502f2c18190",
+      "bytes": 81270784,
+      "pagesize": 2048,
+      "header_version": 1,
+      "os_version": 0,
+      "os_patch_level": 0,
+      "kernel_address": "0x10000000",
+      "ramdisk_address": "0x12000000",
+      "tags_address": "0x18000000",
+      "firmware_sha256": "3318f6afe41c0c7efd7c3485ec8eb6df1dcddaf5ec8ad390a427aa0c8cdd8e53",
+      "toolchain": {
+        "kernel_offset": "0x0",
+        "ramdisk_offset": "0x2000000",
+        "tags_offset": "0x8000000"
+      },
+      "embedded_payload_exact": true,
+      "embedded_payload_kernel_exact": true,
+      "embedded_payload_addon_exact": true,
+      "embedded_payload_trust_exact": true,
+      "embedded_payload_data_exact": true,
+      "data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+      "boot_id": "ED8F20CC69E2A86E8A2A04A78CC321008A52A8A4"
+    }
+  },
+  "observers": {
+    "backboardd": {
+      "sha256": "93108840f3294d5612220543666999eb466f200e101a9a7181301ca771139b01",
+      "cdhash": "378870de8b7759ffcad037ff296ed896ccf1ab93",
+      "thread_name": "H877BK-%08x",
+      "markers": ["H877_BBSVC", "H877BK-", "bkhid-user-event"]
+    },
+    "springboard": {
+      "sha256": "67ac9fedb035feacccabbb02fc94c90d610e3a1038469520a408997a00b0ae43",
+      "cdhash": "4b718e31621e734c05e2dc31781527fd79d1f80f",
+      "thread_name": "H848S-%08x-C%02u%u-U%04x",
+      "marker": "event=h877_input_hooks"
+    }
+  },
+  "validation": {
+    "required_kernel_markers_pass": true,
+    "full_pmgr_symbols_pass": true,
+    "touch19_native_hid_iohid_usb_counts": [4, 42, 12, 27, 4],
+    "h857_usb_recovery_present": true,
+    "h875_sigpast_marker_count": 2,
+    "h877_backboard_stage_marker_count": 2,
+    "observers_have_tls_sections": false,
+    "backboardd_observer_load_command_present": true,
+    "springboard_observer_load_command_present": true
+  },
+  "device": {
+    "tested": false,
+    "serial": "16149951",
+    "state": "recovery",
+    "boot_performed_this_round": false
+  },
+  "evidence_directory": "display-first-frame/logs/h877-input-scene/artifact/"
+}
