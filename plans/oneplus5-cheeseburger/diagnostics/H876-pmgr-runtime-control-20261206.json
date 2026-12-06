@@ -41,6 +41,7 @@
     "kernel_sha256": "4fc8e9ff6c80b033df5bf231622de9c873beacf62d7955c6384f1a06d9097ce8",
     "segment_count": 18,
     "kernel_segments_sha256": "5318e6d2e054f7fcc9ee5f65007bb6850caf71ed07335ee1827ab923b8c02f07",
+    "segment_layout_vs_h874": "all VM addresses, VM sizes and file offsets unchanged; only __LINKEDIT filesize +416 bytes",
     "pmgr_result": "SHENG_PMGR_RUNTIME_BUILD_PASS",
     "pmgr_archive_sha256": "a43d5b59cc6c9f2f246e4c5764c8ee1059c53eec28a0c7d413e5cf088411bf4f",
     "pmgr_reference_kernel_sha256": "2b5f3a2331cf67f6243e4352379bc1bc28e21515d931be500cb074e94add9f4d",
