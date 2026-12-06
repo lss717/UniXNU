@@ -5,6 +5,7 @@ param(
     [int]$Seconds = 1050,
     [int]$ExportAt = 1015,
     [uint32]$RequestId = 424737,
+    [switch]$Manual,
     [switch]$StopAfterClientScanEvidence,
     [switch]$StopAfterFrameSnapshot,
     [switch]$StopAfterFramePair
@@ -72,7 +73,7 @@ $stream = [IO.FileStream]::new($rawPath, [IO.FileMode]::Create,
     [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite)
 $buffer = New-Object byte[] 8192
 $started = Get-Date
-$deadline = $started.AddSeconds($Seconds)
+$deadline = if ($Manual) { [datetime]::MaxValue } else { $started.AddSeconds($Seconds) }
 $lastHeartbeat = $started
 $firstByte = $false
 $sent = $false
@@ -91,7 +92,7 @@ $evidenceStop = $false
 try {
     while ((Get-Date) -lt $deadline) {
         $elapsed = ((Get-Date) - $started).TotalSeconds
-        if ((-not $sent) -and ($evidenceStop -or $elapsed -ge $ExportAt)) {
+        if ((-not $Manual) -and (-not $sent) -and ($evidenceStop -or $elapsed -ge $ExportAt)) {
             $frame = New-Object byte[] 16
             [Text.Encoding]::ASCII.GetBytes('UXC1').CopyTo($frame, 0)
             $frame[4] = 1
@@ -133,7 +134,7 @@ try {
             $stream.Flush()
             $rx += $count
             $text = $textCarry + [Text.Encoding]::UTF8.GetString($buffer, 0, $count)
-            if ($StopAfterClientScanEvidence -or $StopAfterFrameSnapshot -or $StopAfterFramePair) {
+            if ((-not $Manual) -and ($StopAfterClientScanEvidence -or $StopAfterFrameSnapshot -or $StopAfterFramePair)) {
                 if ($text -match 'NATIVE_LEGACY: client seq [^\r\n]*selector=4 status=0') {
                     if (-not $selector4Seen) {
                         Write-Event "EVIDENCE_SELECTOR4" "t=$([Math]::Round($elapsed,3))"
