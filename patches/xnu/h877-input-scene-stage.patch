@@ -39,7 +39,7 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
  	if (strcmp(comm, "SpringBoard") != 0) {
  		return 0;
  	}
-@@ -11872,6 +11895,15 @@ native_h848_stage_sample(unsigned sample)
+@@ -11872,7 +11895,19 @@ native_h848_stage_sample(unsigned sample)
  	} else {
  		printf("NATIVE_H848_STAGE: build=H853_STAGE10_EXPORT sample=%u miss=SpringBoard\n",
  		    native_h848_stage_sample_no);
