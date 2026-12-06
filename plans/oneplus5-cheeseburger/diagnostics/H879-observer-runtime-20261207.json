@@ -1,0 +1,28 @@
+{
+  "build": "H879",
+  "run": "run-20261207-1",
+  "date": "2026-12-07",
+  "boot_sha256": "45a0a7a342780c19cee85377de4bb97302141713e0b478165d8e864ea2f36a6c",
+  "fastboot_rc": 0,
+  "fastboot_elapsed_ms": 12180,
+  "capture": {
+    "reader_pid": 79608,
+    "decoder_pid": 81360,
+    "raw_bytes_at_checkpoint": 637406,
+    "device_seconds_at_checkpoint": 718.300926,
+    "status": "running",
+    "manual_observation": true,
+    "auto_reboot": false
+  },
+  "runtime": {
+    "backboardd_exec_seconds": 459.345008,
+    "backboardd_pid": 57,
+    "backboardd_exit_observed": false,
+    "constructor_enter_observed": false,
+    "h877_bbsvc_observed": false,
+    "h877bk_thread_observed": false,
+    "touch19_event6_count": 0,
+    "springboard_stage_at_checkpoint": "H848S-00000401-C202-U0300"
+  },
+  "interpretation": "The exact import symbol remains fixed and backboardd survives beyond the former crash point. The unconditional constructor-entry diagnostic is still absent after backboardd exec, so constructor execution versus console visibility remains the open boundary. No input hypothesis can be tested until TOUCH19 event=6 exists."
+}
