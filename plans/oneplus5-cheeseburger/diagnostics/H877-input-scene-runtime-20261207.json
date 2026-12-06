@@ -1,0 +1,41 @@
+{
+  "build": "H877",
+  "run": "run-20261207-1",
+  "date": "2026-12-07",
+  "boot": {
+    "sha256": "b06056230006da9ef3e926de83a29b3f6f5ed9233e0d2be336f34502f2c18190",
+    "fastboot_rc": 0,
+    "fastboot_elapsed_ms": 12172,
+    "manual_observation": true,
+    "auto_reboot": false
+  },
+  "capture": {
+    "cdc_seen": "2026-12-07T00:52:35.993+08:00",
+    "capture_start": "2026-12-07T00:52:36.073+08:00",
+    "reader_pid": 82968,
+    "decoder_pid": 79828,
+    "status_at_checkpoint": "running",
+    "eight_core_seen_mask": "0xef"
+  },
+  "failure": {
+    "first_backboardd_exec_seconds": 440.693200,
+    "first_backboardd_pid": 57,
+    "first_exit_seconds": 456.257109,
+    "retry_backboardd_pid": 97,
+    "retry_exit_seconds": 458.174365,
+    "exit_status": "0x6",
+    "exit_namespace": 6,
+    "exit_description": "symbol not found in flat namespace '___BKHIDNoteUserEventOccurredOnDisplay'",
+    "mapping_deny": "file-map-executable /private/var/ngpu/lib/BackBoardServiceObserver.dylib; NATIVE_MMAP ignore MACF check 1",
+    "h877_backboard_stage_observed": false,
+    "h877_backboard_event_observed": false
+  },
+  "symbol_root_cause": {
+    "original_macho_symbol": "__BKHIDNoteUserEventOccurredOnDisplay",
+    "source_c_identifier": "__BKHIDNoteUserEventOccurredOnDisplay",
+    "resulting_requested_macho_symbol": "___BKHIDNoteUserEventOccurredOnDisplay",
+    "original_backboardd_sha256": "6e362a46a2b46eb2741ecc6fcb50ffecb2fbc299641159045475361e62b34634",
+    "next_fix": "Use the C identifier _BKHIDNoteUserEventOccurredOnDisplay while retaining dlsym(RTLD_NEXT, \"__BKHIDNoteUserEventOccurredOnDisplay\")."
+  },
+  "evidence_directory": "display-first-frame/logs/h877-input-scene/run-20261207-1/"
+}
