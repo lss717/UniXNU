@@ -35,7 +35,7 @@
     "ring_first_nonzero_lost_sample_s": 2353.340770,
     "max_observed_written_minus_emitted": 268,
     "max_observed_overrun_above_512": 0,
-    "context_009d0a": {"S_records": 20, "D_records": 21, "first_S_log_s": 2702.325469, "twentieth_S_log_s": 3413.265914, "twentieth_event_ms": 3410662, "selector4_log_s": 3421.903198, "validation_reference": "s=20@3410662"},
+    "context_009d0a": {"S_records": 20, "D_records": 21, "first_S_log_s": 2702.325469, "twentieth_S_log_s": 3413.265914, "twentieth_event_ms": 3410662, "selector4_log_s": 3421.903198, "validation_reference": "s=20@3410662", "validation_semantics": "latest global SpringBoard 0x9d0a telemetry snapshot printed at validation; not a request identifier bound to the swap."},
     "final_stage": {"log_s": 3260.450298, "value": "H848S-0003f4ff-C202"}
   },
   "h870_run1": {

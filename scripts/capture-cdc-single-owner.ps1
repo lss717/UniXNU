@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory=$true)][string]$EventLog,
     [int]$Seconds = 1050,
     [int]$ExportAt = 1015,
-    [uint32]$RequestId = 424737
+    [uint32]$RequestId = 424737,
+    [switch]$StopAfterClientScanEvidence
 )
 
 $ErrorActionPreference = "Stop"
@@ -77,10 +78,15 @@ $rx = 0
 $errors = 0
 $textCarry = ""
 $lastControl = ""
+$selector4Seen = $false
+$transferSeen = $false
+$retirementSeen = $false
+$clientKind0Seen = $false
+$evidenceStop = $false
 try {
     while ((Get-Date) -lt $deadline) {
         $elapsed = ((Get-Date) - $started).TotalSeconds
-        if ((-not $sent) -and ($elapsed -ge $ExportAt)) {
+        if ((-not $sent) -and ($evidenceStop -or $elapsed -ge $ExportAt)) {
             $frame = New-Object byte[] 16
             [Text.Encoding]::ASCII.GetBytes('UXC1').CopyTo($frame, 0)
             $frame[4] = 1
@@ -90,7 +96,8 @@ try {
                           $frame, 12, 4)
             try {
                 $serial.Write($frame, 0, $frame.Length)
-                Write-Event "TX_OK" "request=$RequestId bytes=$($frame.Length) t=$([Math]::Round($elapsed,3))"
+                $reason = if ($evidenceStop) { "client-scan-evidence" } else { "deadline" }
+                Write-Event "TX_OK" "request=$RequestId bytes=$($frame.Length) t=$([Math]::Round($elapsed,3)) reason=$reason"
                 $sent = $true
             } catch {
                 Write-Event "TX_FAILED" "request=$RequestId t=$([Math]::Round($elapsed,3)) error=$($_.Exception.Message)"
@@ -119,6 +126,31 @@ try {
             $stream.Flush()
             $rx += $count
             $text = $textCarry + [Text.Encoding]::UTF8.GetString($buffer, 0, $count)
+            if ($StopAfterClientScanEvidence) {
+                if ($text -match 'NATIVE_LEGACY: client seq [^\r\n]*selector=4 status=0') {
+                    if (-not $selector4Seen) {
+                        Write-Event "EVIDENCE_SELECTOR4" "t=$([Math]::Round($elapsed,3))"
+                        $selector4Seen = $true
+                        $transferSeen = $false
+                        $retirementSeen = $false
+                        $clientKind0Seen = $false
+                    }
+                }
+                if ($selector4Seen -and $text -match 'NATIVE_LEGACY: transfer status=0') {
+                    $transferSeen = $true
+                }
+                if ($selector4Seen -and $text -match 'NATIVE_LEGACY: retirement observed') {
+                    $retirementSeen = $true
+                }
+                if ($selector4Seen -and $text -match 'NATIVE_FRAME: frames=[0-9]+ kind=0 ') {
+                    $clientKind0Seen = $true
+                }
+                if (-not $evidenceStop -and $selector4Seen -and $transferSeen -and
+                    $retirementSeen -and $clientKind0Seen) {
+                    $evidenceStop = $true
+                    Write-Event "EVIDENCE_COMPLETE" "selector4=1 transfer=1 retirement=1 kind0=1 t=$([Math]::Round($elapsed,3))"
+                }
+            }
             $matches = [regex]::Matches($text, 'CHEESEBURGER_USB: control status start ep=(\d) data_in=(\d)')
             foreach ($match in $matches) {
                 $control = "$($match.Groups[1].Value)/$($match.Groups[2].Value)"
