@@ -133,6 +133,7 @@ def main():
         'b"application proxy URL skipped"',
         'b"h572_observer_alive sample="',
         'b"event=h877_input_hooks"',
+        'b"constructor_enter"',
         'require_undefined_symbol(',
         'BACKBOARD_OBSERVER, "__BKHIDNoteUserEventOccurredOnDisplay"',
         '"scripts/add-macho-load-dylib.py"',
