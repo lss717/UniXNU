@@ -39,12 +39,20 @@
   },
   "capture": {
     "path": "display-first-frame/logs/h876-pmgr-runtime/run-20261206-1/",
-    "frames": 38937,
+    "manual_shutdown_source": "user",
+    "disconnect_time": "2026-12-06T23:27:23+08:00",
+    "raw_bytes": 10246829,
+    "frames": 40084,
+    "payload_bytes": 8964141,
     "crc_errors": 0,
-    "host_sequence_gaps": 5,
+    "final_sequence_gaps": 0,
+    "live_incremental_gap_counter": 5,
     "boot_switches": 0,
     "panic_markers": 0,
     "h875_sigpast_markers": 0,
-    "h873_rr_wait_markers": 0
+    "h873_rr_wait_markers": 0,
+    "raw_sha256": "4fa30ad5d5be1997e85bfce81c856d1f98d80f04e55c855d8c48bf96ac0db842",
+    "final_decoded_sha256": "15739787d5c786105d5bbbdb46de56b9ca46c2c364d66ad6edf06e72148e610a",
+    "device_final_state": "recovery"
   }
 }
