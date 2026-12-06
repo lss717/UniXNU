@@ -1,0 +1,64 @@
+{
+  "candidate": "H875",
+  "date": "2026-12-06",
+  "source": {
+    "unixnu": "8378d50f3304e083d5863de29c82aca938387e9b",
+    "unixnu_cheeseburger": "19ce4566ea6246ed2a25824f70d2545f82de5bd9",
+    "native_metal": "5a437623f084e9839c3b22f161eaae5e2b6e6aa1",
+    "native_mobile_display": "96ca624c02be8d49f07efbf7fb25685ba761650e"
+  },
+  "artifact": {
+    "kernel_bytes": 52822016,
+    "kernel_sha256": "c08d172ab74647ad1450dad749d567aa87f4c13c36fc69d3667091e10d46ddc6",
+    "segment_count": 18,
+    "kernel_segments_sha256": "c2be692c89d692f44fe79dc36dba67d20ed8f7fe2e18470b8f2139e69284bc02",
+    "payload_bytes": 79691776,
+    "payload_sha256": "fe487b8adf6dc0310e7abaf8c0fdec453b91e3df27fce46839c18140e3f8c030",
+    "payload_kernel_sha256": "c08d172ab74647ad1450dad749d567aa87f4c13c36fc69d3667091e10d46ddc6",
+    "boot_bytes": 81270784,
+    "boot_sha256": "d61d09fa621482f4291abbfb6364997e5febf9b33ac286773e810942220c8c8a",
+    "boot_noos_bytes": 81270784,
+    "boot_noos_sha256": "0f96c1dcce52f9bd25e977ad39ce69e7439a09b7d3b040f783e9928c75361ab3",
+    "boot_embedded_payload_exact": true,
+    "payload_kernel_readback_exact": true,
+    "kernel_offset_residue": "0xc00",
+    "native_h875_sigpast_marker_count": 2,
+    "touch19_marker_count": 4,
+    "native_hid_input_marker_count": 42,
+    "iohid_event_driver_marker_count": 12,
+    "iohid_family_marker_count": 27,
+    "pmgr_runtime_symbol": true,
+    "owner_data_uuid_literal_count": 1
+  },
+  "boot_attempt": {
+    "serial": "16149951",
+    "from_mode": "recovery",
+    "fastboot_boot_rc": 0,
+    "fastboot_boot_ms": 12143,
+    "cdc_enumerated": false,
+    "capture_raw_created": false,
+    "returned_to_android": true,
+    "uxc1_sent": false,
+    "automatic_restart": false
+  },
+  "boot_header_correction": {
+    "reason": "The failed boot image carried mkbootimg OS-version metadata absent from the H874 control header.",
+    "noos_header_vs_h874": "only the 20-byte boot-id field differs",
+    "noos_booted": false
+  },
+  "historical_slow_path": {
+    "h874_springboard_exec_s": 150.939816,
+    "h874_backboardd_exec_s": 522.617512,
+    "h874_shell_activate_enter_s": 1103.663,
+    "h874_first_springboard_0x5b9173_event_s": 1130.544417135,
+    "h874_matching_backboardd_r_event_s": 2102.681995364,
+    "h874_shell_activate_return_s": 2110.911,
+    "h874_request_to_delivery_s": 972.137578229,
+    "h873_first_springboard_0x5b9173_event_s": 1707.954752604,
+    "h873_matching_backboardd_r_event_s": 1907.376329843,
+    "h873_request_to_delivery_s": 199.421577239,
+    "h874_all_eight_cores_seen": true,
+    "h874_last_scheduler_sample_counts": [60, 54, 62, 54, 16, 18, 14, 18],
+    "conclusion": "The observed multi-minute post-SpringBoard delay is dominated by synchronous BKSSystemShellService/backboardd service takeover. Scheduler counts show all cores online but are not workload percentages. The later 3069-second RR/IPI timeout is a separate, reproducible failure that H875 was intended to narrow."
+  }
+}
