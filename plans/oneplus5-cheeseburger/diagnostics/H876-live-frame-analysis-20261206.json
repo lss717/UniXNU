@@ -1,0 +1,50 @@
+{
+  "candidate": "H876",
+  "boot_token": 2016763858,
+  "first_client_frame": {
+    "source_scan_time_s": 3409.035406,
+    "nonblack": 9241,
+    "bbox": [347, 17, 1034, 1897],
+    "matches_h871_nonblack_and_bbox": true,
+    "all_covered_source_pixels_match_h871": true,
+    "covered_source_pixels": 1342
+  },
+  "copy_evidence": {
+    "target_probe_time_s": 3400.943886,
+    "six_points_after_equal_source": true,
+    "source_stride": 4352,
+    "target_stride": 4320,
+    "pair_export_truncated": true,
+    "pair_export_omitted_records": 292177,
+    "pair_target_contains_console_writer_evidence": true,
+    "pair_not_used_to_claim_global_copy_failure": true
+  },
+  "blank_transition": {
+    "valid_surface_sequences": 2,
+    "first_null_surface_sequence": 3,
+    "first_null_surface_time_s": 3431.22256,
+    "second_null_surface_time_s": 3431.231558,
+    "surface_pointers": [0, 0, 0, 0],
+    "blank_fill_value": "0xff000000",
+    "powerstate0_time_s": 3431.304554,
+    "later_selector_4_or_5": false,
+    "panel_writes_at_last_snapshot": "blank=2 copy=2"
+  },
+  "touch_evidence": {
+    "nonempty_touch_times_s": [3418.993088, 3556.045935, 4417.963858, 5808.904633],
+    "first_touch": [770, 1031],
+    "hid_submissions_succeeded": true,
+    "new_display_swap_after_touch": false,
+    "user_space_delivery_proven": false
+  },
+  "capture": {
+    "path": "display-first-frame/logs/h876-pmgr-runtime/run-20261206-1/",
+    "frames": 38937,
+    "crc_errors": 0,
+    "host_sequence_gaps": 5,
+    "boot_switches": 0,
+    "panic_markers": 0,
+    "h875_sigpast_markers": 0,
+    "h873_rr_wait_markers": 0
+  }
+}
