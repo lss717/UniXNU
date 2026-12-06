@@ -44,7 +44,14 @@
   "boot_header_correction": {
     "reason": "The failed boot image carried mkbootimg OS-version metadata absent from the H874 control header.",
     "noos_header_vs_h874": "only the 20-byte boot-id field differs",
-    "noos_booted": false
+    "noos_booted": true,
+    "noos_fastboot_boot_rc": 0,
+    "noos_fastboot_boot_ms": 12180,
+    "noos_cdc_enumerated": false,
+    "noos_capture_raw_created": false,
+    "noos_returned_to_android": true,
+    "noos_returned_boot_id": "440328e2-c7a3-4639-8294-da4268d95449",
+    "noos_evidence": "logs/h875-sigpast/run-20261206-2/"
   },
   "historical_slow_path": {
     "h874_springboard_exec_s": 150.939816,
