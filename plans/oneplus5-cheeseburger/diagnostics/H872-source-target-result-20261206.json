@@ -1,0 +1,108 @@
+{
+  "campaign": "H872",
+  "status": "FRAME_PAIR_NOT_EXERCISED_PRE_FRAME_RESET",
+  "source": {
+    "unixnu": "11b5b138487c745d4be8df911face16f9767ff4a",
+    "unixnu_cheeseburger": "c8b319bd56d76a2df1eed05fe594102506a3c210",
+    "native_mobile_display": "894cf672b1313ba03eb34f45843305c5e1b9945d"
+  },
+  "artifact": {
+    "kernel_bytes": 52850688,
+    "kernel_sha256": "5bb97da54490a6362d10ba301606adc04d9d9754ec1f8d76b6da585a99b183e8",
+    "kernel_segments_sha256": "7dedce87d56a5814095612bbbfb664d34a3dfa27005e94622aa4fafdaa2acdb1",
+    "payload_bytes": 79691776,
+    "payload_sha256": "a377f615137f89c138142ba9282445fd4e21bb3c0803ee6c18cdbdfa88e1bf30",
+    "boot_bytes": 81270784,
+    "boot_sha256": "79eae7f91792124b45e3fbdaaf2d221a7783940c5003cc1a126b6af23c3f2a15",
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue": "0xc00",
+    "kernel_clusters_contiguous": true,
+    "embedded_kernel_matches": true,
+    "boot_ramdisk_equals_payload": true,
+    "owner_data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "kernel_args_bytes": 995,
+    "kernel_args_current_zap_and_nul_bytes": 1016,
+    "kernel_args_worst_zap_and_nul_bytes": 1024,
+    "markers": {
+      "TOUCH19": 4,
+      "NativeHidInput": 42,
+      "IOHIDEventDriver": 12,
+      "IOHIDFamily": 27,
+      "CheeseburgerUsb": 4,
+      "H857_USB_RECOVERY": 1,
+      "sheng_pmgr_run": 1,
+      "NATIVE_H872_FRAME_EXPORT": 1,
+      "NATIVE_H872_FRAME_HEADER": 1,
+      "NATIVE_H872_FRAME_DATA": 1,
+      "NATIVE_H872_FRAME_END": 1,
+      "native-panel-bars": 1,
+      "native_ufs_frame_snapshot_write": 0
+    }
+  },
+  "device_run": {
+    "serial": "16149951",
+    "fastboot_boot_count": 1,
+    "fastboot_return_code": 0,
+    "fastboot_elapsed_ms": 12145,
+    "uxc1_sent": false,
+    "final_state": "Android device, sys.boot_completed=1"
+  },
+  "capture": {
+    "boot_token": "0x6086f293",
+    "raw_bytes": 4980919,
+    "raw_sha256": "b7f53a764a8344a81c609e8e2c4f183173635af90781a21ddf8a344a44cafd9e",
+    "decoded_bytes": 4214066,
+    "decoded_sha256": "1d9a3609a8bfc428ae50b3638b252c3b6dd9efc7f942dd3657c232a65df49c2e",
+    "frames": 24895,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0,
+    "coverage_device_s": [90.625692, 3430.534736]
+  },
+  "display_result": {
+    "selector4_calls": 0,
+    "transfer_success_lines": 0,
+    "retirement_lines": 0,
+    "frame_summary_lines": 0,
+    "h872_header_lines": 0,
+    "h872_data_lines": 0,
+    "h872_end_lines": 0,
+    "source_png": null,
+    "scanout_png": null,
+    "conclusion": "No accepted client frame reached the H872 capture function; source/scanout image comparison was not exercised."
+  },
+  "terminal_failure": {
+    "device_s": 3430.329595,
+    "marker": "NATIVE_H865_LOCK_TIMEOUT",
+    "lock": "0xfffffff3af0e787c",
+    "expected": "0x00010000",
+    "current": "0x00010000",
+    "elapsed_ticks": 12584092,
+    "timeout_ticks": 12582912,
+    "caller": "0xfffffff0072d9178",
+    "caller_symbol": "task_restartable_ranges_synchronize",
+    "callback_lr": "0xfffffff0072ccad0",
+    "thread": "0xfffffff3ae4fa2d8",
+    "tid": 10782,
+    "cpu": 0,
+    "reset_device_s": 3430.534736,
+    "interpretation": "The existing hardware-lock timeout fired before any selector-4/transfer/H872 capture entry. It is not evidence for or against source-to-scanout equality."
+  },
+  "storage_boundary": {
+    "h871_prior_write": "The H871 kernel wrote 65 FUA blocks at lba 0x1c607aa without authorization; this was not repeated in H872.",
+    "h872_frame_storage_path": "removed",
+    "h872_image_path": "private in-memory ring drained by CheeseburgerUsb into CDC UXL1 payloads; not inserted into msgbuf or written to UFS",
+    "h872_frame_write_count": 0
+  },
+  "evidence": {
+    "run_dir": "main-route/display-first-frame/logs/h872-source-target/run-20261206-1",
+    "raw": "main-route/display-first-frame/logs/h872-source-target/run-20261206-1/live.raw.bin",
+    "canonical_decode": "main-route/display-first-frame/logs/h872-source-target/run-20261206-1/canonical.decoded.txt",
+    "artifact_verify": "main-route/display-first-frame/logs/h872-source-target/run-20261206-1/H872-artifact-verify.json"
+  },
+  "limitations": [
+    "There is no H872 source or scanout PNG because no accepted client frame reached the capture function.",
+    "The planned target is GOP scanout content, not a physical-panel photograph.",
+    "The next run must first identify or safely avoid the recurrent task_restartable_ranges_synchronize lock timeout; repeating H872 unchanged is not justified."
+  ]
+}
