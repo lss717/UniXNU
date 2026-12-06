@@ -46,6 +46,7 @@
     "uxc1_request": 424763,
     "uxc1_ack_device_s": 3290.637391,
     "reboot_execute_device_s": 3290.656605,
+    "storage_write": "UNAUTHORIZED 65-block FUA snapshot write at 0x1c607aa; no erase or repair attempted; disabled in H872",
     "final_state": "Android device, sys.boot_completed=1"
   },
   "capture": {
