@@ -1,0 +1,107 @@
+{
+  "campaign": "H871",
+  "status": "FIRST_CLIENT_FRAME_CAPTURED",
+  "source": {
+    "unixnu": "2a6a0ce53576295a020fe112a6093e7c6a593ec1",
+    "unixnu_cheeseburger": "956ea2c509324302b3e1259fa828a007337da94f",
+    "native_mobile_display": "48979b21998192f9f0433a629c4d7266eef6ef6c"
+  },
+  "artifact": {
+    "kernel_bytes": 52850688,
+    "kernel_sha256": "68cc94159b87571562372880ec0713d6b147976b0ef6f8c219073ef47ed46a78",
+    "kernel_segments_sha256": "1ead9a5ac106824b736a70fdf6b7ba879c353fffab3acdbef670df1eac62ef37",
+    "payload_bytes": 79691776,
+    "payload_sha256": "3625c87199066f44d27b348c2c1c35b75296a7bcc3876cdd1dc41499781931e3",
+    "boot_bytes": 81270784,
+    "boot_sha256": "6e37b1e6df1a61386f8f409b11ce864e554cbc17dd00dcba8a5e4e4079130721",
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue": "0xc00",
+    "kernel_clusters_contiguous": true,
+    "embedded_kernel_matches": true,
+    "boot_ramdisk_equals_payload": true,
+    "firmware_sha256": "3318f6afe41c0c7efd7c3485ec8eb6df1dcddaf5ec8ad390a427aa0c8cdd8e53",
+    "owner_data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "kernel_args_bytes": 995,
+    "kernel_args_current_zap_and_nul_bytes": 1016,
+    "kernel_args_worst_zap_and_nul_bytes": 1024,
+    "markers": {
+      "TOUCH19": 4,
+      "NativeHidInput": 42,
+      "IOHIDEventDriver": 12,
+      "IOHIDFamily": 27,
+      "CheeseburgerUsb": 4,
+      "H857_USB_RECOVERY": 1,
+      "sheng_pmgr_run": 1,
+      "NATIVE_H871_SNAPSHOT_WORKER": 1,
+      "NATIVE_FRAME_SNAPSHOT_IO": 1,
+      "native-panel-bars": 1
+    }
+  },
+  "device_run": {
+    "serial": "16149951",
+    "fastboot_boot_count": 1,
+    "fastboot_return_code": 0,
+    "fastboot_elapsed_ms": 12193,
+    "uxc1_request": 424763,
+    "uxc1_ack_device_s": 3290.637391,
+    "reboot_execute_device_s": 3290.656605,
+    "final_state": "Android device, sys.boot_completed=1"
+  },
+  "capture": {
+    "boot_token": "0x22f34038",
+    "raw_bytes": 5261473,
+    "raw_sha256": "1d52dedc3c79efb1ab792d38057d204f3f2972a3e14638ee70138ffa8e7e197a",
+    "decoded_bytes": 4499796,
+    "decoded_sha256": "3bd2c5cf82378bc9f8fb4e06a34ca79cf62553b43320f085dfe736c48767457b",
+    "frames": 24799,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0,
+    "coverage_device_s": [90.116847, 3290.758658],
+    "early_gap_note": "CDC opened after device time 90.116847 s; earlier boot events remain outside the USB window."
+  },
+  "client_frame": {
+    "selector4_device_s": 3281.510217,
+    "snapshot_header_time_s": 3283.583135,
+    "first_transfer_status_device_s": 3286.957787,
+    "frame_event_device_s": 3287.600038,
+    "width": 1080,
+    "height": 1920,
+    "source_format": "0x42475241",
+    "source_stride_bytes": 4352,
+    "nonblack_pixels": 9241,
+    "bbox": [347, 17, 1034, 1897],
+    "snapshot_lba": "0x1c607aa",
+    "snapshot_blocks": 65,
+    "snapshot_bytes": 266240,
+    "snapshot_crc32": "125e5c97",
+    "snapshot_readback": true,
+    "png_bytes": 10417,
+    "png_sha256": "685d51e71cb79f57a0e55ad38c65567f5431f98fb4f2f1008c54a5c9d539f553",
+    "records_sha256": "ce2b395354a5766fe4c2fe5b8e7a5c19995aba23b8e9706bf63d3873e4f9b669",
+    "diagnostic_tail_sha256": "6e9fc8e1f6b0369f428554ebd4607c420b4c1cb067c273f09e3020e55e325a7a",
+    "visual_description": "Reconstructed 1080x1920 client frame visibly contains lock-screen chrome: top-center lock glyph, top-right battery, bottom home indicator, and bottom-right information button.",
+    "physical_panel_visibility": "not independently photographed"
+  },
+  "protocol_context": {
+    "first_0x9d0a_send_device_s": 2190.040210,
+    "first_0x9d0a_delivery_device_s": 2190.847415,
+    "first_0x5b9173_send_device_s": 1423.041622,
+    "first_0x5b9173_queue_device_s": 1423.153864,
+    "first_0x5b9173_receiver_tid": 4510,
+    "first_0x5b9173_receiver_device_s": 1948.568237,
+    "first_0x5b91d7_reply_event_time_ns": 2146160673333,
+    "note": "The final frame task no longer needs to infer business progress from IPC alone; the captured client surface is direct display-path evidence."
+  },
+  "evidence": {
+    "run_dir": "main-route/display-first-frame/logs/h871-frame-export/run-20261206-1",
+    "png": "main-route/display-first-frame/logs/h871-frame-export/run-20261206-1/H871-first-client-frame.png",
+    "canonical_decode": "main-route/display-first-frame/logs/h871-frame-export/run-20261206-1/canonical2.decoded.txt",
+    "artifact_verify": "main-route/display-first-frame/logs/h871-frame-export/run-20261206-1/H871-artifact-verify.json"
+  },
+  "limitations": [
+    "The PNG is reconstructed from the client source surface, not a photograph of the physical panel.",
+    "The first retirement log line has a malformed printed timestamp due interleaving; ordering is supported by snapshot time, transfer, frame event, and later retirement counters.",
+    "The boot was removed after the experiment; the Android system currently running is not this H871 kernel."
+  ]
+}
