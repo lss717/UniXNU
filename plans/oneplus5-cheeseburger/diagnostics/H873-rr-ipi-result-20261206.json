@@ -1,0 +1,76 @@
+{
+  "status": "H873_DEVICE_REACHED_FIRST_CLIENT_FRAME_WITH_TRUNCATED_PARTIAL_PAIR",
+  "source": {
+    "unixnu": "5477d80ca1f023d4e668e7da8e3a8c10a12063e2",
+    "device": "ec6eba668d031e6c33604c78c44ea8559806babf",
+    "native_mobile_display": "894cf672b1313ba03eb34f45843305c5e1b9945d"
+  },
+  "artifacts": {
+    "kernel_sha256": "257d1c6e81f253ade5bfd22f9905cd180f0bcc1e13eada1a998bea6ea02791a1",
+    "payload_sha256": "a26314099198eb96c0305698b24146697a91b43231b06b239d8d8a7455666cba",
+    "boot_sha256": "4fac3fa64cd546f8f5eaaddddb1f9a109386477a9155604d1a20be74bcc43af0",
+    "segment_digest": "2af768d9119ae4adcb6a07493f151c13691a5834484e92902a497d172bd1bf43",
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue": "0xc00",
+    "kernel_args_bytes": 995,
+    "kernel_args_with_zap_and_nul_bytes": 1024,
+    "data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "data_sha256": "b83c649c84af4a95aa44c2561ddb73f7525012588b59b678378fd65556615897",
+    "trust_sha256": "3b90f20c4210051e4188a8351a4401d3cdbb14c3fae24d7f37d39c26068a1199",
+    "gpu_addon_sha256": "3b49d213aaf7c2aa50617cc3cb2486391cfc636bcd20c37871c4615688ceb216"
+  },
+  "capture": {
+    "boot": 1627529495,
+    "first_uptime_s": 91.814034,
+    "last_uptime_s": 3572.507421,
+    "frames": 24575,
+    "crc_errors": 0,
+    "gaps": 0,
+    "boot_switches": 0,
+    "raw_bytes": 6127778,
+    "raw_sha256": "540a4218765b36d7a2aa5977264a42758893374856c1861129f38dfb4acf4718",
+    "decoded_bytes": 5341378,
+    "decoded_sha256": "4bb2bce2dc563a6141c48229fa3f0f05df40a4382c48f33801f85d4b8c027c1f"
+  },
+  "bks": {
+    "first_s": "NATIVE_BKS_EVT: sample=16165 serial=151 kind=S id=0x5b9173 bits=0x111211 size=32 from=27 to=1 queue=0xfffffff8138d87e0 remote=0xfffffff8138d87e0 local=0xfffffff812cd52a0 tid=0 result=0x0 queue_count=0 queue_limit=6 kmsg=0xfffffff8f9c3ea00 kmsg_instance=1 request_instance=0 ctx_pid=27 ctx_thread=0xfffffffac6ac3df0 ctx_tid=334 ctx_wait=0x0 ctx_sample_ns=32792731250 name_status=- name_len=0 name=- xpc_off=0 xpc_magic=0x0 xpc_ver=0 xpc_tag=0x0 xpc_dict_len=0 time_ns=1707954752604",
+    "first_q": "[ 1718.740494]: NATIVE_BKS_EVT: sample=16165 serial=152 kind=Q id=0x5b9173 bits=0x20111211 size=32 from=27 to=1 queue=0xfffffff8138d87e0 remote=0xfffffff8138d87e0 local=0xfffffff812cd52a0 tid=0 result=0x0 queue_count=1 queue_limit=6 kmsg=0xfffffff8f9c3ea00 kmsg_instance=1 request_instance=0 ctx_pid=27 ctx_thread=0xfffffffac6ac3df0 ctx_tid=334 ctx_wait=0x0 ctx_sample_ns=32792731409 name_status=- name_len=0 name=- xpc_off=0 xpc_magic=0x0 xpc_ver=0 xpc_tag=0x0 xpc_dict_len=0 time_ns=1707954760885",
+    "first_r": "[ 1917.018034]: NATIVE_BKS_EVT: sample=16184 serial=236 kind=R id=0x5b9173 bits=0x20111211 size=32 from=-1 to=57 queue=0xfffffff8138d87e0 remote=0xfffffff8138d87e0 local=0xfffffff812cd52a0 tid=4221 result=0x0 queue_count=1 queue_limit=16 kmsg=0xfffffff8f9c3ea00 kmsg_instance=1 request_instance=0 ctx_pid=57 ctx_thread=0xfffffffac6308c90 ctx_tid=4221 ctx_wait=0x0 ctx_sample_ns=36621625533 name_status=- name_len=0 name=- xpc_off=0 xpc_magic=0x0 xpc_ver=0 xpc_tag=0x0 xpc_dict_len=0 time_ns=1907376329843",
+    "receiver_transition": "[ 1916.929693]: NATIVE_BKS_PORT_RECEIVER: sample=16184 serial=235 queue=0xfffffff8138d87e0 old=1 new=57 queue_count=2 queue_limit=6 ctx_pid=57 time_ns=1907376011562",
+    "first_response": "[ 2143.317024]: NATIVE_BKS_FOCUS: build=H847_KERNEL_HEADER_OFFSET sample=16205 id=0x5b9173 req=0xfffffff8138d87e0 reply=0xfffffff812cd52a0 written=508 lost=0 emitted=470 responder=57 response=0x5b8e12 focus_instance=3 reply_time_ns=2141135303281"
+  },
+  "display": {
+    "first_selector4": "[ 3214.417655]: NATIVE_H863_DISPATCH: pid=57 tid=2485 cpu=1 selector=4 status=0 client=0xfffffffac68ec300 target=0 dispatch=0 ref=0 provider=0xfffffff8138ba000 native=0xfffffff8138ba000 target_match=0 provider_match=1 out0=1 val=0 xf=0 fr=0",
+    "selector4_count": 4,
+    "selector5_count": 4,
+    "retirement_count": 4,
+    "first_frame_event": "[ 3234.353034]: NATIVE_FRAME: event=d flags=fd7f608f client=4 xfer=2 frames=1",
+    "first_frame_pixels": "[ 3234.353048]: NATIVE_FRAME: frames=1 kind=0 nonblack=9241 bbox=347,17-1034,1897",
+    "frame_header": "NATIVE_H872_FRAME_HEADER: v=1 boot=1eb6bba5 seq=1 time_us=3230151883 request=0xfffffff9e0595000 surface=0xfffffffac5c57b98 surface_id=1024 width=1080 height=1920 source_format=42475241 source_stride=4352 target_stride=4320 source_nonblack=9241 target_nonblack=327588 source_bbox=347,17-1034,1897 target_bbox=0,2-1078,1919 records=32768 max=32768 omitted=299940 source_crc=8a2b3fcd target_crc=913c6e85 record_crc=aaa073b3 flags=1",
+    "frame_end": "NATIVE_H872_FRAME_END: status=truncated records=32768 omitted=299940 source_crc=8a2b3fcd target_crc=913c6e85 record_crc=aaa073b3",
+    "frame_data_chunks": 2048,
+    "source_partial_png_sha256": "c5e2a6963e98c47f0f8dfe3e69c840f30704b3386d4ada6a52fa8708938b545f",
+    "scanout_partial_png_sha256": "58af41e38ee00c496408f17a81dab7bfdc4d43e8862f9cb3aa9532360382646b"
+  },
+  "rr_diagnostic": {
+    "wait_records": [],
+    "lock_timeouts": [],
+    "panic_records": [],
+    "reproduced_h872_timeout": false
+  },
+  "shutdown": {
+    "reset": "[ 3572.507421]: ArmDTPlatform: restart type=1 via PSCI SYSTEM_RESET",
+    "request_id": 424764,
+    "capture_tx": "TX_OK request=424764 bytes=16 reason=deadline"
+  },
+  "device_final": {
+    "serial": "16149951",
+    "mode": "Android",
+    "boot_completed": "1"
+  },
+  "limitations": [
+    "The bounded 32768-record source/scanout export was truncated because target console pixels alone exceeded capacity.",
+    "The partial source shows lock/battery chrome; the partial scanout top 235 rows contain diagnostic console text. Physical panel visibility was not photographed.",
+    "No NATIVE_H873_RR_WAIT timeout reproduced through 3572.5 s; this run does not prove the H872 restartable-range race fixed."
+  ]
+}
