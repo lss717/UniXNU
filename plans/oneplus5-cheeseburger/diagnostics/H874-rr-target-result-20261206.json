@@ -51,8 +51,8 @@
   "h874_target_probe_records": [],
   "device_final": {
     "serial": "16149951",
-    "mode": "Android",
-    "boot_completed": "1"
+    "mode": "TWRP recovery",
+    "boot_completed": null
   },
   "limitations": [
     "The H874 coordinate readback did not execute because the device panicked before selector 4.",
