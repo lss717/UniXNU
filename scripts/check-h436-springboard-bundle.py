@@ -52,7 +52,7 @@ def main():
         '"/System/Library/xpc/lsdwrap"',
         'b"build=H858"',
         'b"event=h858_constructor_stage"',
-        'b"H848S-%08x-C%02u%u"',
+        'b"H848S-%08x-C%02u%u-U%04x"',
         'b"event=h853_observer_image_enter"',
         'b"event=h853_did_finish_sampler_start"',
         'b"event=h853_did_finish_sample"',
@@ -132,6 +132,7 @@ def main():
         'b"application proxy identifier skipped"',
         'b"application proxy URL skipped"',
         'b"h572_observer_alive sample="',
+        'b"event=h877_input_hooks"',
         '"scripts/add-macho-load-dylib.py"',
         '"/private/var/ngpu/lib/LsdRecoveryAsync.dylib"',
         '"lsd_source_sha256"',
@@ -158,7 +159,7 @@ def main():
 
     backboard = BACKBOARD_OBSERVER_SOURCE.read_text(encoding="utf-8")
     for marker in (
-        'constexpr const char kBuild[] = "H859_BBSVC"',
+        'constexpr const char kBuild[] = "H877_BBSVC"',
         'constexpr const char kService[] = "com.apple.backboard.display.services"',
         'constexpr uint32_t kTargetMessageId = 0x5b9173',
         'section("__DATA,__interpose")',
@@ -173,8 +174,12 @@ def main():
         'kEventDemuxEnter',
         'kEventDemuxReturn',
         'pthread_create(&thread, nullptr, reporter_thread, nullptr)',
+        'extern "C" void __BKHIDNoteUserEventOccurredOnDisplay(void *display)',
+        'record_event(kEventUserEvent, "bkhid-user-event", 0,',
+        '(const void *)h877_bkhid_note_user_event,',
+        '(const void *)__BKHIDNoteUserEventOccurredOnDisplay},',
     ):
-        require(marker in backboard, f"H859 backboardd observer missing: {marker}")
+        require(marker in backboard, f"H877 backboardd observer missing: {marker}")
     require("mach_port_kobject" not in backboard,
             "H859 must not treat mach_port_kobject as the queue association")
     require("__thread" not in backboard,

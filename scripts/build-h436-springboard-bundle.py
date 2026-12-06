@@ -219,7 +219,7 @@ def main() -> int:
             b"observer load process=",
             b"build=H858",
             b"event=h858_constructor_stage",
-            b"H848S-%08x-C%02u%u",
+            b"H848S-%08x-C%02u%u-U%04x",
             b"event=h853_observer_image_enter",
             b"event=h853_did_finish_sampler_start",
             b"event=h853_did_finish_sample",
@@ -309,6 +309,7 @@ def main() -> int:
             b"application proxy identifier skipped",
             b"application proxy URL skipped",
             b"h572_observer_alive sample=",
+            b"event=h877_input_hooks",
         ),
     )
     observer_cdhash = (
@@ -342,7 +343,10 @@ def main() -> int:
     require_binary_markers(
         BACKBOARD_OBSERVER,
         (
-            b"H859_BBSVC",
+            b"H877_BBSVC",
+            b"H877BK-",
+            b"bkhid-user-event",
+            b"user_event",
             b"com.apple.backboard.display.services",
             b"register_enter",
             b"register_return",
