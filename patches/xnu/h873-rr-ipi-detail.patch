@@ -1,0 +1,264 @@
+diff --git a/osfmk/kern/locks.c b/osfmk/kern/locks.c
+--- a/osfmk/kern/locks.c
++++ b/osfmk/kern/locks.c
+@@ -64,5 +64,6 @@
+ #include <kern/zalloc.h>
+ #include <kern/thread.h>
++#include <kern/restartable.h>
+ #include <kern/processor.h>
+ #include <kern/sched_prim.h>
+ #include <kern/debug.h>
+@@ -108,5 +108,12 @@ static struct h865_wait_context PERCPU_DATA(h865_wait_context);
+ struct h865_wait_context {
+ 	uintptr_t caller;
+ 	uint32_t expected;
++	uint32_t rr_arm_sequence;
++	uintptr_t rr_field;
++	uint32_t rr_state_wait;
++	uint32_t rr_wait_cpu;
++	uint64_t rr_waiter_tid;
++	int rr_waiter_pid;
++	uint32_t rr_awaiting;
+ };
+ static struct h865_wait_context PERCPU_DATA(h865_wait_context);
+@@ -113,3 +120,131 @@ static struct h865_wait_context PERCPU_DATA(h865_wait_context);
++
++#define H873_RR_RECORD_COUNT 128u
++#define H873_RR_RECORD_MASK  (H873_RR_RECORD_COUNT - 1u)
++struct h873_rr_arm_record {
++	uint32_t sequence;
++	uint32_t ack_seen;
++	uintptr_t target;
++	uintptr_t field;
++	uintptr_t processor;
++	uint64_t target_tid;
++	int target_pid;
++	uint32_t sender_cpu;
++	uint64_t sender_tid;
++	int sender_pid;
++	int target_cpu;
++	uint32_t state_armed;
++	uint32_t processor_state;
++	uint32_t active;
++	uint32_t on_cpu;
++	uint32_t ack_cpu;
++	uint32_t ack_state_before;
++	uint32_t ack_state_after;
++	uint64_t ack_tid;
++};
++static struct h873_rr_arm_record h873_rr_records[H873_RR_RECORD_COUNT];
++static uint32_t h873_rr_next_sequence;
++
++static struct h873_rr_arm_record *
++h873_rr_record_for_sequence(uint32_t sequence)
++{
++	struct h873_rr_arm_record *record;
++
++	if (sequence == 0) {
++		return NULL;
++	}
++	record = &h873_rr_records[(sequence - 1u) & H873_RR_RECORD_MASK];
++	if (__atomic_load_n(&record->sequence, __ATOMIC_ACQUIRE) != sequence) {
++		return NULL;
++	}
++	return record;
++}
++
++void
++native_h873_rr_arm(struct thread *target, uint32_t *field,
++    struct processor *processor, uint64_t target_tid, int target_pid,
++    uint32_t state_armed, bool active, bool on_cpu)
++{
++	uint32_t sequence = __atomic_add_fetch(&h873_rr_next_sequence, 1u,
++	    __ATOMIC_RELAXED);
++	struct h873_rr_arm_record *record =
++	    &h873_rr_records[(sequence - 1u) & H873_RR_RECORD_MASK];
++	thread_t current = current_thread();
++	task_t current_task_ref = current_task();
++
++	__atomic_store_n(&record->sequence, 0u, __ATOMIC_RELAXED);
++	record->target = (uintptr_t)target;
++	record->field = (uintptr_t)field;
++	record->processor = (uintptr_t)processor;
++	record->target_tid = target_tid;
++	record->target_pid = target_pid;
++	record->sender_cpu = cpu_number();
++	record->sender_tid = current ? thread_tid(current) : 0;
++	record->sender_pid = current_task_ref ? task_pid(current_task_ref) : 0;
++	record->target_cpu = processor ? processor->cpu_id : -1;
++	record->state_armed = state_armed;
++	record->processor_state = processor ? processor->state : 0;
++	record->active = active ? 1u : 0u;
++	record->on_cpu = on_cpu ? 1u : 0u;
++	__atomic_store_n(&record->ack_seen, 0u, __ATOMIC_RELAXED);
++	__atomic_store_n(&record->sequence, sequence, __ATOMIC_RELEASE);
++}
++
++void
++native_h873_rr_wait_mark(struct thread *target, uint32_t *field,
++    uint32_t state_wait)
++{
++	struct h865_wait_context *ctx = PERCPU_GET(h865_wait_context);
++	uint32_t sequence = __atomic_load_n(&h873_rr_next_sequence,
++	    __ATOMIC_ACQUIRE);
++
++	ctx->rr_arm_sequence = 0;
++	for (uint32_t age = 0; age < H873_RR_RECORD_COUNT; age++, sequence--) {
++		struct h873_rr_arm_record *record =
++		    h873_rr_record_for_sequence(sequence);
++		if (record != NULL && record->target == (uintptr_t)target &&
++		    record->field == (uintptr_t)field) {
++			ctx->rr_arm_sequence = sequence;
++			break;
++		}
++	}
++	ctx->rr_field = (uintptr_t)field;
++	ctx->rr_state_wait = state_wait;
++	ctx->rr_wait_cpu = cpu_number();
++	ctx->rr_waiter_tid = thread_tid(current_thread());
++	ctx->rr_waiter_pid = task_pid(current_task());
++	__atomic_store_n(&ctx->rr_awaiting, 1u, __ATOMIC_RELAXED);
++}
++
++void
++native_h873_rr_clear(void)
++{
++	struct h865_wait_context *ctx = PERCPU_GET(h865_wait_context);
++
++	__atomic_store_n(&ctx->rr_awaiting, 0u, __ATOMIC_RELAXED);
++}
++
++void
++native_h873_rr_ack(struct thread *target, uint32_t *field,
++    uint32_t state_before, uint32_t state_after)
++{
++	uint32_t sequence = __atomic_load_n(&h873_rr_next_sequence,
++	    __ATOMIC_ACQUIRE);
++
++	for (uint32_t age = 0; age < H873_RR_RECORD_COUNT; age++, sequence--) {
++		struct h873_rr_arm_record *record =
++		    h873_rr_record_for_sequence(sequence);
++		if (record == NULL || record->target != (uintptr_t)target ||
++		    record->field != (uintptr_t)field) {
++			continue;
++		}
++		record->ack_cpu = cpu_number();
++		record->ack_state_before = state_before;
++		record->ack_state_after = state_after;
++		record->ack_tid = thread_tid(current_thread());
++		__atomic_store_n(&record->ack_seen, 1u, __ATOMIC_RELEASE);
++		return;
++	}
++}
+ #endif
+ 
+ SECURITY_READ_ONLY_LATE(boolean_t) spinlock_timeout_panic = TRUE;
+@@ -609,5 +744,34 @@ hw_wait_while_equals32_panic(void *_lock, hw_spin_timeout_t to, hw_spin_state_t st)
+ 	    (unsigned long)__builtin_return_address(0),
+ 	    h865_thread, h865_thread ? thread_tid(h865_thread) : 0ULL,
+ 	    cpu_number());
++	if (__atomic_load_n(&h865_wait->rr_awaiting, __ATOMIC_RELAXED) &&
++	    h865_wait->rr_field == (uintptr_t)address) {
++		struct h873_rr_arm_record *record =
++		    h873_rr_record_for_sequence(h865_wait->rr_arm_sequence);
++		if (record != NULL) {
++			kprintf("NATIVE_H873_RR_WAIT: seq=%u field=%p state_wait=0x%08x wait_cpu=%u waiter_tid=%llu waiter_pid=%d sender_cpu=%u sender_tid=%llu sender_pid=%d target=%p target_tid=%llu target_pid=%d target_cpu=%d target_last_processor=%p target_state=0x%08x processor_state=%u active=%u on_cpu=%u ack_seen=%u ack_cpu=%u ack_tid=%llu ack_before=0x%08x ack_after=0x%08x\n",
++			    record->sequence, (void *)record->field,
++			    h865_wait->rr_state_wait, h865_wait->rr_wait_cpu,
++			    (unsigned long long)h865_wait->rr_waiter_tid,
++			    h865_wait->rr_waiter_pid, record->sender_cpu,
++			    (unsigned long long)record->sender_tid,
++			    record->sender_pid, (void *)record->target,
++			    (unsigned long long)record->target_tid,
++			    record->target_pid, record->target_cpu,
++			    (void *)record->processor, record->state_armed,
++			    record->processor_state, record->active,
++			    record->on_cpu,
++			    __atomic_load_n(&record->ack_seen, __ATOMIC_ACQUIRE),
++			    record->ack_cpu, (unsigned long long)record->ack_tid,
++			    record->ack_state_before, record->ack_state_after);
++		} else {
++			kprintf("NATIVE_H873_RR_WAIT: seq=%u field=%p state_wait=0x%08x wait_cpu=%u waiter_tid=%llu waiter_pid=%d arm_record=missing\n",
++			    h865_wait->rr_arm_sequence,
++			    (void *)h865_wait->rr_field, h865_wait->rr_state_wait,
++			    h865_wait->rr_wait_cpu,
++			    (unsigned long long)h865_wait->rr_waiter_tid,
++			    h865_wait->rr_waiter_pid);
++		}
++	}
+ #endif
+ 
+ 	panic("wait_while_equals32[%p] " HW_SPIN_TIMEOUT_FMT "; "
+diff --git a/osfmk/kern/restartable.h b/osfmk/kern/restartable.h
+--- a/osfmk/kern/restartable.h
++++ b/osfmk/kern/restartable.h
+@@ -102,6 +102,17 @@ extern kern_return_t task_restartable_ranges_synchronize(task_t task);
+ 
+ struct restartable_ranges;
+ 
++#if defined(__arm64__)
++extern void native_h873_rr_arm(struct thread *target, uint32_t *field,
++    struct processor *processor, uint64_t target_tid, int target_pid,
++    uint32_t state_armed, bool active, bool on_cpu);
++extern void native_h873_rr_wait_mark(struct thread *target, uint32_t *field,
++    uint32_t state_wait);
++extern void native_h873_rr_clear(void);
++extern void native_h873_rr_ack(struct thread *target, uint32_t *field,
++    uint32_t state_before, uint32_t state_after);
++#endif
++
+ /**
+  * @function restartable_init
+  *
+diff --git a/osfmk/kern/restartable.c b/osfmk/kern/restartable.c
+--- a/osfmk/kern/restartable.c
++++ b/osfmk/kern/restartable.c
+@@ -388,12 +388,17 @@ thread_reset_pcs_ack_IPI(struct thread *thread)
+ 	 * Called under the thread lock from IPI or CSwitch context.
+ 	 */
+ 	trrs.trr_value = os_atomic_load(&thread->t_rr_state.trr_value, relaxed);
+ 	if (__improbable(trrs.trr_ipi_ack_pending)) {
++		thread_rr_state_t before = trrs;
++		thread_rr_state_t after;
+ 		trrs.trr_ipi_ack_pending = false;
+ 		if (trrs.trr_fault_state) {
+ 			assert3u(trrs.trr_fault_state, ==, TRR_FAULT_PENDING);
+ 			trrs.trr_fault_state = TRR_FAULT_OBSERVED;
+ 		}
++		after = trrs;
++		native_h873_rr_ack(thread, &thread->t_rr_state.trr_value,
++		    before.trr_value, after.trr_value);
+ 		os_atomic_store(&thread->t_rr_state.trr_value,
+ 		    trrs.trr_value, relaxed);
+ 	}
+@@ -441,11 +446,14 @@ thread_rr_wait_if_needed(task_t task, thread_t thread)
+ 
+ 	while (state.trr_ipi_ack_pending) {
+ 		disable_preemption();
++		native_h873_rr_wait_mark(thread, &thread->t_rr_state.trr_value,
++		    state.trr_value);
+ 		task_unlock(task);
+ 
+ 		state.trr_value =
+ 		    hw_wait_while_equals32(&thread->t_rr_state.trr_value,
+ 		    state.trr_value);
++		native_h873_rr_clear();
+ 
+ 		enable_preemption();
+ 		task_lock(task);
+diff --git a/osfmk/kern/thread_act.c b/osfmk/kern/thread_act.c
+--- a/osfmk/kern/thread_act.c
++++ b/osfmk/kern/thread_act.c
+@@ -1475,7 +1475,12 @@ act_set_ast_reset_pcs(task_t task, thread_t thread)
+ 		    processor->state == PROCESSOR_RUNNING &&
+ 		    processor->active_thread == thread) {
+ 			thread->t_rr_state.trr_ipi_ack_pending = true;
+ 			needs_wait = true;
++			native_h873_rr_arm(thread,
++			    &thread->t_rr_state.trr_value, processor,
++			    thread_tid(thread), task_pid(task),
++			    thread->t_rr_state.trr_value, thread->active,
++			    processor->active_thread == thread);
+ 			thread_ast_set(thread, AST_RESET_PCS);
+ 			cause_ast_check(processor);
+ 		} else if (thread_reset_pcs_in_range(task, thread)) {
