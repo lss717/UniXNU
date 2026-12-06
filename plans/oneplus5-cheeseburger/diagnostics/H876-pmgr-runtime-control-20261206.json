@@ -1,0 +1,71 @@
+{
+  "candidate": "H876",
+  "date": "2026-12-06",
+  "source": {
+    "unixnu": "9e959bda2446e4c4ae6693777e1765b7bc2acd04",
+    "unixnu_cheeseburger": "a7421a93aba8b6889dd2094849b7ee82e2fceeb6",
+    "native_metal": "5a437623f084e9839c3b22f161eaae5e2b6e6aa1",
+    "native_mobile_display": "96ca624c02be8d49f07efbf7fb25685ba761650e"
+  },
+  "audit": {
+    "h874_pmgr_result": "SHENG_PMGR_RUNTIME_BUILD_PASS",
+    "h874_pmgr_archive_sha256": "cb60d44d9383766ecc00779c24c2d1437ad4085a001f6bcd1d8767d25f2b2f4c",
+    "h875_pmgr_result": "SHENG_PMGR_STUB_BUILD_PASS",
+    "h875_pmgr_archive_sha256": "429677add36d970f1340e3918f8550c015ebfdacf6e70c0584fc6e625a772f20",
+    "h875_missing_symbols": [
+      "__ZN25CheeseburgerPlatformPower7readAonEv",
+      "__ZN25CheeseburgerPlatformPower8writeAonEy",
+      "_sheng_original_pmgr_nub_create",
+      "_sheng_original_pmgr_nub_read",
+      "_sheng_original_pmgr_nub_write",
+      "__ZN9ApplePMGR7readAonEv",
+      "__ZN9ApplePMGR8writeAonEy"
+    ],
+    "generated_source_differences": [
+      "osfmk/arm64/machine_routines.c",
+      "osfmk/arm/cpu_common.c",
+      "osfmk/kern/locks.c"
+    ],
+    "boot_header_difference": "H874 and H876 decoded fields match; only the 20-byte boot ID differs",
+    "payload_component_identity": {
+      "scratch_data_sha256": "b83c649c84af4a95aa44c2561ddb73f7525012588b59b678378fd65556615897",
+      "gpu_addon_sha256": "3b49d213aaf7c2aa50617cc3cb2486391cfc636bcd20c37871c4615688ceb216",
+      "trust_cache_sha256": "3b90f20c4210051e4188a8351a4401d3cdbb14c3fae24d7f37d39c26068a1199",
+      "aapad_sha256": "e80232b4d18d0bb7e794be263ba937626f383f9917d4b8a737ba893a8f752293",
+      "adt_difference": "random-seed only"
+    },
+    "pstore": "permission_denied_from_current_android_boot"
+  },
+  "artifact": {
+    "kernel_bytes": 52867072,
+    "kernel_sha256": "4fc8e9ff6c80b033df5bf231622de9c873beacf62d7955c6384f1a06d9097ce8",
+    "segment_count": 18,
+    "kernel_segments_sha256": "5318e6d2e054f7fcc9ee5f65007bb6850caf71ed07335ee1827ab923b8c02f07",
+    "pmgr_result": "SHENG_PMGR_RUNTIME_BUILD_PASS",
+    "pmgr_archive_sha256": "a43d5b59cc6c9f2f246e4c5764c8ee1059c53eec28a0c7d413e5cf088411bf4f",
+    "pmgr_reference_kernel_sha256": "2b5f3a2331cf67f6243e4352379bc1bc28e21515d931be500cb074e94add9f4d",
+    "payload_bytes": 79691776,
+    "payload_sha256": "090dacfb13026ad8cbc94226591e4d04ebd96855ebd84a555e67007e6f9ea816",
+    "payload_kernel_sha256": "4fc8e9ff6c80b033df5bf231622de9c873beacf62d7955c6384f1a06d9097ce8",
+    "boot_bytes": 81270784,
+    "boot_sha256": "143263b3c235b7890b8e3e16158b10254bd145f8df329a6d629512cfd50812f6",
+    "boot_embedded_payload_exact": true,
+    "kernel_offset_residue": "0xc00",
+    "owner_data_uuid": "DB36FCCD-96EC-4B9F-A75E-EF27DBB966AE",
+    "markers": {
+      "TOUCH19": 4,
+      "NativeHidInput": 42,
+      "IOHIDEventDriver": 12,
+      "IOHIDFamily": 27,
+      "CheeseburgerUsb": 4,
+      "NATIVE_H875_SIGPAST": 2
+    },
+    "full_pmgr_symbols_present": true
+  },
+  "device": {
+    "serial": "16149951",
+    "state": "android",
+    "booted_h876": false,
+    "partition_write": false
+  }
+}
