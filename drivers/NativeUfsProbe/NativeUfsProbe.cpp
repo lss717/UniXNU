@@ -775,6 +775,8 @@ extern "C" void native_ctxreq_export (void);
 extern "C" void native_ctxreq_dump (unsigned sample);
 /* H842: independent low-rate BKS transaction/queue exporter. */
 extern "C" void native_bks_focus_dump (unsigned sample);
+extern "C" int native_legacy_frame_snapshot_pending (void);
+extern "C" int native_legacy_frame_snapshot_export (void);
 extern "C" void native_pairport_export (void);
 extern "C" void native_sb_pc_sample_instance (const char *name, unsigned sample,
                                               unsigned instance);
@@ -1074,8 +1076,13 @@ static void
 a540BksFocusExporterThread (void *, wait_result_t)
 {
   IOLog ("NATIVE_BKS_EXPORT: started\n");
+  IOLog ("NATIVE_H871_SNAPSHOT_WORKER: passive_export=1\n");
   IOLog ("NATIVE_H853_STAGE: passive_export=1 period=10s\n");
   for (unsigned sample = 16000;; sample++) {
+    if (native_legacy_frame_snapshot_pending ()) {
+      native_legacy_frame_snapshot_export ();
+      native_log_flush_hook ();
+    }
     if (sample > 16000) {
       native_h848_stage_sample (14000 + (sample - 16000) * 3);
       native_log_flush_hook ();
@@ -1908,6 +1915,55 @@ extern "C" int native_ufs_store_write (uint64_t block, uint32_t count, const voi
 extern "C" int native_ufs_store_sync (void)
 {
   return native_ufs_store_mode () == 2 && gH103Probe && gH103Probe->syncWindow () ? 1 : 0;
+}
+
+extern "C" uint64_t native_ufs_boot_token (void)
+{
+  return gH103BootId;
+}
+
+// H871: write the bounded first-client-frame snapshot immediately before the
+// existing 32 MiB log window in the reserved userdata_ios diagnostic area. The
+// guard keeps it disjoint from both the store window and the log ring. The
+// caller runs on the existing BKS exporter thread, never on the swap path.
+extern "C" int native_ufs_frame_snapshot_write (const void *src, uint32_t bytes,
+    uint64_t *first, uint32_t *blocks)
+{
+  constexpr uint32_t kFrameGuardBlocks = 16;
+  if (!gH103Probe || !src || !bytes || !first || !blocks || !gH103LogFirst ||
+      !gH103RootLast || !gH391StoreFirst || !gH391StoreBlocks) return 0;
+  uint32_t mib = 1024;
+  PE_parse_boot_argn ("sheng-log-reserve", &mib, sizeof mib);
+  uint64_t reserve = uint64_t (mib) * 256;
+  uint32_t count = (bytes + 4095U) / 4096U;
+  if (!count || reserve < H103_LOG_BLOCKS + kFrameGuardBlocks + count) return 0;
+  uint64_t lba = gH103LogFirst - kFrameGuardBlocks - count;
+  uint64_t storeEnd = gH391StoreFirst + gH391StoreBlocks;
+  if (lba < gH103RootFirst || lba < storeEnd ||
+      lba + count > gH103LogFirst) {
+    IOLog ("NATIVE_FRAME_SNAPSHOT_RANGE: lba=0x%llx blocks=%u store_end=0x%llx log_first=0x%llx\n",
+        (unsigned long long) lba, count, (unsigned long long) storeEnd,
+        (unsigned long long) gH103LogFirst);
+    return 0;
+  }
+  const uint8_t *input = static_cast<const uint8_t *> (src);
+  for (uint32_t offset = 0; offset < count; offset += 32) {
+    uint32_t chunk = count - offset < 32U ? count - offset : 32U;
+    if (!gH103Probe->writeWindowBulk (lba + offset, chunk,
+        input + uint64_t (offset) * 4096U)) return 0;
+  }
+  alignas(4096) static uint8_t verify[32U * 4096U];
+  for (uint32_t offset = 0; offset < count; offset += 32) {
+    uint32_t chunk = count - offset < 32U ? count - offset : 32U;
+    uint32_t length = chunk * 4096U;
+    if (!gH103Probe->readWindowBulk (lba + offset, chunk, verify) ||
+        memcmp (verify, input + uint64_t (offset) * 4096U, length)) return 0;
+  }
+  *first = lba;
+  *blocks = count;
+  IOLog ("NATIVE_FRAME_SNAPSHOT_IO: status=ok lba=0x%llx blocks=%u bytes=%u readback=1\n",
+      (unsigned long long) lba, count, bytes);
+  return 1;
 }
 // Unknown: GPT recheck is not implemented by this read-only bridge.
 extern "C" unsigned native_ufs_store_gpt_check (void) { return 0xff; }

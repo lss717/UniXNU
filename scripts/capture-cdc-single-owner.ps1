@@ -5,7 +5,8 @@ param(
     [int]$Seconds = 1050,
     [int]$ExportAt = 1015,
     [uint32]$RequestId = 424737,
-    [switch]$StopAfterClientScanEvidence
+    [switch]$StopAfterClientScanEvidence,
+    [switch]$StopAfterFrameSnapshot
 )
 
 $ErrorActionPreference = "Stop"
@@ -82,6 +83,7 @@ $selector4Seen = $false
 $transferSeen = $false
 $retirementSeen = $false
 $clientKind0Seen = $false
+$snapshotFinalSeen = $false
 $evidenceStop = $false
 try {
     while ((Get-Date) -lt $deadline) {
@@ -126,7 +128,7 @@ try {
             $stream.Flush()
             $rx += $count
             $text = $textCarry + [Text.Encoding]::UTF8.GetString($buffer, 0, $count)
-            if ($StopAfterClientScanEvidence) {
+            if ($StopAfterClientScanEvidence -or $StopAfterFrameSnapshot) {
                 if ($text -match 'NATIVE_LEGACY: client seq [^\r\n]*selector=4 status=0') {
                     if (-not $selector4Seen) {
                         Write-Event "EVIDENCE_SELECTOR4" "t=$([Math]::Round($elapsed,3))"
@@ -134,6 +136,7 @@ try {
                         $transferSeen = $false
                         $retirementSeen = $false
                         $clientKind0Seen = $false
+                        $snapshotFinalSeen = $false
                     }
                 }
                 if ($selector4Seen -and $text -match 'NATIVE_LEGACY: transfer status=0') {
@@ -145,10 +148,21 @@ try {
                 if ($selector4Seen -and $text -match 'NATIVE_FRAME: frames=[0-9]+ kind=0 ') {
                     $clientKind0Seen = $true
                 }
-                if (-not $evidenceStop -and $selector4Seen -and $transferSeen -and
-                    $retirementSeen -and $clientKind0Seen) {
+                if ($text -match 'NATIVE_FRAME_SNAPSHOT: status=(ok|failed)') {
+                    $snapshotStatus = $matches[1]
+                    $snapshotFinalSeen = $true
+                    Write-Event "EVIDENCE_SNAPSHOT" "status=$snapshotStatus t=$([Math]::Round($elapsed,3))"
+                }
+                $scanEvidence = $selector4Seen -and $transferSeen -and
+                    $retirementSeen -and $clientKind0Seen
+                $complete = if ($StopAfterFrameSnapshot) {
+                    $scanEvidence -and $snapshotFinalSeen
+                } else {
+                    $scanEvidence
+                }
+                if (-not $evidenceStop -and $complete) {
                     $evidenceStop = $true
-                    Write-Event "EVIDENCE_COMPLETE" "selector4=1 transfer=1 retirement=1 kind0=1 t=$([Math]::Round($elapsed,3))"
+                    Write-Event "EVIDENCE_COMPLETE" "selector4=1 transfer=1 retirement=1 kind0=1 snapshot=$($snapshotFinalSeen ? 1 : 0) t=$([Math]::Round($elapsed,3))"
                 }
             }
             $matches = [regex]::Matches($text, 'CHEESEBURGER_USB: control status start ep=(\d) data_in=(\d)')
