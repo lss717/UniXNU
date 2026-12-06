@@ -1,0 +1,61 @@
+diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -11837,6 +11837,9 @@ native_sb_pc_sample(const char *name, unsigned sample)
+ static unsigned native_h848_stage_sample_no;
+ static char native_h848_stage_name[32];
+ static int native_h848_stage_pid;
+ static int native_h848_stage_found;
++static char native_h877_backboard_stage_name[32];
++static int native_h877_backboard_stage_pid;
++static int native_h877_backboard_stage_found;
+ 
+ static int
+ native_h848_stage_collect(struct proc *p, void *arg)
+@@ -11845,6 +11848,26 @@ native_h848_stage_collect(struct proc *p, void *arg)
+ 
+ 	(void)arg;
+ 	proc_name(proc_getpid(p), comm, sizeof comm);
++	if (strcmp(comm, "backboardd") == 0) {
++		struct task *t = proc_task(p);
++		if (!t || !task_lock_try(t)) {
++			return 0;
++		}
++		thread_t th;
++		queue_iterate(&t->threads, th, thread_t, task_threads) {
++			thread_name[0] = '\0';
++			thread_get_thread_name(th, thread_name);
++			if (strncmp(thread_name, "H877BK-", 7) == 0) {
++				strlcpy(native_h877_backboard_stage_name, thread_name,
++				    sizeof native_h877_backboard_stage_name);
++				native_h877_backboard_stage_pid = proc_getpid(p);
++				native_h877_backboard_stage_found = 1;
++				break;
++			}
++		}
++		task_unlock(t);
++		return native_h877_backboard_stage_found;
++	}
+ 	if (strcmp(comm, "SpringBoard") != 0) {
+ 		return 0;
+ 	}
+@@ -11872,6 +11895,15 @@ native_h848_stage_sample(unsigned sample)
+ 	} else {
+ 		printf("NATIVE_H848_STAGE: build=H853_STAGE10_EXPORT sample=%u miss=SpringBoard\n",
+ 		    native_h848_stage_sample_no);
+ 	}
++	native_h877_backboard_stage_name[0] = '\0';
++	native_h877_backboard_stage_pid = -1;
++	native_h877_backboard_stage_found = 0;
++	proc_iterate(1U | 4U, native_h848_stage_collect, NULL, NULL, NULL);
++	if (native_h877_backboard_stage_found) {
++		printf("NATIVE_H877_BACKBOARD_STAGE: build=H877_STAGE12 sample=%u pid=%d stage=%s\n",
++		    native_h848_stage_sample_no, native_h877_backboard_stage_pid,
++		    native_h877_backboard_stage_name);
++	} else {
++		printf("NATIVE_H877_BACKBOARD_STAGE: build=H877_STAGE12 sample=%u miss=backboardd\n",
++		    native_h848_stage_sample_no);
++	}
+ }
+ 
+ 
