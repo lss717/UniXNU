@@ -99,6 +99,13 @@ def require_binary_markers(path: Path, markers: tuple[bytes, ...]) -> None:
             )
 
 
+def require_undefined_symbol(path: Path, symbol: str) -> None:
+    output = subprocess.check_output(["nm", "-u", str(path)], text=True)
+    symbols = {line.split()[-1] for line in output.splitlines() if line.strip()}
+    if symbol not in symbols:
+        raise SystemExit(f"{path} does not import exact Mach-O symbol {symbol}")
+
+
 def main() -> int:
     args = list(sys.argv[1:])
     backboardd_source = None
@@ -355,6 +362,9 @@ def main() -> int:
             b"demux_enter",
             b"demux_return",
         ),
+    )
+    require_undefined_symbol(
+        BACKBOARD_OBSERVER, "__BKHIDNoteUserEventOccurredOnDisplay"
     )
     backboard_observer_cdhash = (
         compact_signed_bundle(

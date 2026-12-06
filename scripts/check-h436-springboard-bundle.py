@@ -133,6 +133,8 @@ def main():
         'b"application proxy URL skipped"',
         'b"h572_observer_alive sample="',
         'b"event=h877_input_hooks"',
+        'require_undefined_symbol(',
+        'BACKBOARD_OBSERVER, "__BKHIDNoteUserEventOccurredOnDisplay"',
         '"scripts/add-macho-load-dylib.py"',
         '"/private/var/ngpu/lib/LsdRecoveryAsync.dylib"',
         '"lsd_source_sha256"',
@@ -174,10 +176,10 @@ def main():
         'kEventDemuxEnter',
         'kEventDemuxReturn',
         'pthread_create(&thread, nullptr, reporter_thread, nullptr)',
-        'extern "C" void __BKHIDNoteUserEventOccurredOnDisplay(void *display)',
+        'extern "C" void _BKHIDNoteUserEventOccurredOnDisplay(void *display)',
         'record_event(kEventUserEvent, "bkhid-user-event", 0,',
         '(const void *)h877_bkhid_note_user_event,',
-        '(const void *)__BKHIDNoteUserEventOccurredOnDisplay},',
+        '(const void *)_BKHIDNoteUserEventOccurredOnDisplay},',
     ):
         require(marker in backboard, f"H877 backboardd observer missing: {marker}")
     require("mach_port_kobject" not in backboard,
