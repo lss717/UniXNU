@@ -1,7 +1,7 @@
 diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
 --- a/osfmk/arm64/machine_routines.c
 +++ b/osfmk/arm64/machine_routines.c
-@@ -1586,6 +1586,85 @@ init_ast_check(
+@@ -1586,6 +1586,86 @@ init_ast_check(
  {
  }
  
@@ -15,7 +15,6 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
 +	uint32_t signal_calls_after;
 +	uint32_t ast_entries_before;
 +	uint32_t ast_entries_after;
-+	uint32_t fast_ipi;
 +	int signal_result;
 +	uintptr_t target;
 +};
@@ -24,6 +23,9 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
 +static uint32_t h875_ast_sequence;
 +static uint32_t h875_ast_signal_calls[16];
 +static uint32_t h875_ast_entries[16];
++
++void native_h875_ast_enter(unsigned cpu);
++void native_h875_ast_dump(unsigned cpu);
 +
 +void
 +native_h875_ast_enter(unsigned cpu)
@@ -53,7 +55,6 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
 +	record->signal_calls_after = calls_after;
 +	record->ast_entries_before = entries_before;
 +	record->ast_entries_after = entries_after;
-+	record->fast_ipi = gFastIPI;
 +	record->signal_result = result;
 +	record->target = (uintptr_t)processor;
 +	__atomic_store_n(&record->sequence, sequence, __ATOMIC_RELEASE);
@@ -71,14 +72,14 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
 +	record = &h875_ast_signals[cpu];
 +	sequence = __atomic_load_n(&record->sequence, __ATOMIC_ACQUIRE);
 +	if (sequence == 0) {
-+		IOLog("NATIVE_H875_SIGPAST: cpu=%u record=missing calls=%u ast_entries=%u\n",
++		kprintf("NATIVE_H875_SIGPAST: cpu=%u record=missing calls=%u ast_entries=%u\n",
 +		    cpu, __atomic_load_n(&h875_ast_signal_calls[cpu], __ATOMIC_ACQUIRE),
 +		    __atomic_load_n(&h875_ast_entries[cpu], __ATOMIC_ACQUIRE));
 +		return;
 +	}
-+	IOLog("NATIVE_H875_SIGPAST: seq=%u cpu=%u phys=%d before=0x%08x after=0x%08x rc=0x%x fast=%u calls=%u/%u ast_entries=%u/%u target=%p\n",
++	kprintf("NATIVE_H875_SIGPAST: seq=%u cpu=%u phys=%d before=0x%08x after=0x%08x rc=0x%x calls=%u/%u ast_entries=%u/%u target=%p\n",
 +	    sequence, record->cpu, record->phys_id, record->signal_before,
-+	    record->signal_after, record->signal_result, record->fast_ipi,
++	    record->signal_after, record->signal_result,
 +	    record->signal_calls_before, record->signal_calls_after,
 +	    record->ast_entries_before, record->ast_entries_after,
 +	    (void *)record->target);
