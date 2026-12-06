@@ -82,9 +82,18 @@
     "receiver_transition_log_time_s": 1855.288887,
     "receiver_transition": "1 to 57",
     "target_reply_0x5b91d7_observed": false,
+    "springboard_request_instance_observed": 1,
+    "springboard_request_S_log_time_s": 1463.818948,
+    "springboard_request_R_log_time_s": 1855.288953,
+    "springboard_request_S_time_ns": 1448905430520,
+    "springboard_request_R_time_ns": 1845008729427,
     "last_focus_instance": 6,
+    "last_focus_source_pid": 590,
+    "last_focus_source_process": "WidgetRenderer_Default",
     "last_focus_log_time_s": 3513.873872,
-    "last_focus_response": "0x0"
+    "last_focus_response": "0x0",
+    "attribution_limit": "Not observing 0x5b91d7 is not proof that SpringBoard's request received no reply. The global focus was overwritten by another sender, and one adjacent R line contains concatenated output.",
+    "reply_id_0x5b8e12_is_distinct": true
   },
   "provider": {
     "native_legacy_display_service_nonzero": true,

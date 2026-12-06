@@ -1,0 +1,98 @@
+{
+  "status": "OFFLINE_AUDIT_REPLY_ATTRIBUTION_NOT_PROVEN",
+  "date": "2026-12-06",
+  "compared_runs": ["H869 legacy probe run-20261206-3", "H870 client scan run-20261206-1"],
+  "shared_kernel": {
+    "sha256": "06b1f6e9da64ae1f5933eceb8d14c03c9fb1f35eba8c237af40c27462a4eb215",
+    "h869_and_h870_byte_identical": true,
+    "bootarg_difference": ["sheng-aks-publish=1 -> sheng-aks-publish", "sheng-gpu-addon=1 -> sheng-gpu-addon", "added sheng-fb-scan=1"]
+  },
+  "bootarg_equivalence": {
+    "parser_source": "/Users/lss/h775-src-20261201/H855/UniXNU/out/cheeseburger/tree/.cache/xnu-work/pexpert/gen/bootargs.c",
+    "parser_lines": {"getval_dispatch": 140, "bare_string_to_integer_one": 165, "unit_test_bare_abc_equals_one": 290},
+    "aks_caller": "drivers/NativeUfsProbe/NativeUfsProbe.cpp:385 requires a nonzero parsed value",
+    "gpu_addon_caller": "patches/xnu/native-gpu-addon-log.patch:53 parses, then requires enabled == 1",
+    "result": "For both integer consumers, the bare token and explicit =1 spelling produce the same value 1.",
+    "fb_scan": {"source": "drivers/NativeMobileDisplay/NativeLegacyDisplay.cpp:875", "reachability": "read only after a valid selector-4 source mapping; H870 did not reach selector 4, so scan overhead could not delay pre-selector startup"}
+  },
+  "bks_probe_semantics": {
+    "ring_capacity": 512,
+    "ring_source": "patches/xnu/springboard-bks-focus.patch:29",
+    "lost_counter_source": "patches/xnu/springboard-bks-focus.patch:102-103",
+    "lost_counter_meaning": "increments for every write after the first 512 entries; it is not the final count of records actually overwritten before export",
+    "focus_update_source": "patches/xnu/h842-bks-instance-export.patch:135-140",
+    "focus_update_semantics": "every sender's S event for 0x5b9173 updates the single global focus port/instance; it is not restricted to SpringBoard",
+    "reply_assignment_source": "patches/xnu/h842-bks-instance-export.patch:151",
+    "reply_assignment_semantics": "a reply is tagged with the latest global focus instance only when its remote/queue port matches the latest focus reply port"
+  },
+  "h869_run3": {
+    "target_queue": "0xfffffff392bf82a0",
+    "springboard_target_requests": [
+      {"instance": 1, "S_log_s": 1564.438902, "S_time_ns": 1558195853020, "R_log_s": 2207.020115, "R_time_ns": 2204906044635},
+      {"instance": 3, "S_log_s": 2622.930253, "S_time_ns": 2616633596770, "R_log_s": 2623.227059, "R_time_ns": 2616633715989}
+    ],
+    "instance3_reply": {"id": "0x5b91d7", "S_log_s": 2623.284948, "S_time_ns": 2616634050468, "D_log_s": 2623.388697, "D_time_ns": 2616634054375, "request_instance": 3, "from_pid": 57, "to_pid": 27},
+    "ring_first_nonzero_lost_sample_s": 2353.340770,
+    "max_observed_written_minus_emitted": 268,
+    "max_observed_overrun_above_512": 0,
+    "context_009d0a": {"S_records": 20, "D_records": 21, "first_S_log_s": 2702.325469, "twentieth_S_log_s": 3413.265914, "twentieth_event_ms": 3410662, "selector4_log_s": 3421.903198, "validation_reference": "s=20@3410662"},
+    "final_stage": {"log_s": 3260.450298, "value": "H848S-0003f4ff-C202"}
+  },
+  "h870_run1": {
+    "target_queue": "0xfffffff29eb23c00",
+    "springboard_target_requests": [{"instance": 1, "S_log_s": 1463.818948, "S_time_ns": 1448905430520, "Q_time_ns": 1448905439895, "R_log_s": 1855.288953, "R_time_ns": 1845008729427}],
+    "unrelated_latest_focus": {"instance": 2, "from_pid": 214, "process": "chronod", "S_log_s": 1575.93, "effect": "overwrote the global focus reply port before SpringBoard instance 1 reached R"},
+    "late_focus": {"instance": 6, "from_pid": 590, "process": "WidgetRenderer_Default", "last_log_s": 3513.873872, "result": "not SpringBoard and cannot represent its final reply state"},
+    "line_interleaving": {"line": 12968, "description": "the R record for non-SpringBoard instance 2 has the next XPC record's ce=... suffix concatenated after its timestamp; the preceding SpringBoard instance-1 R at line 12967 is clean"},
+    "reply_id_005b91d7_records": 0,
+    "other_outbound_examples": [
+      {"id": "0x5b8e12", "S_log_s": 2219.594971, "D_log_s": 2219.794807, "mapping": "UNRESOLVED: probe labels request_instance=3 from stale global focus"},
+      {"id": "0x5b8e12", "S_log_s": 2220.726814, "D_log_s": 2221.730450, "mapping": "UNRESOLVED: probe labels request_instance=3 from stale global focus"}
+    ],
+    "ring_first_nonzero_lost_sample_s": 2245.218632,
+    "max_observed_written_minus_emitted": 197,
+    "max_observed_overrun_above_512": 0,
+    "inter_sample_gap": "Some exporter intervals are long; one adjacent observed pair increased written by more than 512, so between-sample overwrite cannot be excluded",
+    "counter_consistency_anomaly": {
+      "first_sample_s": 3016.394039,
+      "first_written": 1478,
+      "first_emitted": 1281,
+      "next_sample_s": 3141.300915,
+      "next_written": 2012,
+      "next_emitted": 2000,
+      "written_delta": 534,
+      "emitted_delta": 719,
+      "interpretation": "Impossible on one monotonic complete output stream: intermediate focus output was omitted or interleaved. Absolute absence between these samples cannot be established."
+    },
+    "context_009d0a": {"S_records": 19, "D_records": 19, "first_S_log_s": 2262.911552, "last_S_log_s": 3352.958172, "last_event_ms": 3340133, "final_counter_summary_log_s": 3514.908792, "final_counter_req": 19, "final_counter_port": "s=21 q=1 d=20 r=1"},
+    "client_sequence_records_after_first_009d0a": 0,
+    "selector4_records": 0,
+    "final_stage": {"log_s": 3408.998553, "value": "H848S-0003f4ff-C202"}
+  },
+  "constructor_mask": {
+    "value": "0x0003f4ff",
+    "step_token": "C202",
+    "step_definition": "constructor step 20, state 2 (returned); source driver/NativeMetal/SpringBoardSceneObserver.mm:174 and :3756",
+    "set_bits": [0,1,2,3,4,5,6,7,10,12,13,14,15,16,17],
+    "clear_bits": [8,9,11],
+    "meaning": {"set": "observer loaded; UIApplication run; didFinish enter/return; complete-startup enter/return; shell activate enter/return; shell hook installed; calibration and original didFinish enter/return; stack sampler and capture markers", "clear": "remoteTarget nil/set and NSXPCConnection remoteTarget hook installed"},
+    "comparison": "H869 reached selector 4 with the same final mask, so the clear remoteTarget bits cannot by themselves explain H870's missing selector."
+  },
+  "timeline_projection": {
+    "h869_19_to_20_context_gap_s": 171.955616,
+    "h870_19th_context_s": 3352.958172,
+    "simple_h869_interval_projection_for_20th_s": 3524.913788,
+    "h870_capture_end_s": 3516.350861,
+    "projected_beyond_capture_s": 8.562927,
+    "h869_20th_context_to_selector_s": 8.637284,
+    "interpretation": "The timing is consistent with the capture ending immediately before the next context request; it is not proof of a deadlock."
+  },
+  "conclusion": {
+    "constructor": "COMPLETE: C202 means constructor step 20 returned in both runs.",
+    "bks_reply": "UNPROVEN for H870 instance 1: global focus is overwritten by other senders and the instance-2 line is interleaved; absence of 0x5b91d7 is not evidence of no reply.",
+    "first_frame_gap": "H870 had no selector client traffic and only 19 observed SpringBoard 0x9d0a sends; H869 had 20, and its selector validation referenced sequence 20.",
+    "scan": "The scan argument was not consumed and did not run before selector 4.",
+    "retest": "H870 is worth one controlled retry as a client-pixel capture, not as a BKS-negative experiment; start with the same kernel and scan budget, watch the exact SpringBoard context counter, and close after selector-4 kind=0 scan/transfer/retirement or at the hard time limit."
+  },
+  "next_minimal_probe_if_BKS_mapping_is_required": "H871 should map reply ports only for S events whose sender is live SpringBoard, retain each reply-port/instance/tid/time tuple until matched or expired, and tag outbound replies from their matching port. Add an explicit actual-drop/gap counter based on written-emitted>512 instead of treating the cumulative post-wrap counter as dropped records. Do not change display behavior in that probe."
+}
