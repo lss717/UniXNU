@@ -108,10 +108,18 @@ def check_board_kernel_baseline(spec, kernel, arguments, line):
     segments_digest = hashlib.sha256(json.dumps(segments, separators=(',', ':')).encode()).hexdigest()
     if expected_segments and segments_digest != expected_segments:
         raise Error(f'kernel segment baseline hash {segments_digest} != {expected_segments}')
+    required_symbols = spec.get('required_kernel_symbols', [])
+    if required_symbols:
+        symbols = run([tool('llvm-nm', 'brew install llvm'), '--defined-only', kernel], capture=True)
+        defined = {line.split()[-1] for line in symbols.splitlines() if line.strip()}
+        missing = [name for name in required_symbols if name not in defined]
+        if missing:
+            raise Error('kernel is missing required symbols: ' + ', '.join(missing))
     return {
         'kernel_args_sha256': args_digest,
         'kernel_segments_sha256': segments_digest,
         'required_kernel_marker_counts': spec.get('required_kernel_marker_counts', {}),
+        'required_kernel_symbols': required_symbols,
     }
 
 

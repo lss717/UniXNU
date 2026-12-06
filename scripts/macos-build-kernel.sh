@@ -258,7 +258,10 @@ done
 # kernel (out/<board>/kernel/kernel.macho), so it cannot run on a tree that has never
 # been prelinked. The device repository ships a stub for exactly that case; the next
 # build, which has a kernel.macho, replaces it with the real bindings.
-if [ -f "$SOURCE_ROOT/out/cheeseburger/kernel/kernel.macho" ]; then
+if [ -n "${SHENG_PMGR_REFERENCE_KERNEL:-}" ]; then
+  echo "== archive scripts/build-sheng-pmgr.py (explicit reference)"
+  "$PYTHON" scripts/build-sheng-pmgr.py
+elif [ -f "$SOURCE_ROOT/out/cheeseburger/kernel/kernel.macho" ]; then
   echo "== archive scripts/build-sheng-pmgr.py"
   "$PYTHON" scripts/build-sheng-pmgr.py
 else
