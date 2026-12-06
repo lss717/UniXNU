@@ -1,0 +1,41 @@
+{
+  "build": "H879",
+  "date": "2026-12-07",
+  "sources": {
+    "unixnu": "10f166cbcbf833da41e9c0c5d51520bcb5ce925e",
+    "native_metal": "3801b3b9c5767c570b53f3c76300b8a94fe25b9a",
+    "device": "058a919ed184ea522f09c55cfaaf34823e8fc0a9"
+  },
+  "purpose": "Distinguish dylib/constructor execution from reporter-thread name visibility by removing the getprogname gate and emitting one constructor_enter console marker.",
+  "artifacts": {
+    "kernel_sha256": "74536e8873a20e789c6a6cde96f675ce2e6232934a5ef60ce08b3960e815af02",
+    "kernel_segments_sha256": "9db4974285d35a5c9586a9f119f93236ab00280043285e3892e5b9b31d8cdc1c",
+    "backboard_observer_sha256": "273d11504d7ae8248fcdf016847b6341790b3b841f8e3598208a61e7109e5d29",
+    "backboard_observer_cdhash": "f0bb09e740c8330ea85cdd4a3fdb4c7b2a70b82e",
+    "exact_import_symbol": "__BKHIDNoteUserEventOccurredOnDisplay",
+    "constructor_enter_marker_count": 1,
+    "gpu_addon_sha256": "b7f76cdc1ac834fa4fcf9d341f27d7e00c9c5a161f643d2a8287d89c03699bcf",
+    "owner_trust_sha256": "a38a835263a3ee4a7440d13f5abd14ef513fec13fe8a60cca4e497e24fe36ce5",
+    "payload_sha256": "5eb24828c4a9814834fbc3fa5b74696d665f3012c8f60e14d37ebdf94c7621e6",
+    "boot_sha256": "45a0a7a342780c19cee85377de4bb97302141713e0b478165d8e864ea2f36a6c"
+  },
+  "validation": {
+    "command_line_bytes": 999,
+    "ov_count": 1,
+    "kernel_fat_offset": "0x201c00",
+    "kernel_fat_residue_4k": "0xc00",
+    "embedded_payload_exact": true,
+    "embedded_kernel_exact": true,
+    "embedded_addon_exact": true,
+    "embedded_trust_exact": true,
+    "embedded_data_exact": true,
+    "os_version_field": 0,
+    "os_patch_level_field": 0
+  },
+  "device": {
+    "serial": "16149951",
+    "state": "recovery",
+    "booted": false
+  },
+  "evidence_directory": "display-first-frame/logs/h879-observer-entry/artifact/"
+}

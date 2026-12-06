@@ -1,0 +1,32 @@
+{
+  "build": "H878",
+  "run": "run-20261207-1",
+  "date": "2026-12-07",
+  "boot_sha256": "e149c5142e8de341279f87f74c524248d84c0ada07d432a5bd4e33b2913404c1",
+  "fastboot_rc": 0,
+  "fastboot_elapsed_ms": 12213,
+  "capture": {
+    "raw_bytes": 793011,
+    "raw_sha256": "9d9e1d9bdaa099571f4cfdede2eb5b226767785af8a9b53d7902d0ac7521670d",
+    "frames": 4839,
+    "payload_bytes": 638163,
+    "crc_errors": 0,
+    "sequence_gaps": 0,
+    "boot_switches": 0,
+    "final_decoded_sha256": "32f5bc7d9bb6f7bb22ca4dea0fac5e05725017574aeb3a5248a93eb8b5f3f9ee"
+  },
+  "runtime": {
+    "backboardd_exec_seconds": 430.056481,
+    "backboardd_pid": 57,
+    "backboardd_exit_observed": false,
+    "normal_user_controlled_reboot_seconds": 929.928148,
+    "h877_bbsvc_observed": false,
+    "h877bk_thread_observed": false,
+    "springboard_stage": "H848S-00000001-C121-U0300",
+    "touch19_event6_count": 0,
+    "selector4_count": 0,
+    "client_frame_count": 0
+  },
+  "interpretation": "The exact Mach-O import fix removed the dyld crash. The observer constructor/reporting path still lacks positive evidence, but H878 had no constructor-entry marker. H879 separates dylib/constructor execution from reporter-thread visibility.",
+  "evidence_directory": "display-first-frame/logs/h878-input-scene/run-20261207-1/"
+}
