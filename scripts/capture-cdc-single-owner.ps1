@@ -6,7 +6,8 @@ param(
     [int]$ExportAt = 1015,
     [uint32]$RequestId = 424737,
     [switch]$StopAfterClientScanEvidence,
-    [switch]$StopAfterFrameSnapshot
+    [switch]$StopAfterFrameSnapshot,
+    [switch]$StopAfterFramePair
 )
 
 $ErrorActionPreference = "Stop"
@@ -84,6 +85,8 @@ $transferSeen = $false
 $retirementSeen = $false
 $clientKind0Seen = $false
 $snapshotFinalSeen = $false
+$pairHeaderSeen = $false
+$pairEndStatus = $null
 $evidenceStop = $false
 try {
     while ((Get-Date) -lt $deadline) {
@@ -98,7 +101,9 @@ try {
                           $frame, 12, 4)
             try {
                 $serial.Write($frame, 0, $frame.Length)
-                $reason = if ($evidenceStop) { "client-scan-evidence" } else { "deadline" }
+                $reason = if ($evidenceStop) {
+                    if ($StopAfterFramePair) { "frame-pair-evidence" } else { "client-scan-evidence" }
+                } else { "deadline" }
                 Write-Event "TX_OK" "request=$RequestId bytes=$($frame.Length) t=$([Math]::Round($elapsed,3)) reason=$reason"
                 $sent = $true
             } catch {
@@ -128,7 +133,7 @@ try {
             $stream.Flush()
             $rx += $count
             $text = $textCarry + [Text.Encoding]::UTF8.GetString($buffer, 0, $count)
-            if ($StopAfterClientScanEvidence -or $StopAfterFrameSnapshot) {
+            if ($StopAfterClientScanEvidence -or $StopAfterFrameSnapshot -or $StopAfterFramePair) {
                 if ($text -match 'NATIVE_LEGACY: client seq [^\r\n]*selector=4 status=0') {
                     if (-not $selector4Seen) {
                         Write-Event "EVIDENCE_SELECTOR4" "t=$([Math]::Round($elapsed,3))"
@@ -137,6 +142,8 @@ try {
                         $retirementSeen = $false
                         $clientKind0Seen = $false
                         $snapshotFinalSeen = $false
+                        $pairHeaderSeen = $false
+                        $pairEndStatus = $null
                     }
                 }
                 if ($selector4Seen -and $text -match 'NATIVE_LEGACY: transfer status=0') {
@@ -153,16 +160,25 @@ try {
                     $snapshotFinalSeen = $true
                     Write-Event "EVIDENCE_SNAPSHOT" "status=$snapshotStatus t=$([Math]::Round($elapsed,3))"
                 }
+                if ($text -match 'NATIVE_H872_FRAME_HEADER:') {
+                    $pairHeaderSeen = $true
+                }
+                if ($text -match 'NATIVE_H872_FRAME_END: status=(ok|truncated)') {
+                    $pairEndStatus = $matches[1]
+                    Write-Event "EVIDENCE_FRAME_PAIR_END" "status=$pairEndStatus t=$([Math]::Round($elapsed,3))"
+                }
                 $scanEvidence = $selector4Seen -and $transferSeen -and
                     $retirementSeen -and $clientKind0Seen
                 $complete = if ($StopAfterFrameSnapshot) {
                     $scanEvidence -and $snapshotFinalSeen
+                } elseif ($StopAfterFramePair) {
+                    $scanEvidence -and $pairHeaderSeen -and ($null -ne $pairEndStatus)
                 } else {
                     $scanEvidence
                 }
                 if (-not $evidenceStop -and $complete) {
                     $evidenceStop = $true
-                    Write-Event "EVIDENCE_COMPLETE" "selector4=1 transfer=1 retirement=1 kind0=1 snapshot=$($snapshotFinalSeen ? 1 : 0) t=$([Math]::Round($elapsed,3))"
+                    Write-Event "EVIDENCE_COMPLETE" "selector4=1 transfer=1 retirement=1 kind0=1 snapshot=$($snapshotFinalSeen ? 1 : 0) pair=$($pairEndStatus ?? 'none') t=$([Math]::Round($elapsed,3))"
                 }
             }
             $matches = [regex]::Matches($text, 'CHEESEBURGER_USB: control status start ep=(\d) data_in=(\d)')
