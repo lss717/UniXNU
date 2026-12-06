@@ -15,7 +15,10 @@
     "reader_pid": 82968,
     "decoder_pid": 79828,
     "status_at_checkpoint": "running",
-    "eight_core_seen_mask": "0xef"
+    "checkpoint_host_time": "2026-12-07T01:24:15+08:00",
+    "checkpoint_device_seconds_at_least": 1987,
+    "checkpoint_raw_bytes": 2221391,
+    "eight_core_seen_mask": "0xff"
   },
   "failure": {
     "first_backboardd_exec_seconds": 440.693200,
@@ -23,12 +26,21 @@
     "first_exit_seconds": 456.257109,
     "retry_backboardd_pid": 97,
     "retry_exit_seconds": 458.174365,
+    "backboardd_exec_count_at_checkpoint": 18,
+    "backboardd_exit_count_at_checkpoint": 18,
     "exit_status": "0x6",
     "exit_namespace": 6,
     "exit_description": "symbol not found in flat namespace '___BKHIDNoteUserEventOccurredOnDisplay'",
     "mapping_deny": "file-map-executable /private/var/ngpu/lib/BackBoardServiceObserver.dylib; NATIVE_MMAP ignore MACF check 1",
     "h877_backboard_stage_observed": false,
-    "h877_backboard_event_observed": false
+    "h877_backboard_event_observed": false,
+    "springboard_ui_stage_at_checkpoint": "H848S-00000441-C202-U0300",
+    "springboard_event_mask_at_checkpoint": "0x300",
+    "touch19_event6_count_at_checkpoint": 0,
+    "selector4_count_at_checkpoint": 0,
+    "validation_count_at_checkpoint": 0,
+    "client_frame_presented_at_checkpoint": false,
+    "panic_observed": false
   },
   "symbol_root_cause": {
     "original_macho_symbol": "__BKHIDNoteUserEventOccurredOnDisplay",
