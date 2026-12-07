@@ -565,7 +565,9 @@ nativeWatchdogThread (void *, wait_result_t)
              (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gLockWaitMaxTicks, __ATOMIC_RELAXED)),
              (unsigned) __atomic_load_n (&gLockWaiters, __ATOMIC_RELAXED),
              (unsigned long long) gWatchdogSeen);
-      IOLog ("NATIVE_H886_UFS_AGG: completions=%llu ocs_ok=%llu ocs_fail=%llu loops=%llu loop0=%llu loop1=%llu loop2_4=%llu loop5_16=%llu loop_gt16=%llu wait_ms=%llu wait_max_ms=%llu lock_ok=%llu lock_timeout=%llu lock_ms=%llu lock_max_ms=%llu lock_waiters=%u read_cmds=%llu read_bytes=%llu write_cmds=%llu write_bytes=%llu ahead_hit=%llu ahead_miss=%llu ahead_hit_bytes=%llu ahead_miss_bytes=%llu\n",
+    }
+    if ((seconds % 30) == 0) {
+      IOLog ("NATIVE_H887_UFS_AGG: completions=%llu ocs_ok=%llu ocs_fail=%llu loops=%llu loop0=%llu loop1=%llu loop2_4=%llu loop5_16=%llu loop_gt16=%llu wait_ms=%llu wait_max_ms=%llu lock_ok=%llu lock_timeout=%llu lock_ms=%llu lock_max_ms=%llu lock_waiters=%u read_cmds=%llu read_bytes=%llu write_cmds=%llu write_bytes=%llu ahead_hit=%llu ahead_miss=%llu ahead_hit_bytes=%llu ahead_miss_bytes=%llu\n",
              (unsigned long long) __atomic_load_n (&gH886Completions, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH886OcsSuccess, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH886OcsFailure, __ATOMIC_RELAXED),
