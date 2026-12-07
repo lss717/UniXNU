@@ -171,16 +171,35 @@ h886_count_completion(unsigned loops, uint64_t waitTicks, bool success)
 /* H888: bounded completion polling before retaining the proven one-millisecond
  * sleep fallback. MSM8998 has not registered a completion SPI handler, so this
  * is explicitly a polling policy: it must never be reported as interrupt wait. */
-enum class H888WaitOutcome { FirstPoll, ShortSpin, AfterSleep, Timeout };
-static volatile uint32_t gH888RequestedMode = 1;
+enum class H888WaitOutcome {
+  FirstPoll, ShortSpin, PostSpin, AfterFallbackSleep, AfterInterruptWake,
+  AfterInterruptTimeout, Timeout
+};
+static volatile uint32_t gH888RequestedMode = 2;
 static volatile uint32_t gH888SpinBudgetUs = 200;
 static volatile uint32_t gH888SpinEnabled = 1;
 static volatile uint32_t gH888UnsupportedInterruptMode = 0;
+static volatile uint32_t gH888InterruptEnabled = 0;
+static volatile uint32_t gH888IrqIntid = 0;
+static volatile uintptr_t gH888IrqHc = 0;
+static volatile uint64_t gH888IrqGeneration = 0;
+static volatile uint64_t gH888IrqCount = 0;
+static volatile uint64_t gH888IrqSleeps = 0;
+static volatile uint64_t gH888IrqWakes = 0;
+static volatile uint64_t gH888IrqTimeouts = 0;
+static volatile uint64_t gH888IrqCoalesced = 0;
+static volatile uint64_t gH888IrqWakeTicks = 0;
+static volatile uint64_t gH888IrqWakeMaxTicks = 0;
+static volatile uint64_t gH888IrqObservedTicks = 0;
+static char gH888IrqWaitChannel;
 static volatile uint64_t gH888SpinTicks;
 static volatile uint64_t gH888WaitCalls;
 static volatile uint64_t gH888FirstPollDones;
 static volatile uint64_t gH888ShortSpinDones;
+static volatile uint64_t gH888PostSpinDones;
 static volatile uint64_t gH888AfterSleepDones;
+static volatile uint64_t gH888IrqWakeDones;
+static volatile uint64_t gH888IrqTimeoutDones;
 static volatile uint64_t gH888WaitTimeouts;
 static volatile uint64_t gH888SpinPolls;
 static volatile uint64_t gH888SpinWaitTicks;
@@ -189,6 +208,12 @@ static volatile uint64_t gH888FallbackSleeps;
 static volatile uint64_t gH888PreemptionYields;
 static volatile uint64_t gH888UnsafeNoSpinWaits;
 static volatile uint64_t gH888DoneRanges[5];
+
+static void h888_completion_interrupt (void *);
+static void h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid);
+extern "C" IOReturn armcpu_spi_attach (uint32_t intid, bool edge,
+    void (*handler) (void *), void *context, uint32_t *readback, uint64_t *router)
+    __attribute__((weak_import));
 
 static unsigned
 h888_wait_range (uint64_t ticks)
@@ -217,8 +242,17 @@ h888_record_wait (H888WaitOutcome outcome, uint64_t elapsedTicks,
     case H888WaitOutcome::ShortSpin:
       h886_atomic_add (&gH888ShortSpinDones, 1);
       break;
-    case H888WaitOutcome::AfterSleep:
+    case H888WaitOutcome::PostSpin:
+      h886_atomic_add (&gH888PostSpinDones, 1);
+      break;
+    case H888WaitOutcome::AfterFallbackSleep:
       h886_atomic_add (&gH888AfterSleepDones, 1);
+      break;
+    case H888WaitOutcome::AfterInterruptWake:
+      h886_atomic_add (&gH888IrqWakeDones, 1);
+      break;
+    case H888WaitOutcome::AfterInterruptTimeout:
+      h886_atomic_add (&gH888IrqTimeoutDones, 1);
       break;
     case H888WaitOutcome::Timeout:
       h886_atomic_add (&gH888WaitTimeouts, 1);
@@ -229,21 +263,22 @@ h888_record_wait (H888WaitOutcome outcome, uint64_t elapsedTicks,
 static void
 h888_initialize_wait_policy (void)
 {
-  uint32_t mode = 1;
+  uint32_t mode = 2;
   uint32_t spinUs = 200;
   PE_parse_boot_argn ("native-ufs-wait", &mode, sizeof mode);
   PE_parse_boot_argn ("native-ufs-spin-us", &spinUs, sizeof spinUs);
   gH888RequestedMode = mode;
   gH888SpinBudgetUs = spinUs > 1000 ? 1000 : spinUs;
-  gH888UnsupportedInterruptMode = mode > 1 ? 1 : 0;
-  gH888SpinEnabled = mode == 1 && gH888SpinBudgetUs != 0 ? 1 : 0;
+  gH888UnsupportedInterruptMode = mode > 2 ? 1 : 0;
+  gH888SpinEnabled = mode >= 1 && mode <= 2 && gH888SpinBudgetUs != 0 ? 1 : 0;
   uint64_t nanoseconds = uint64_t (gH888SpinBudgetUs) * 1000ULL;
   uint64_t ticks = 0;
   nanoseconds_to_absolutetime (nanoseconds, &ticks);
   gH888SpinTicks = ticks;
-  IOLog ("NATIVE_H888_UFS_WAIT: mode=%u enabled=%u spin_us=%u interrupt_mode=0 unsupported_interrupt=%u\n",
+  IOLog ("NATIVE_H888_UFS_WAIT: mode=%u spin_enabled=%u spin_us=%u interrupt_requested=%u unsupported_mode=%u\n",
          (unsigned) gH888RequestedMode, (unsigned) gH888SpinEnabled,
-         (unsigned) gH888SpinBudgetUs, (unsigned) gH888UnsupportedInterruptMode);
+         (unsigned) gH888SpinBudgetUs, (unsigned) (mode == 2),
+         (unsigned) gH888UnsupportedInterruptMode);
 }
 
 #define UFS_TIMEOUT_TICKS 153600000ULL   // H361: 8 s; loaded boots run commands slower than 5.2 s
@@ -648,7 +683,7 @@ nativeWatchdogThread (void *, wait_result_t)
              (unsigned long long) gWatchdogSeen);
     }
     if ((seconds % 30) == 0) {
-      IOLog ("NATIVE_H888_UFS_AGG: completions=%llu ocs_ok=%llu ocs_fail=%llu loops=%llu loop0=%llu loop1=%llu loop2_4=%llu loop5_16=%llu loop_gt16=%llu wait_ms=%llu wait_max_ms=%llu lock_ok=%llu lock_timeout=%llu lock_ms=%llu lock_max_ms=%llu lock_waiters=%u read_cmds=%llu read_bytes=%llu write_cmds=%llu write_bytes=%llu ahead_hit=%llu ahead_miss=%llu ahead_hit_bytes=%llu ahead_miss_bytes=%llu req_mode=%u spin_enabled=%u spin_us=%u interrupt=0 first_done=%llu spin_done=%llu sleep_done=%llu wait_timeouts=%llu spin_polls=%llu spin_ms=%llu spin_max_ms=%llu fallback_sleeps=%llu preempt_yield=%llu unsafe_no_spin=%llu done_lt50=%llu done_50_99=%llu done_100_199=%llu done_200_399=%llu done_ge400=%llu\n",
+      IOLog ("NATIVE_H888_UFS_AGG: completions=%llu ocs_ok=%llu ocs_fail=%llu loops=%llu loop0=%llu loop1=%llu loop2_4=%llu loop5_16=%llu loop_gt16=%llu wait_ms=%llu wait_max_ms=%llu lock_ok=%llu lock_timeout=%llu lock_ms=%llu lock_max_ms=%llu lock_waiters=%u read_cmds=%llu read_bytes=%llu write_cmds=%llu write_bytes=%llu ahead_hit=%llu ahead_miss=%llu ahead_hit_bytes=%llu ahead_miss_bytes=%llu req_mode=%u spin_enabled=%u spin_us=%u interrupt=%u irq_intid=%u irq_entries=%llu irq_sleeps=%llu irq_wakes=%llu irq_timeouts=%llu irq_coalesced=%llu irq_wake_ms=%llu irq_wake_max_ms=%llu first_done=%llu spin_done=%llu postspin_done=%llu sleep_done=%llu irq_wake_done=%llu irq_timeout_done=%llu wait_timeouts=%llu spin_polls=%llu spin_ms=%llu spin_max_ms=%llu fallback_sleeps=%llu preempt_yield=%llu unsafe_no_spin=%llu done_lt50=%llu done_50_99=%llu done_100_199=%llu done_200_399=%llu done_ge400=%llu\n",
              (unsigned long long) __atomic_load_n (&gH886Completions, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH886OcsSuccess, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH886OcsFailure, __ATOMIC_RELAXED),
@@ -676,9 +711,21 @@ nativeWatchdogThread (void *, wait_result_t)
              (unsigned) __atomic_load_n (&gH888RequestedMode, __ATOMIC_RELAXED),
              (unsigned) __atomic_load_n (&gH888SpinEnabled, __ATOMIC_RELAXED),
              (unsigned) __atomic_load_n (&gH888SpinBudgetUs, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888InterruptEnabled, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqIntid, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqCount, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqSleeps, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqWakes, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqTimeouts, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqCoalesced, __ATOMIC_RELAXED),
+             (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gH888IrqWakeTicks, __ATOMIC_RELAXED)),
+             (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gH888IrqWakeMaxTicks, __ATOMIC_RELAXED)),
              (unsigned long long) __atomic_load_n (&gH888FirstPollDones, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH888ShortSpinDones, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888PostSpinDones, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH888AfterSleepDones, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqWakeDones, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqTimeoutDones, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH888WaitTimeouts, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH888SpinPolls, __ATOMIC_RELAXED),
              (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gH888SpinWaitTicks, __ATOMIC_RELAXED)),
@@ -1883,6 +1930,7 @@ h103CopyMsgbuf (uint8_t *out)
 #define UFS_REG_UICARG3 0x9cU
 #define UFS_IS_UCCS 0x400U
 #define UFS_IS_UEE 0x2U
+#define UFS_IS_UTRCS 0x1U
 #define UFS_UIC_DME_GET 0x01U
 #define UFS_UIC_DME_HIBERNATE_EXIT 0x18U
 
@@ -2645,6 +2693,69 @@ write32 (uintptr_t base, unsigned offset, uint32_t value)
   __asm__ volatile ("dsb sy" ::: "memory");
 }
 
+static void
+h888_completion_interrupt (void *)
+{
+  const uintptr_t hc = __atomic_load_n (&gH888IrqHc, __ATOMIC_ACQUIRE);
+  if (!gH888InterruptEnabled || !hc) {
+    return;
+  }
+  const uint32_t status = read32 (hc, UFS_REG_IS);
+  if ((status & UFS_IS_UTRCS) == 0) {
+    return;
+  }
+  /* The GIC line is level-triggered. Clear the UFS source before ArmCpu
+   * executes EOIR, then wake only when the hardware has consumed the doorbell. */
+  write32 (hc, UFS_REG_IS, UFS_IS_UTRCS);
+  h886_atomic_add (&gH888IrqCount, 1);
+  if (read32 (hc, UFS_REG_UTRLDBR) & 1U) {
+    return;
+  }
+  uint64_t clear = 0;
+  __atomic_compare_exchange_n (&gH888IrqObservedTicks, &clear,
+                              mach_absolute_time (), false,
+                              __ATOMIC_RELEASE, __ATOMIC_RELAXED);
+  __atomic_add_fetch (&gH888IrqGeneration, 1, __ATOMIC_RELEASE);
+  thread_wakeup ((event_t) (uintptr_t) &gH888IrqWaitChannel);
+}
+
+static void
+h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
+{
+  gH888IrqHc = hc;
+  gH888IrqIntid = intid;
+  if (gH888RequestedMode != 2 || intid < 32 || intid >= 1020 || !hc ||
+      &armcpu_spi_attach == nullptr) {
+    IOLog ("NATIVE_H888_UFS_IRQ: enabled=0 intid=%u handler=%u\n",
+           (unsigned) intid, &armcpu_spi_attach != nullptr ? 1 : 0);
+    return;
+  }
+  uint32_t readback = 0;
+  uint64_t router = 0;
+  IOReturn result = armcpu_spi_attach (intid, false, h888_completion_interrupt,
+                                      nullptr, &readback, &router);
+  if (result != kIOReturnSuccess || (readback & 3U) != 3U) {
+    IOLog ("NATIVE_H888_UFS_IRQ: enabled=0 intid=%u attach=0x%x readback=%x router=%llx\n",
+           (unsigned) intid, (unsigned) result, (unsigned) readback,
+           (unsigned long long) router);
+    return;
+  }
+  write32 (hc, UFS_REG_IS, UFS_IS_UTRCS);
+  const uint32_t oldIE = read32 (hc, UFS_REG_IE);
+  write32 (hc, UFS_REG_IE, oldIE | UFS_IS_UTRCS);
+  const uint32_t newIE = read32 (hc, UFS_REG_IE);
+  if ((newIE & UFS_IS_UTRCS) == 0) {
+    write32 (hc, UFS_REG_IE, oldIE);
+    IOLog ("NATIVE_H888_UFS_IRQ: enabled=0 intid=%u ie=%x\n",
+           (unsigned) intid, (unsigned) newIE);
+    return;
+  }
+  gH888InterruptEnabled = 1;
+  IOLog ("NATIVE_H888_UFS_IRQ: enabled=1 intid=%u attach=0x%x readback=%x router=%llx ie=%x\n",
+         (unsigned) intid, (unsigned) result, (unsigned) readback,
+         (unsigned long long) router, (unsigned) newIE);
+}
+
 static uint32_t
 getBe32 (const uint8_t *at)
 {
@@ -2954,11 +3065,12 @@ readCommandAllowed (unsigned opcode, unsigned direction, unsigned bytes)
 
 static bool
 waitForCompletion (uint8_t *list, uint32_t *ocs, unsigned *loops,
-                   uint64_t timeoutTicks)
+                   uint64_t timeoutTicks, uint64_t irqSeen)
 {
   const uint64_t start = mach_absolute_time ();
   unsigned loop = 0;
   unsigned spinPolls = 0;
+  unsigned fallbackSleeps = 0;
   uint64_t spinWaitTicks = 0;
   bool spinBudgetUsed = false;
   H888WaitOutcome outcome = H888WaitOutcome::FirstPoll;
@@ -2967,19 +3079,19 @@ waitForCompletion (uint8_t *list, uint32_t *ocs, unsigned *loops,
     *ocs = read32 (reinterpret_cast<uintptr_t> (list), 8) & 0xff;
     if (*ocs != 0x0f) {
       h888_record_wait (outcome, mach_absolute_time () - start, spinPolls,
-                        spinWaitTicks, loop);
+                        spinWaitTicks, fallbackSleeps);
       *loops = loop;
       return true;
     }
     if (timeoutTicks && mach_absolute_time () - start > timeoutTicks) {
       h888_record_wait (H888WaitOutcome::Timeout, mach_absolute_time () - start,
-                        spinPolls, spinWaitTicks, loop);
+                        spinPolls, spinWaitTicks, fallbackSleeps);
       *loops = loop;
       return false;
     }
     if (loop >= 100000000U) {
       h888_record_wait (H888WaitOutcome::Timeout, mach_absolute_time () - start,
-                        spinPolls, spinWaitTicks, loop);
+                        spinPolls, spinWaitTicks, fallbackSleeps);
       *loops = loop;
       return false;
     }
@@ -2987,14 +3099,13 @@ waitForCompletion (uint8_t *list, uint32_t *ocs, unsigned *loops,
     if (!spinBudgetUsed) {
       spinBudgetUsed = true;
       /*
-       * MSM8998's UFS SPI is described by the ADT but this driver has no
-       * completion handler and cannot sleep on a controller interrupt. Poll
-       * only for a bounded interval and always retain the historical IOSleep
-       * fallback. A pending preemption or a non-blockable context skips the
-       * busy interval immediately.
+       * Poll once for a bounded interval before considering a sleep. This is
+       * a busy interval, not IODelay: the latter can block on a timer in XNU.
+       * Bring-up, panic and non-preemptible contexts skip it immediately.
        */
-      if (gH888SpinEnabled && gH888SpinTicks) {
-        if (!preemption_enabled ()) {
+      const bool canBlock = preemption_enabled ();
+      if (gH888SpinEnabled && gH888SpinTicks && !gNopActive) {
+        if (!canBlock) {
           h886_atomic_add (&gH888UnsafeNoSpinWaits, 1);
         } else {
           const uint64_t spinStart = mach_absolute_time ();
@@ -3015,7 +3126,7 @@ waitForCompletion (uint8_t *list, uint32_t *ocs, unsigned *loops,
               spinWaitTicks = mach_absolute_time () - spinStart;
               h888_record_wait (H888WaitOutcome::ShortSpin,
                                 mach_absolute_time () - start, spinPolls,
-                                spinWaitTicks, loop);
+                                spinWaitTicks, fallbackSleeps);
               *loops = loop;
               return true;
             }
@@ -3025,14 +3136,53 @@ waitForCompletion (uint8_t *list, uint32_t *ocs, unsigned *loops,
       }
       if (timeoutTicks && mach_absolute_time () - start > timeoutTicks) {
         h888_record_wait (H888WaitOutcome::Timeout, mach_absolute_time () - start,
-                          spinPolls, spinWaitTicks, loop);
+                          spinPolls, spinWaitTicks, fallbackSleeps);
         *loops = loop;
         return false;
       }
+      if (canBlock) {
+        outcome = H888WaitOutcome::PostSpin;
+      }
     }
 
-    outcome = H888WaitOutcome::AfterSleep;
+    if (gH888RequestedMode == 2 && gH888InterruptEnabled && !gNopActive &&
+        preemption_enabled ()) {
+      const uint64_t before = __atomic_load_n (&gH888IrqGeneration, __ATOMIC_ACQUIRE);
+      assert_wait_timeout ((event_t) (uintptr_t) &gH888IrqWaitChannel,
+                          THREAD_UNINT, 1000, NSEC_PER_USEC);
+      cacheInvalidate (list, 64);
+      *ocs = read32 (reinterpret_cast<uintptr_t> (list), 8) & 0xff;
+      const uint64_t after = __atomic_load_n (&gH888IrqGeneration, __ATOMIC_ACQUIRE);
+      if (*ocs != 0x0f || after != before || after != irqSeen) {
+        clear_wait (current_thread (), THREAD_AWAKENED);
+        if (after != before) {
+          h886_atomic_add (&gH888IrqCoalesced, 1);
+        }
+        continue;
+      }
+      ++loop;
+      h886_atomic_add (&gH888IrqSleeps, 1);
+      thread_block (THREAD_CONTINUE_NULL);
+      const uint64_t woke = mach_absolute_time ();
+      if (__atomic_load_n (&gH888IrqGeneration, __ATOMIC_ACQUIRE) != before) {
+        h886_atomic_add (&gH888IrqWakes, 1);
+        const uint64_t done = __atomic_load_n (&gH888IrqObservedTicks, __ATOMIC_ACQUIRE);
+        if (done) {
+          const uint64_t late = woke > done ? woke - done : 0;
+          h886_atomic_add (&gH888IrqWakeTicks, late);
+          h886_update_max (&gH888IrqWakeMaxTicks, late);
+        }
+        outcome = H888WaitOutcome::AfterInterruptWake;
+      } else {
+        h886_atomic_add (&gH888IrqTimeouts, 1);
+        outcome = H888WaitOutcome::AfterInterruptTimeout;
+      }
+      continue;
+    }
+
+    outcome = H888WaitOutcome::AfterFallbackSleep;
     ++loop;
+    ++fallbackSleeps;
     IOSleep (1);
   }
 }
@@ -3471,6 +3621,7 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
     }
   }
   write32 (q->hc, UFS_REG_IS, 0xffffffffU);
+  const uint64_t irqSeen = __atomic_load_n (&gH888IrqGeneration, __ATOMIC_ACQUIRE);
   write32 (q->hc, UFS_REG_UTRLDBR, 1);
   if (gNopActive) {
     IOLog ("NATIVE_UFS_NOP: submit after doorbell is=%x hcs=%x db=%x\n",
@@ -3486,7 +3637,7 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
            (unsigned long long) timeoutTicks);
   }
   const bool completionOk =
-      waitForCompletion (q->list, &ocs, &loops, timeoutTicks);
+      waitForCompletion (q->list, &ocs, &loops, timeoutTicks, irqSeen);
   const uint64_t waitTicks = mach_absolute_time () - commandStart;
   h886_count_completion (loops, waitTicks, completionOk && ocs == 0);
   if (!completionOk) {
@@ -5078,6 +5229,13 @@ NativeUfsProbe::start (IOService *provider)
     panic ("NATIVE_UFS_GPT: firmware-page NOP failed; see OCS/type log");
   }
   IOLog ("NATIVE_UFS_GPT: firmware-page NOP completed\n");
+  uint32_t spiIntid = 0;
+  OSData *spiIntidProperty = provider ?
+      OSDynamicCast (OSData, provider->getProperty ("p8,spi-intid")) : nullptr;
+  if (spiIntidProperty && spiIntidProperty->getLength () == sizeof spiIntid) {
+    spiIntid = *static_cast<const uint32_t *> (spiIntidProperty->getBytesNoCopy ());
+  }
+  h888_attach_completion_interrupt (hc, spiIntid);
 
   const unsigned maxLun = 6;
   uint64_t lastLba[maxLun];
