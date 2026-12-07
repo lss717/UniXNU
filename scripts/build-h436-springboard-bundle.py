@@ -201,7 +201,7 @@ def main() -> int:
             [*common, "-std=c++17", "-fobjc-arc", "-fblocks", "-dynamiclib",
              "-Wl,-undefined,dynamic_lookup",
              "-framework", "Foundation", "-framework", "IOKit",
-             "-framework", "CoreGraphics",
+             "-framework", "CoreGraphics", "-framework", "CoreText",
              "-I", str(ROOT / "drivers/NativeAdreno"),
              str(ROOT / "drivers/NativeMetal/SpringBoardSceneObserver.mm"),
              str(ROOT / "drivers/NativeMetal/SpringBoardCCSBypass.mm"),

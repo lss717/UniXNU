@@ -176,3 +176,4 @@ h865-lock-timeout-detail.patch
 h873-rr-ipi-detail.patch
 h875-rr-sigpast.patch
 h877-input-scene-stage.patch
+h883-dual-stage-observation.patch
