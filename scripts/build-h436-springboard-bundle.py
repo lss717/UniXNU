@@ -229,6 +229,7 @@ def main() -> int:
             b"H848S-%08x-C%02u%u-U%04x-T%04x",
             b"CTLineGetGlyphCount",
             b"H884_TEXT_SNAPSHOT",
+            b"H885_TEXT_SUBSTATE",
             b"event=h853_observer_image_enter",
             b"event=h853_did_finish_sampler_start",
             b"event=h853_did_finish_sample",

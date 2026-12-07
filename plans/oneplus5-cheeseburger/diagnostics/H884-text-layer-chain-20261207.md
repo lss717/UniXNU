@@ -1,4 +1,4 @@
-# H884 text-layer chain audit
+# H884/H885 text-layer chain audit
 
 ## Existing evidence
 
@@ -56,3 +56,24 @@
   creation path is the earliest remaining divergence.
 - If a real commit follows non-empty text but the surface remains chrome-only,
   investigate the specific layer-to-context/surface relation rather than fonts.
+
+## H885 sub-state follow-up
+
+H884 proved that text-capable candidates, layer commits, transaction flushes
+and a LayerHost context can coexist without the visible-text aggregate bit.
+The bounded console representation was unavailable after H880, so H885 keeps
+the same walk and uses seven previously unused stage bits:
+
+- bit 25: at least one non-empty real text/attributed string was found;
+- bit 26: a non-empty candidate was hidden;
+- bit 27: a non-empty candidate had alpha or layer opacity at or below zero;
+- bit 28: a non-empty candidate had positive bounds;
+- bit 29: a non-empty candidate had an associated window;
+- bit 30: a non-empty candidate had an associated LayerHost context;
+- bit 31: a non-empty candidate had layer contents.
+
+These bits are cumulative observations over the bounded walk. A set bit proves
+that condition occurred; a clear bit means it was not observed in the executed
+samples. They must be interpreted with bit 18 (snapshot ran) and bit 19
+(candidate existed), not as per-object identities. No new thread, log path,
+framework load or transaction flush is added.
