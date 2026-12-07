@@ -109,6 +109,62 @@ static volatile uint64_t gLockTimeoutCount;
 static volatile uint64_t gLockWaitTicks;
 static volatile uint64_t gLockWaitMaxTicks;
 
+/* H886: aggregate-only storage timing. These counters answer how often the
+ * one-millisecond completion poll actually ran without changing that poll,
+ * any timeout, the lock order, or the storage completion policy. */
+static volatile uint64_t gH886Completions;
+static volatile uint64_t gH886OcsSuccess;
+static volatile uint64_t gH886OcsFailure;
+static volatile uint64_t gH886CompletionLoops;
+static volatile uint64_t gH886LoopBuckets[5]; /* 0, 1, 2-4, 5-16, >16 */
+static volatile uint64_t gH886CompletionWaitTicks;
+static volatile uint64_t gH886CompletionWaitMaxTicks;
+static volatile uint64_t gH886ReadCommands;
+static volatile uint64_t gH886ReadBytes;
+static volatile uint64_t gH886WriteCommands;
+static volatile uint64_t gH886WriteBytes;
+static volatile uint64_t gH886ReadAheadHits;
+static volatile uint64_t gH886ReadAheadMisses;
+static volatile uint64_t gH886ReadAheadHitBytes;
+static volatile uint64_t gH886ReadAheadMissBytes;
+
+static inline void
+h886_atomic_add(volatile uint64_t *value, uint64_t amount)
+{
+  __atomic_fetch_add (value, amount, __ATOMIC_RELAXED);
+}
+
+static inline void
+h886_update_max(volatile uint64_t *value, uint64_t candidate)
+{
+  uint64_t current = __atomic_load_n (value, __ATOMIC_RELAXED);
+  while (candidate > current &&
+         !__atomic_compare_exchange_n (value, &current, candidate, false,
+                                       __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
+  }
+}
+
+static uint64_t
+h886_ticks_to_ms(uint64_t ticks)
+{
+  uint64_t nanoseconds = 0;
+  absolutetime_to_nanoseconds (ticks, &nanoseconds);
+  return nanoseconds / 1000000ULL;
+}
+
+static void
+h886_count_completion(unsigned loops, uint64_t waitTicks, bool success)
+{
+  h886_atomic_add (&gH886Completions, 1);
+  h886_atomic_add (success ? &gH886OcsSuccess : &gH886OcsFailure, 1);
+  h886_atomic_add (&gH886CompletionLoops, loops);
+  unsigned bucket = loops == 0 ? 0 : loops == 1 ? 1 : loops <= 4 ? 2 :
+      loops <= 16 ? 3 : 4;
+  h886_atomic_add (&gH886LoopBuckets[bucket], 1);
+  h886_atomic_add (&gH886CompletionWaitTicks, waitTicks);
+  h886_update_max (&gH886CompletionWaitMaxTicks, waitTicks);
+}
+
 #define UFS_TIMEOUT_TICKS 153600000ULL   // H361: 8 s; loaded boots run commands slower than 5.2 s
 static volatile uint64_t gWindowRequests;
 static volatile uint64_t gWindowBytes;
@@ -503,12 +559,37 @@ nativeWatchdogThread (void *, wait_result_t)
              (unsigned long long) gUfsFrozenLba,
              (unsigned long long) gUfsFrozenBytes,
              (unsigned) gUfsFrozenDir,
-             (unsigned long long) gLockOkCount,
-             (unsigned long long) gLockTimeoutCount,
-             (unsigned long long) (gLockWaitTicks / 19200ULL),
-             (unsigned long long) (gLockWaitMaxTicks / 19200ULL),
-             (unsigned) gLockWaiters,
+             (unsigned long long) __atomic_load_n (&gLockOkCount, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gLockTimeoutCount, __ATOMIC_RELAXED),
+             (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gLockWaitTicks, __ATOMIC_RELAXED)),
+             (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gLockWaitMaxTicks, __ATOMIC_RELAXED)),
+             (unsigned) __atomic_load_n (&gLockWaiters, __ATOMIC_RELAXED),
              (unsigned long long) gWatchdogSeen);
+      IOLog ("NATIVE_H886_UFS_AGG: completions=%llu ocs_ok=%llu ocs_fail=%llu loops=%llu loop0=%llu loop1=%llu loop2_4=%llu loop5_16=%llu loop_gt16=%llu wait_ms=%llu wait_max_ms=%llu lock_ok=%llu lock_timeout=%llu lock_ms=%llu lock_max_ms=%llu lock_waiters=%u read_cmds=%llu read_bytes=%llu write_cmds=%llu write_bytes=%llu ahead_hit=%llu ahead_miss=%llu ahead_hit_bytes=%llu ahead_miss_bytes=%llu\n",
+             (unsigned long long) __atomic_load_n (&gH886Completions, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886OcsSuccess, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886OcsFailure, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886CompletionLoops, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886LoopBuckets[0], __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886LoopBuckets[1], __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886LoopBuckets[2], __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886LoopBuckets[3], __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886LoopBuckets[4], __ATOMIC_RELAXED),
+             (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gH886CompletionWaitTicks, __ATOMIC_RELAXED)),
+             (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gH886CompletionWaitMaxTicks, __ATOMIC_RELAXED)),
+             (unsigned long long) __atomic_load_n (&gLockOkCount, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gLockTimeoutCount, __ATOMIC_RELAXED),
+             (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gLockWaitTicks, __ATOMIC_RELAXED)),
+             (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gLockWaitMaxTicks, __ATOMIC_RELAXED)),
+             (unsigned) __atomic_load_n (&gLockWaiters, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886ReadCommands, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886ReadBytes, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886WriteCommands, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886WriteBytes, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886ReadAheadHits, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886ReadAheadMisses, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886ReadAheadHitBytes, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH886ReadAheadMissBytes, __ATOMIC_RELAXED));
     }
     // H342: the first alive stamp waited a full minute, so a boot that died around the display
     // start (40-50 s) left no trace at all and the block still held an older boot's text.  Stamp
@@ -2876,7 +2957,7 @@ lockWithTimeout (IOLock *lock, const char *who, uint64_t timeoutTicks, bool trac
   /* H272ad: a timed-out lock tells us nothing about who held it, which is exactly what
    * the "count=8, nothing started" storms need.  Track the holder and how long it has
    * been holding, and print both when a waiter gives up. */
-  if (track) gLockWaiters = gLockWaiters + 1;
+  if (track) __atomic_fetch_add (&gLockWaiters, 1, __ATOMIC_RELAXED);
   const uint64_t start = mach_absolute_time ();
   thread_t waiter = current_thread ();
   unsigned spins = 0;
@@ -2902,13 +2983,13 @@ lockWithTimeout (IOLock *lock, const char *who, uint64_t timeoutTicks, bool trac
              record->who ? record->who : "-", waiter, waiterTid, waiterPid,
              waiterComm[0] ? waiterComm : "-", waiterKernel,
              (unsigned long long) (held / 19200ULL),
-             (unsigned) gLockWaiters);
+             (unsigned) __atomic_load_n (&gLockWaiters, __ATOMIC_RELAXED));
       if (track) {
         const uint64_t waited = mach_absolute_time () - start;
-        gLockWaiters = gLockWaiters - 1;
-        gLockTimeoutCount = gLockTimeoutCount + 1;
-        gLockWaitTicks = gLockWaitTicks + waited;
-        if (waited > gLockWaitMaxTicks) gLockWaitMaxTicks = waited;
+        __atomic_fetch_sub (&gLockWaiters, 1, __ATOMIC_RELAXED);
+        h886_atomic_add (&gLockTimeoutCount, 1);
+        h886_atomic_add (&gLockWaitTicks, waited);
+        h886_update_max (&gLockWaitMaxTicks, waited);
       }
       return false;
     }
@@ -2924,10 +3005,10 @@ lockWithTimeout (IOLock *lock, const char *who, uint64_t timeoutTicks, bool trac
      * data paths pay for this bookkeeping - logWrite/logSync pass track=false and stay
      * byte-identical to the baseline. */
     const uint64_t waited = mach_absolute_time () - start;
-    gLockWaiters = gLockWaiters - 1;
-    gLockOkCount = gLockOkCount + 1;
-    gLockWaitTicks = gLockWaitTicks + waited;
-    if (waited > gLockWaitMaxTicks) gLockWaitMaxTicks = waited;
+    __atomic_fetch_sub (&gLockWaiters, 1, __ATOMIC_RELAXED);
+    h886_atomic_add (&gLockOkCount, 1);
+    h886_atomic_add (&gLockWaitTicks, waited);
+    h886_update_max (&gLockWaitMaxTicks, waited);
     /* Keep a per-lock record: several tracked data paths may legitimately hold
      * different locks concurrently. Emit process identity only on timeout,
      * outside the critical section, so diagnostics cannot delay the holder. */
@@ -3243,12 +3324,16 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
     IOLog ("NATIVE_UFS_NOP: waiting timeout=%llu\n",
            (unsigned long long) timeoutTicks);
   }
-  if (!waitForCompletion (q->list, &ocs, &loops, timeoutTicks)) {
+  const bool completionOk =
+      waitForCompletion (q->list, &ocs, &loops, timeoutTicks);
+  const uint64_t waitTicks = mach_absolute_time () - commandStart;
+  h886_count_completion (loops, waitTicks, completionOk && ocs == 0);
+  if (!completionOk) {
     q->poisoned = true;
     gUfsInFlight = 0;
     gUfsTimeoutCount = gUfsTimeoutCount + 1;
     gUfsLastLoops = loops;
-    gUfsLastTicks = mach_absolute_time () - commandStart;
+    gUfsLastTicks = waitTicks;
     IOLog ("NATIVE_UFS_GPT: OCS timeout type=%08x ocs=%x loops=%u "
            "db=%x is=%x hcs=%x hce=%x ucd0=%x cdb=%02x%02x%02x%02x%02x%02x "
            "elapsed_ms=%llu\n",
@@ -3266,14 +3351,14 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
     gUfsInFlight = 0;
     gUfsOcsErrorCount = gUfsOcsErrorCount + 1;
     gUfsLastLoops = loops;
-    gUfsLastTicks = mach_absolute_time () - commandStart;
+    gUfsLastTicks = waitTicks;
     IOLog ("NATIVE_UFS_GPT: OCS=%x type=%08x loops=%u\n", ocs, utrd[0], loops);
     return false;
   }
   gUfsInFlight = 0;
   gUfsDoneCount = gUfsDoneCount + 1;
   gUfsLastLoops = loops;
-  gUfsLastTicks = mach_absolute_time () - commandStart;
+  gUfsLastTicks = waitTicks;
   if ((gUfsCommands & 63) == 0) {
     // H128: nothing but counters here.  This block used to call
     // h105DumpTick() (proc_iterate() plus ~100 lines of printf) and repaint
@@ -3335,6 +3420,10 @@ ufsCommand (UfsQueue *q, uint8_t lun, const uint8_t *cdb, unsigned bytes, void *
   if (bytes && dst && dst != q->data) {
     memcpy (dst, q->data, bytes);
   }
+  if (cdb[0] == 0x28) {
+    h886_atomic_add (&gH886ReadCommands, 1);
+    h886_atomic_add (&gH886ReadBytes, bytes);
+  }
   return true;
 }
 
@@ -3371,6 +3460,10 @@ ufsWriteCommand (UfsQueue *q, uint8_t lun, const uint8_t *cdb, unsigned bytes,
            response[0], response[2], response[3], response[4], response[6],
            response[7], getBe32 (response + 12));
     return false;
+  }
+  if (cdb[0] == 0x2a) {
+    h886_atomic_add (&gH886WriteCommands, 1);
+    h886_atomic_add (&gH886WriteBytes, bytes);
   }
   return true;
 }
@@ -4451,6 +4544,8 @@ NativeUfsWindow::doAsyncReadWrite (IOMemoryDescriptor *buffer, UInt64 block,
       uint64_t phase = mach_absolute_time ();
       IOByteCount copied = buffer->writeBytes (done, readAhead + offset, wanted);
       writeTicks += mach_absolute_time () - phase;
+      h886_atomic_add (&gH886ReadAheadHits, 1);
+      h886_atomic_add (&gH886ReadAheadHitBytes, wanted);
       if (copied != wanted) {
         ok = false;
         break;
@@ -4472,6 +4567,9 @@ NativeUfsWindow::doAsyncReadWrite (IOMemoryDescriptor *buffer, UInt64 block,
       blocks = readAheadCapacity / 4096;
     }
     uint64_t phase = mach_absolute_time ();
+    h886_atomic_add (&gH886ReadAheadMisses, 1);
+    h886_atomic_add (&gH886ReadAheadMissBytes,
+                     static_cast<uint64_t> (blocks) * 4096ULL);
     bool readOk = host->readWindowBulk (page / 4096, blocks, readAhead);
     readTicks += mach_absolute_time () - phase;
     if (!readOk) {
