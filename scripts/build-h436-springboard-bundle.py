@@ -228,6 +228,7 @@ def main() -> int:
             b"event=h858_constructor_stage",
             b"H848S-%08x-C%02u%u-U%04x-T%04x",
             b"CTLineGetGlyphCount",
+            b"H884_TEXT_SNAPSHOT",
             b"event=h853_observer_image_enter",
             b"event=h853_did_finish_sampler_start",
             b"event=h853_did_finish_sample",
