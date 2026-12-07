@@ -133,7 +133,7 @@ def main():
         'b"application proxy URL skipped"',
         'b"h572_observer_alive sample="',
         'b"event=h877_input_hooks"',
-        'b"constructor_enter"',
+        'b"sandboxed-no-console"',
         'require_undefined_symbol(',
         'BACKBOARD_OBSERVER, "__BKHIDNoteUserEventOccurredOnDisplay"',
         '"scripts/add-macho-load-dylib.py"',
@@ -220,10 +220,14 @@ def main():
     demux_tail = backboard[demux_call + len(demux_call_text):]
     require("header->" not in demux_tail,
             "H859 must snapshot the mach header before handing it to the original demux")
-    require('report_setup_failure("pipe_nonblocking")' in backboard,
-            "H859 must not publish a potentially blocking wake pipe")
-    require('report_setup_failure("reporter_thread")' in backboard,
-            "H859 reporter creation failure must be observable")
+    require("/dev/console" not in backboard,
+            "H880 backboardd observer must not write /dev/console")
+    require("STDERR_FILENO" not in backboard,
+            "H880 backboardd observer must not write stderr")
+    require("pipe(" not in backboard and "poll(" not in backboard,
+            "H880 backboardd observer must not use pipe/poll reporting")
+    require("kH877ReporterFailed" in backboard and "failure_name" in backboard,
+            "H880 reporter creation failure must remain observable by thread name")
 
     observer = OBSERVER_SOURCE.read_text(encoding="utf-8")
     start = observer.index("static void trace_springboard_application_did_finish")

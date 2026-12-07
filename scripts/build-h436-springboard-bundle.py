@@ -354,7 +354,7 @@ def main() -> int:
             b"H877BK-",
             b"bkhid-user-event",
             b"user_event",
-            b"constructor_enter",
+            b"sandboxed-no-console",
             b"com.apple.backboard.display.services",
             b"register_enter",
             b"register_return",
