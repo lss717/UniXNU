@@ -168,23 +168,6 @@ h886_count_completion(unsigned loops, uint64_t waitTicks, bool success)
   h886_update_max (&gH886CompletionWaitMaxTicks, waitTicks);
 }
 
-static void
-h889_note_upper_read (uint64_t lba, uint64_t blocks, uint64_t bytes)
-{
-  h886_atomic_add (&gH889UpperReadCommands, 1);
-  h886_atomic_add (&gH889UpperReadBytes, bytes);
-  const uint64_t key = (lba << 20) ^ (blocks << 8) ^ 0x8890ULL;
-  const unsigned bucket = static_cast<unsigned> (
-      (lba ^ (lba >> 7) ^ (blocks << 6)) & 63U);
-  const uint64_t previous = __atomic_load_n (
-      &gH889RepeatReadKeys[bucket], __ATOMIC_RELAXED);
-  if (previous == key) {
-    h886_atomic_add (&gH889RepeatReadHits, 1);
-    h886_atomic_add (&gH889RepeatReadBytes, bytes);
-  }
-  __atomic_store_n (&gH889RepeatReadKeys[bucket], key, __ATOMIC_RELAXED);
-}
-
 /* H888: bounded completion polling before retaining the proven one-millisecond
  * sleep fallback. MSM8998 has not registered a completion SPI handler, so this
  * is explicitly a polling policy: it must never be reported as interrupt wait. */
@@ -252,6 +235,23 @@ static volatile uint64_t gH888FallbackSleeps;
 static volatile uint64_t gH888PreemptionYields;
 static volatile uint64_t gH888UnsafeNoSpinWaits;
 static volatile uint64_t gH888DoneRanges[5];
+
+static void
+h889_note_upper_read (uint64_t lba, uint64_t blocks, uint64_t bytes)
+{
+  h886_atomic_add (&gH889UpperReadCommands, 1);
+  h886_atomic_add (&gH889UpperReadBytes, bytes);
+  const uint64_t key = (lba << 20) ^ (blocks << 8) ^ 0x8890ULL;
+  const unsigned bucket = static_cast<unsigned> (
+      (lba ^ (lba >> 7) ^ (blocks << 6)) & 63U);
+  const uint64_t previous = __atomic_load_n (
+      &gH889RepeatReadKeys[bucket], __ATOMIC_RELAXED);
+  if (previous == key) {
+    h886_atomic_add (&gH889RepeatReadHits, 1);
+    h886_atomic_add (&gH889RepeatReadBytes, bytes);
+  }
+  __atomic_store_n (&gH889RepeatReadKeys[bucket], key, __ATOMIC_RELAXED);
+}
 
 static void h888_completion_interrupt (void *);
 static void h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid);
@@ -445,6 +445,7 @@ class NativeUfsProbe;
 
 static void cacheClean (void *start, size_t length);
 static void cacheInvalidate (void *start, size_t length);
+static void zero32 (void *start, size_t length);
 static NativeUfsProbe *gH103Probe;
 static void h103SlotWriteThunk (void);
 static void h103HeaderWriteThunk (void);
