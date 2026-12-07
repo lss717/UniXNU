@@ -168,6 +168,23 @@ h886_count_completion(unsigned loops, uint64_t waitTicks, bool success)
   h886_update_max (&gH886CompletionWaitMaxTicks, waitTicks);
 }
 
+static void
+h889_note_upper_read (uint64_t lba, uint64_t blocks, uint64_t bytes)
+{
+  h886_atomic_add (&gH889UpperReadCommands, 1);
+  h886_atomic_add (&gH889UpperReadBytes, bytes);
+  const uint64_t key = (lba << 20) ^ (blocks << 8) ^ 0x8890ULL;
+  const unsigned bucket = static_cast<unsigned> (
+      (lba ^ (lba >> 7) ^ (blocks << 6)) & 63U);
+  const uint64_t previous = __atomic_load_n (
+      &gH889RepeatReadKeys[bucket], __ATOMIC_RELAXED);
+  if (previous == key) {
+    h886_atomic_add (&gH889RepeatReadHits, 1);
+    h886_atomic_add (&gH889RepeatReadBytes, bytes);
+  }
+  __atomic_store_n (&gH889RepeatReadKeys[bucket], key, __ATOMIC_RELAXED);
+}
+
 /* H888: bounded completion polling before retaining the proven one-millisecond
  * sleep fallback. MSM8998 has not registered a completion SPI handler, so this
  * is explicitly a polling policy: it must never be reported as interrupt wait. */
@@ -182,6 +199,12 @@ static volatile uint32_t gH888UnsupportedInterruptMode = 0;
 static volatile uint32_t gH888InterruptEnabled = 0;
 static volatile uint32_t gH888IrqIntid = 0;
 static volatile uintptr_t gH888IrqHc = 0;
+static volatile uint32_t gH888IrqAttachAttempts = 0;
+static volatile uint32_t gH888IrqAttachLast = 0;
+static volatile uint32_t gH888IrqAttachPermanentFailure = 0;
+static volatile uint32_t gH888IrqReadback = 0;
+static volatile uint64_t gH888IrqRouter = 0;
+static volatile uint32_t gH888IrqIE = 0;
 static volatile uint64_t gH888IrqGeneration = 0;
 static volatile uint64_t gH888IrqCount = 0;
 static volatile uint64_t gH888IrqSleeps = 0;
@@ -192,6 +215,27 @@ static volatile uint64_t gH888IrqWakeTicks = 0;
 static volatile uint64_t gH888IrqWakeMaxTicks = 0;
 static volatile uint64_t gH888IrqObservedTicks = 0;
 static char gH888IrqWaitChannel;
+/* H889: each command slot owns its wake channel and completion generation.
+ * The old global channel woke every waiter on any UFS completion, which can
+ * turn a many-slot queue into a thundering herd and loses per-tag ordering. */
+enum : uint32_t { H889_MAX_SLOTS = 8 };
+struct alignas (64) H889SlotWake {
+  volatile uint64_t generation;
+  volatile uint64_t observedTicks;
+  char channel;
+};
+static H889SlotWake gH889SlotWake[H889_MAX_SLOTS];
+static volatile uint32_t gH889OutstandingMask;
+static volatile uint32_t gH889SlotCount;
+static volatile uint32_t gH889SlotsBusy;
+static volatile uint32_t gH889SlotsPeak;
+static volatile uint64_t gH889SlotWaits;
+static volatile uint64_t gH889SlotWaitTicks;
+static volatile uint64_t gH889UpperReadCommands;
+static volatile uint64_t gH889UpperReadBytes;
+static volatile uint64_t gH889RepeatReadHits;
+static volatile uint64_t gH889RepeatReadBytes;
+static volatile uint64_t gH889RepeatReadKeys[64];
 static volatile uint64_t gH888SpinTicks;
 static volatile uint64_t gH888WaitCalls;
 static volatile uint64_t gH888FirstPollDones;
@@ -659,6 +703,10 @@ nativeWatchdogThread (void *, wait_result_t)
     h103StallCheck ();
     h103MaybeKillExclavekit (seconds);
     h103MaybeRestartSpringBoard (native_legacy_client_calls);
+    if (gH888RequestedMode == 2 && gH888IrqHc && !gH888InterruptEnabled &&
+        !gH888IrqAttachPermanentFailure && (seconds % 30) == 0) {
+      h888_attach_completion_interrupt (gH888IrqHc, gH888IrqIntid);
+    }
     if (!gH103StallRecorded && (seconds % 30) == 0) {
       const uint64_t flightMs = gUfsInFlight && gUfsStartedTicks ?
           (mach_absolute_time () - gUfsStartedTicks) / 19200ULL : 0;
@@ -683,7 +731,7 @@ nativeWatchdogThread (void *, wait_result_t)
              (unsigned long long) gWatchdogSeen);
     }
     if ((seconds % 30) == 0) {
-      IOLog ("NATIVE_H888_UFS_AGG: completions=%llu ocs_ok=%llu ocs_fail=%llu loops=%llu loop0=%llu loop1=%llu loop2_4=%llu loop5_16=%llu loop_gt16=%llu wait_ms=%llu wait_max_ms=%llu lock_ok=%llu lock_timeout=%llu lock_ms=%llu lock_max_ms=%llu lock_waiters=%u read_cmds=%llu read_bytes=%llu write_cmds=%llu write_bytes=%llu ahead_hit=%llu ahead_miss=%llu ahead_hit_bytes=%llu ahead_miss_bytes=%llu req_mode=%u spin_enabled=%u spin_us=%u interrupt=%u irq_intid=%u irq_entries=%llu irq_sleeps=%llu irq_wakes=%llu irq_timeouts=%llu irq_coalesced=%llu irq_wake_ms=%llu irq_wake_max_ms=%llu first_done=%llu spin_done=%llu postspin_done=%llu sleep_done=%llu irq_wake_done=%llu irq_timeout_done=%llu wait_timeouts=%llu spin_polls=%llu spin_ms=%llu spin_max_ms=%llu fallback_sleeps=%llu preempt_yield=%llu unsafe_no_spin=%llu done_lt50=%llu done_50_99=%llu done_100_199=%llu done_200_399=%llu done_ge400=%llu\n",
+      IOLog ("NATIVE_H889_UFS_AGG: completions=%llu ocs_ok=%llu ocs_fail=%llu loops=%llu loop0=%llu loop1=%llu loop2_4=%llu loop5_16=%llu loop_gt16=%llu wait_ms=%llu wait_max_ms=%llu lock_ok=%llu lock_timeout=%llu lock_ms=%llu lock_max_ms=%llu lock_waiters=%u read_cmds=%llu read_bytes=%llu write_cmds=%llu write_bytes=%llu ahead_hit=%llu ahead_miss=%llu ahead_hit_bytes=%llu ahead_miss_bytes=%llu req_mode=%u spin_enabled=%u spin_us=%u interrupt=%u irq_intid=%u attach_attempts=%u attach_result=0x%x irq_readback=%x irq_router=%llx irq_ie=%x irq_entries=%llu irq_sleeps=%llu irq_wakes=%llu irq_timeouts=%llu irq_coalesced=%llu irq_wake_ms=%llu irq_wake_max_ms=%llu first_done=%llu spin_done=%llu postspin_done=%llu sleep_done=%llu irq_wake_done=%llu irq_timeout_done=%llu wait_timeouts=%llu spin_polls=%llu spin_ms=%llu spin_max_ms=%llu fallback_sleeps=%llu preempt_yield=%llu unsafe_no_spin=%llu done_lt50=%llu done_50_99=%llu done_100_199=%llu done_200_399=%llu done_ge400=%llu slots_total=%u upper_cmds=%llu upper_bytes=%llu repeat_hits=%llu repeat_bytes=%llu slots_active=%u slot_peak=%u slot_waits=%llu slot_wait_ms=%llu outstanding=%x\n",
              (unsigned long long) __atomic_load_n (&gH886Completions, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH886OcsSuccess, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH886OcsFailure, __ATOMIC_RELAXED),
@@ -713,6 +761,11 @@ nativeWatchdogThread (void *, wait_result_t)
              (unsigned) __atomic_load_n (&gH888SpinBudgetUs, __ATOMIC_RELAXED),
              (unsigned) __atomic_load_n (&gH888InterruptEnabled, __ATOMIC_RELAXED),
              (unsigned) __atomic_load_n (&gH888IrqIntid, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqAttachAttempts, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqAttachLast, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqReadback, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqRouter, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqIE, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH888IrqCount, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH888IrqSleeps, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH888IrqWakes, __ATOMIC_RELAXED),
@@ -737,7 +790,17 @@ nativeWatchdogThread (void *, wait_result_t)
              (unsigned long long) __atomic_load_n (&gH888DoneRanges[1], __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH888DoneRanges[2], __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH888DoneRanges[3], __ATOMIC_RELAXED),
-             (unsigned long long) __atomic_load_n (&gH888DoneRanges[4], __ATOMIC_RELAXED));
+              (unsigned long long) __atomic_load_n (&gH888DoneRanges[4], __ATOMIC_RELAXED),
+              (unsigned) __atomic_load_n (&gH889SlotCount, __ATOMIC_RELAXED),
+              (unsigned long long) __atomic_load_n (&gH889UpperReadCommands, __ATOMIC_RELAXED),
+              (unsigned long long) __atomic_load_n (&gH889UpperReadBytes, __ATOMIC_RELAXED),
+              (unsigned long long) __atomic_load_n (&gH889RepeatReadHits, __ATOMIC_RELAXED),
+              (unsigned long long) __atomic_load_n (&gH889RepeatReadBytes, __ATOMIC_RELAXED),
+              (unsigned) __atomic_load_n (&gH889SlotsBusy, __ATOMIC_RELAXED),
+              (unsigned) __atomic_load_n (&gH889SlotsPeak, __ATOMIC_RELAXED),
+              (unsigned long long) __atomic_load_n (&gH889SlotWaits, __ATOMIC_RELAXED),
+              (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gH889SlotWaitTicks, __ATOMIC_RELAXED)),
+              (unsigned) __atomic_load_n (&gH889OutstandingMask, __ATOMIC_RELAXED));
     }
     // H342: the first alive stamp waited a full minute, so a boot that died around the display
     // start (40-50 s) left no trace at all and the block still held an older boot's text.  Stamp
@@ -1936,16 +1999,112 @@ h103CopyMsgbuf (uint8_t *out)
 
 #define UFS_FATAL_STATUS 0x71880U
 
-struct UfsQueue {
-  uintptr_t hc;
+struct UfsSlot {
   uint8_t *list;
   uint8_t *ucd;
   uint8_t *data;
   uint64_t ucdPhys;
   uint64_t dataPhys;
   uint32_t dataCapacity;
-  bool poisoned;
+  uint32_t index;
+  uint32_t entry;
+  uint32_t doorbellBit;
+  uint32_t tag;
 };
+
+struct UfsQueue {
+  uintptr_t hc;
+  UfsSlot slots[H889_MAX_SLOTS];
+  IOBufferMemoryDescriptor *dma[H889_MAX_SLOTS];
+  IOLock *poolLock;
+  uint32_t slotCount;
+  uint32_t freeMask;
+  uint32_t busyMask;
+  volatile bool poisoned;
+};
+
+static bool
+h889AllocateSlot (UfsQueue *q, unsigned index, uint8_t *list)
+{
+  const uint32_t dataBytes = UFS_DATA_MAX / 2U; /* ShengUfs staged fallback */
+  const uint32_t regionBytes = 4096U + dataBytes;
+  const IOOptionBits options = static_cast<IOOptionBits> (kIODirectionInOut) |
+      static_cast<IOOptionBits> (kIOMemoryPhysicallyContiguous) |
+      static_cast<IOOptionBits> (kIOMemoryMapperNone);
+  IOBufferMemoryDescriptor *dma =
+      IOBufferMemoryDescriptor::inTaskWithPhysicalMask (
+          kernel_task, options, regionBytes, 0x00000000ffffffffULL);
+  if (!dma) {
+    IOLog ("NATIVE_H889_SLOT: slot=%u allocation failed bytes=%x\n",
+           index, regionBytes);
+    return false;
+  }
+  IOByteCount contiguous = 0;
+  uint8_t *base = static_cast<uint8_t *> (dma->getBytesNoCopy ());
+  const uint64_t phys = dma->getPhysicalSegment (0, &contiguous,
+                                                  kIOMemoryMapperNone);
+  if (!base || !phys || (phys & 0xfffU) || contiguous < regionBytes) {
+    IOLog ("NATIVE_H889_SLOT: slot=%u invalid phys=%llx cont=%llx\n",
+           index, (unsigned long long) phys,
+           (unsigned long long) contiguous);
+    dma->release ();
+    return false;
+  }
+  UfsSlot &slot = q->slots[index];
+  slot.list = list + index * 64U;
+  slot.ucd = base;
+  slot.data = base + 4096U;
+  slot.ucdPhys = phys;
+  slot.dataPhys = phys + 4096U;
+  slot.dataCapacity = dataBytes;
+  slot.index = index;
+  slot.entry = index * 2U; /* cached request list: one line per slot */
+  slot.doorbellBit = 1U << slot.entry;
+  slot.tag = slot.entry;
+  q->dma[index] = dma;
+  cacheInvalidate (slot.list, 64);
+  zero32 (slot.list, 64);
+  cacheInvalidate (slot.ucd, UFS_FW_UCD_SIZE);
+  zero32 (slot.ucd, UFS_FW_UCD_SIZE);
+  cacheClean (slot.list, 64);
+  cacheClean (slot.ucd, UFS_FW_UCD_SIZE);
+  IOLog ("NATIVE_H889_SLOT: slot=%u entry=%u tag=%u ucd=%llx data=%llx cap=%x\n",
+         index, slot.entry, slot.tag, (unsigned long long) slot.ucdPhys,
+         (unsigned long long) slot.dataPhys, slot.dataCapacity);
+  return true;
+}
+
+static bool
+h889ConfigureSlots (UfsQueue *q, uint8_t *list, uint32_t cap)
+{
+  const uint32_t entries = (cap & 0x1fU) + 1U; /* UFSHCI CAP.NUTRS */
+  uint32_t supported = entries / 2U;           /* entries 0, 2, ... */
+  if (supported > H889_MAX_SLOTS) {
+    supported = H889_MAX_SLOTS;
+  }
+  if (!supported) {
+    IOLog ("NATIVE_H889_SLOT: CAP.NUTRS entries=%u cannot hold one slot\n",
+           entries);
+    return false;
+  }
+  unsigned allocated = 0;
+  for (; allocated < supported; ++allocated) {
+    if (!h889AllocateSlot (q, allocated, list)) {
+      break;
+    }
+  }
+  if (!allocated) {
+    return false;
+  }
+  q->slotCount = allocated;
+  q->freeMask = (1U << allocated) - 1U;
+  q->busyMask = 0;
+  q->poisoned = false;
+  gH889SlotCount = allocated;
+  IOLog ("NATIVE_H889_SLOT: cap=%08x nutrs=%u supported=%u active=%u\n",
+         cap, entries, supported, allocated);
+  return true;
+}
 
 class NativeUfsProbe;
 
@@ -2708,15 +2867,29 @@ h888_completion_interrupt (void *)
    * executes EOIR, then wake only when the hardware has consumed the doorbell. */
   write32 (hc, UFS_REG_IS, UFS_IS_UTRCS);
   h886_atomic_add (&gH888IrqCount, 1);
-  if (read32 (hc, UFS_REG_UTRLDBR) & 1U) {
-    return;
+  const uint32_t outstanding = __atomic_load_n (&gH889OutstandingMask,
+                                                 __ATOMIC_ACQUIRE);
+  uint32_t done = outstanding & ~read32 (hc, UFS_REG_UTRLDBR);
+  const bool anyDone = done != 0;
+  const uint64_t now = anyDone ? mach_absolute_time () : 0;
+  while (done) {
+    const unsigned entry = static_cast<unsigned> (__builtin_ctz (done));
+    const unsigned slot = entry / 2U;
+    done &= done - 1U;
+    if (slot >= gH889SlotCount || (entry & 1U)) {
+      continue;
+    }
+    uint64_t clear = 0;
+    __atomic_compare_exchange_n (&gH889SlotWake[slot].observedTicks, &clear,
+                                now, false, __ATOMIC_RELEASE,
+                                __ATOMIC_RELAXED);
+    __atomic_add_fetch (&gH889SlotWake[slot].generation, 1, __ATOMIC_RELEASE);
+    thread_wakeup ((event_t) (uintptr_t) &gH889SlotWake[slot].generation);
   }
-  uint64_t clear = 0;
-  __atomic_compare_exchange_n (&gH888IrqObservedTicks, &clear,
-                              mach_absolute_time (), false,
-                              __ATOMIC_RELEASE, __ATOMIC_RELAXED);
-  __atomic_add_fetch (&gH888IrqGeneration, 1, __ATOMIC_RELEASE);
-  thread_wakeup ((event_t) (uintptr_t) &gH888IrqWaitChannel);
+  if (anyDone) {
+    gH888IrqObservedTicks = now;
+    __atomic_add_fetch (&gH888IrqGeneration, 1, __ATOMIC_RELEASE);
+  }
 }
 
 static void
@@ -2724,8 +2897,13 @@ h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
 {
   gH888IrqHc = hc;
   gH888IrqIntid = intid;
+  if (gH888InterruptEnabled || gH888IrqAttachPermanentFailure) {
+    return;
+  }
+  ++gH888IrqAttachAttempts;
   if (gH888RequestedMode != 2 || intid < 32 || intid >= 1020 || !hc ||
       &armcpu_spi_attach == nullptr) {
+    gH888IrqAttachPermanentFailure = 1;
     IOLog ("NATIVE_H888_UFS_IRQ: enabled=0 intid=%u handler=%u\n",
            (unsigned) intid, &armcpu_spi_attach != nullptr ? 1 : 0);
     return;
@@ -2734,7 +2912,13 @@ h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
   uint64_t router = 0;
   IOReturn result = armcpu_spi_attach (intid, false, h888_completion_interrupt,
                                       nullptr, &readback, &router);
+  gH888IrqAttachLast = static_cast<uint32_t> (result);
+  gH888IrqReadback = readback;
+  gH888IrqRouter = router;
   if (result != kIOReturnSuccess || (readback & 3U) != 3U) {
+    if (gH888IrqAttachAttempts >= 4) {
+      gH888IrqAttachPermanentFailure = 1;
+    }
     IOLog ("NATIVE_H888_UFS_IRQ: enabled=0 intid=%u attach=0x%x readback=%x router=%llx\n",
            (unsigned) intid, (unsigned) result, (unsigned) readback,
            (unsigned long long) router);
@@ -2746,11 +2930,14 @@ h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
   const uint32_t newIE = read32 (hc, UFS_REG_IE);
   if ((newIE & UFS_IS_UTRCS) == 0) {
     write32 (hc, UFS_REG_IE, oldIE);
+    gH888IrqAttachPermanentFailure = 1;
+    gH888IrqIE = newIE;
     IOLog ("NATIVE_H888_UFS_IRQ: enabled=0 intid=%u ie=%x\n",
            (unsigned) intid, (unsigned) newIE);
     return;
   }
   gH888InterruptEnabled = 1;
+  gH888IrqIE = newIE;
   IOLog ("NATIVE_H888_UFS_IRQ: enabled=1 intid=%u attach=0x%x readback=%x router=%llx ie=%x\n",
          (unsigned) intid, (unsigned) result, (unsigned) readback,
          (unsigned long long) router, (unsigned) newIE);
@@ -2944,7 +3131,7 @@ static bool ufsCommand (UfsQueue *q, uint8_t lun, const uint8_t *cdb, unsigned b
 static bool
 ufsRecover (UfsQueue *q)
 {
-  if (!q || !q->hc) {
+  if (!q || !q->hc || !q->poolLock) {
     return false;
   }
   static volatile uint64_t lastRecoverTicks;
@@ -2954,6 +3141,22 @@ ufsRecover (UfsQueue *q)
   }
   lastRecoverTicks = recoverNow;
   gUfsRecoverAttempts = gUfsRecoverAttempts + 1;
+  /* A failed slot has already been returned. Wait for every other slot to
+   * drain before the controller-wide reset: clearing UTRLDBR while another
+   * command owns it would silently discard that command and its DMA. */
+  uint64_t idleDeadline = 0;
+  clock_interval_to_deadline (6000, kMillisecondScale, &idleDeadline);
+  IOLockLock (q->poolLock);
+  while (q->busyMask) {
+    if (IOLockSleepDeadline (q->poolLock, (event_t) (uintptr_t) &q->busyMask,
+                             idleDeadline, THREAD_UNINT) != THREAD_AWAKENED) {
+      IOLockUnlock (q->poolLock);
+      IOLog ("NATIVE_UFS_RECOVER: drain timeout busy=%x outstanding=%x\n",
+             (unsigned) q->busyMask, (unsigned) gH889OutstandingMask);
+      return false;
+    }
+  }
+  IOLockUnlock (q->poolLock);
   const uint32_t beforeIs = read32 (q->hc, UFS_REG_IS);
   const uint32_t beforeDb = read32 (q->hc, UFS_REG_UTRLDBR);
   uint32_t hcs = 0;
@@ -3002,7 +3205,13 @@ ufsRecover (UfsQueue *q)
   }
   q->poisoned = !ready;
   gUfsInFlight = 0;
+  __atomic_store_n (&gH889OutstandingMask, 0, __ATOMIC_RELEASE);
   if (ready) {
+    if (gH888InterruptEnabled) {
+      write32 (q->hc, UFS_REG_IE,
+               read32 (q->hc, UFS_REG_IE) | UFS_IS_UTRCS);
+      gH888IrqIE = read32 (q->hc, UFS_REG_IE);
+    }
     gUfsRecovered = gUfsRecovered + 1;
   }
   IOLog ("NATIVE_UFS_RECOVER: is=%x db=%x hcs=%x ready=%u\n",
@@ -3064,9 +3273,10 @@ readCommandAllowed (unsigned opcode, unsigned direction, unsigned bytes)
 }
 
 static bool
-waitForCompletion (uint8_t *list, uint32_t *ocs, unsigned *loops,
+waitForCompletion (UfsSlot *slot, uint32_t *ocs, unsigned *loops,
                    uint64_t timeoutTicks, uint64_t irqSeen)
 {
+  uint8_t *list = slot->list;
   const uint64_t start = mach_absolute_time ();
   unsigned loop = 0;
   unsigned spinPolls = 0;
@@ -3104,7 +3314,9 @@ waitForCompletion (uint8_t *list, uint32_t *ocs, unsigned *loops,
        * Bring-up, panic and non-preemptible contexts skip it immediately.
        */
       const bool canBlock = preemption_enabled ();
-      if (gH888SpinEnabled && gH888SpinTicks && !gNopActive) {
+      const bool spinAllowedByMode = gH888RequestedMode == 1 ||
+          (gH888RequestedMode == 2 && gH888InterruptEnabled);
+      if (gH888SpinEnabled && spinAllowedByMode && gH888SpinTicks && !gNopActive) {
         if (!canBlock) {
           h886_atomic_add (&gH888UnsafeNoSpinWaits, 1);
         } else {
@@ -3147,12 +3359,15 @@ waitForCompletion (uint8_t *list, uint32_t *ocs, unsigned *loops,
 
     if (gH888RequestedMode == 2 && gH888InterruptEnabled && !gNopActive &&
         preemption_enabled ()) {
-      const uint64_t before = __atomic_load_n (&gH888IrqGeneration, __ATOMIC_ACQUIRE);
-      assert_wait_timeout ((event_t) (uintptr_t) &gH888IrqWaitChannel,
+      const uint64_t before = __atomic_load_n (
+          &gH889SlotWake[slot->index].generation, __ATOMIC_ACQUIRE);
+      assert_wait_timeout ((event_t) (uintptr_t)
+                              &gH889SlotWake[slot->index].generation,
                           THREAD_UNINT, 1000, NSEC_PER_USEC);
       cacheInvalidate (list, 64);
       *ocs = read32 (reinterpret_cast<uintptr_t> (list), 8) & 0xff;
-      const uint64_t after = __atomic_load_n (&gH888IrqGeneration, __ATOMIC_ACQUIRE);
+      const uint64_t after = __atomic_load_n (
+          &gH889SlotWake[slot->index].generation, __ATOMIC_ACQUIRE);
       if (*ocs != 0x0f || after != before || after != irqSeen) {
         clear_wait (current_thread (), THREAD_AWAKENED);
         if (after != before) {
@@ -3164,9 +3379,11 @@ waitForCompletion (uint8_t *list, uint32_t *ocs, unsigned *loops,
       h886_atomic_add (&gH888IrqSleeps, 1);
       thread_block (THREAD_CONTINUE_NULL);
       const uint64_t woke = mach_absolute_time ();
-      if (__atomic_load_n (&gH888IrqGeneration, __ATOMIC_ACQUIRE) != before) {
+      if (__atomic_load_n (&gH889SlotWake[slot->index].generation,
+                           __ATOMIC_ACQUIRE) != before) {
         h886_atomic_add (&gH888IrqWakes, 1);
-        const uint64_t done = __atomic_load_n (&gH888IrqObservedTicks, __ATOMIC_ACQUIRE);
+        const uint64_t done = __atomic_load_n (
+            &gH889SlotWake[slot->index].observedTicks, __ATOMIC_ACQUIRE);
         if (done) {
           const uint64_t late = woke > done ? woke - done : 0;
           h886_atomic_add (&gH888IrqWakeTicks, late);
@@ -3326,6 +3543,73 @@ lockWithTimeout (IOLock *lock, const char *who, uint64_t timeoutTicks, bool trac
     markLockOwner (lock, who);
   }
   return true;
+}
+
+/* H889: the queue lock protects only free-bit bookkeeping.  A waiter never
+ * holds it while the controller is active, so separate storage users can have
+ * separate UTRD/UCD/data slots in flight.  The deadline preserves the old
+ * bounded data-path behavior instead of making a full pool an unbounded stop. */
+static UfsSlot *
+ufsTakeSlot (UfsQueue *q, const char *who)
+{
+  if (!q || !q->poolLock || !q->slotCount || q->poisoned) {
+    return nullptr;
+  }
+  IOLockLock (q->poolLock);
+  if (!q->freeMask) {
+    const uint64_t waitStart = mach_absolute_time ();
+    uint64_t deadline = 0;
+    clock_interval_to_deadline (6000, kMillisecondScale, &deadline);
+    h886_atomic_add (&gH889SlotWaits, 1);
+    while (!q->freeMask && !q->poisoned) {
+      const wait_result_t result = IOLockSleepDeadline (
+          q->poolLock, (event_t) (uintptr_t) &q->freeMask, deadline,
+          THREAD_UNINT);
+      if (result != THREAD_AWAKENED) {
+        break;
+      }
+    }
+    const uint64_t waited = mach_absolute_time () - waitStart;
+    h886_atomic_add (&gH889SlotWaitTicks, waited);
+    if (!q->freeMask || q->poisoned) {
+      IOLockUnlock (q->poolLock);
+      IOLog ("NATIVE_H889_SLOT: %s wait-timeout active=%x poison=%u wait_ms=%llu\n",
+             who, (unsigned) (~q->freeMask & ((1U << q->slotCount) - 1U)),
+             q->poisoned ? 1U : 0U,
+             (unsigned long long) (waited / 19200ULL));
+      return nullptr;
+    }
+  }
+  const unsigned index = static_cast<unsigned> (__builtin_ctz (q->freeMask));
+  const uint32_t bit = 1U << index;
+  q->freeMask &= ~bit;
+  q->busyMask |= bit;
+  const uint32_t busy = static_cast<uint32_t> (__builtin_popcount (q->busyMask));
+  uint32_t peak = __atomic_load_n (&gH889SlotsPeak, __ATOMIC_RELAXED);
+  while (busy > peak && !__atomic_compare_exchange_n (
+      &gH889SlotsPeak, &peak, busy, false, __ATOMIC_RELAXED,
+      __ATOMIC_RELAXED)) { }
+  __atomic_store_n (&gH889SlotsBusy, busy, __ATOMIC_RELAXED);
+  IOLockUnlock (q->poolLock);
+  return &q->slots[index];
+}
+
+static void
+ufsGiveSlot (UfsQueue *q, UfsSlot *slot)
+{
+  if (!q || !slot || !q->poolLock || slot->index >= q->slotCount) {
+    return;
+  }
+  IOLockLock (q->poolLock);
+  const uint32_t indexBit = 1U << slot->index;
+  q->busyMask &= ~indexBit;
+  q->freeMask |= indexBit;
+  __atomic_store_n (&gH889SlotsBusy,
+                    static_cast<uint32_t> (__builtin_popcount (q->busyMask)),
+                    __ATOMIC_RELAXED);
+  IOLockWakeup (q->poolLock, (event_t) (uintptr_t) &q->freeMask, true);
+  IOLockWakeup (q->poolLock, (event_t) (uintptr_t) &q->busyMask, true);
+  IOLockUnlock (q->poolLock);
 }
 
 static bool
@@ -3535,14 +3819,14 @@ native_verified_block_volume_device (const char *uuid, dev_t *device,
 }
 
 static bool
-ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
+ufsSubmit (UfsQueue *q, UfsSlot *slot, unsigned direction, unsigned bytes,
            uint64_t timeoutTicks = UFS_TIMEOUT_TICKS)
 {
-  if (!q || q->poisoned || bytes > q->dataCapacity ||
+  if (!q || !slot || q->poisoned || bytes > slot->dataCapacity ||
       (read32 (q->hc, UFS_REG_IS) & UFS_FATAL_STATUS)) {
     return false;
   }
-  uint8_t *ucd = q->ucd;
+  uint8_t *ucd = slot->ucd;
   if (ucd[0] == 1) {
     if (!readCommandAllowed (ucd[16], direction, bytes)) {
       return false;
@@ -3550,21 +3834,21 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
   } else if (ucd[0] != 0 || bytes || direction) {
     return false;
   }
-  uint32_t *utrd = reinterpret_cast<uint32_t *> (q->list);
+  uint32_t *utrd = reinterpret_cast<uint32_t *> (slot->list);
   zero32 (utrd, 32);
   // Vendor ufshci.h/ufshcd.c: SCSI is CT=0, NOP OUT is UTP_CMD_TYPE_DEV_MANAGE
   // (CT=2); both carry UTP_REQ_DESC_INT_CMD.  0x10000000 is native UFS CT=1 and
   // leaves this controller's UTP engine stuck.
   utrd[0] = (ucd[0] == 0) ? 0x21000000U : (0x01000000U | (direction << 25));
   utrd[2] = 0x0fU;
-  utrd[4] = static_cast<uint32_t> (q->ucdPhys);
-  utrd[5] = static_cast<uint32_t> (q->ucdPhys >> 32);
+  utrd[4] = static_cast<uint32_t> (slot->ucdPhys);
+  utrd[5] = static_cast<uint32_t> (slot->ucdPhys >> 32);
   utrd[6] = (512U >> 2) | ((UFS_RSP_OFFSET >> 2) << 16);
   utrd[7] = (bytes ? 1U : 0U) | ((UFS_PRDT_OFFSET >> 2) << 16);
   if (bytes) {
     uint32_t *prd = reinterpret_cast<uint32_t *> (ucd + UFS_PRDT_OFFSET);
-    prd[0] = static_cast<uint32_t> (q->dataPhys);
-    prd[1] = static_cast<uint32_t> (q->dataPhys >> 32);
+    prd[0] = static_cast<uint32_t> (slot->dataPhys);
+    prd[1] = static_cast<uint32_t> (slot->dataPhys >> 32);
     prd[2] = 0;
     prd[3] = bytes - 1;
   }
@@ -3577,7 +3861,7 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
      * naturally 2 mod 4 in memory. Keep observation as four volatile byte
      * loads; the compiler merged these into one unaligned 32-bit load in
      * H468, which faulted here after the GPT read. */
-    const volatile uint8_t *lbaBytes = q->ucd;
+    const volatile uint8_t *lbaBytes = slot->ucd;
     gUfsFrozenLba =
         (static_cast<uint64_t> (lbaBytes[18]) << 24) |
         (static_cast<uint64_t> (lbaBytes[19]) << 16) |
@@ -3592,8 +3876,8 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
            read32 (q->hc, UFS_REG_IS), read32 (q->hc, UFS_REG_HCS),
            read32 (q->hc, UFS_REG_UTRLDBR));
   }
-  cacheClean (q->list, 4096);
-  cacheClean (q->ucd, UFS_FW_UCD_SIZE);
+  cacheClean (slot->list, 64);
+  cacheClean (slot->ucd, UFS_FW_UCD_SIZE);
   if (gNopActive) {
     IOLog ("NATIVE_UFS_NOP: submit after cacheClean is=%x hcs=%x db=%x\n",
            read32 (q->hc, UFS_REG_IS), read32 (q->hc, UFS_REG_HCS),
@@ -3606,7 +3890,7 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
   // queue: wait 10 ms for it, then poison and let the caller's recovery reset the controller.
   {
     uint64_t dbStart = mach_absolute_time ();
-    while (read32 (q->hc, UFS_REG_UTRLDBR) & 1U) {
+    while (read32 (q->hc, UFS_REG_UTRLDBR) & slot->doorbellBit) {
       if (mach_absolute_time () - dbStart > 192000ULL) {         /* 10 ms */
         gUfsDbTimeouts = gUfsDbTimeouts + 1;
         IOLog ("NATIVE_UFS_DBTO: db=%x is=%x hcs=%x hce=%x\n",
@@ -3620,9 +3904,11 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
       __asm__ volatile ("yield" ::: "memory");
     }
   }
-  write32 (q->hc, UFS_REG_IS, 0xffffffffU);
-  const uint64_t irqSeen = __atomic_load_n (&gH888IrqGeneration, __ATOMIC_ACQUIRE);
-  write32 (q->hc, UFS_REG_UTRLDBR, 1);
+  write32 (q->hc, UFS_REG_IS, UFS_IS_UTRCS);
+  const uint64_t irqSeen = __atomic_load_n (
+      &gH889SlotWake[slot->index].generation, __ATOMIC_ACQUIRE);
+  __atomic_fetch_or (&gH889OutstandingMask, slot->doorbellBit, __ATOMIC_RELEASE);
+  write32 (q->hc, UFS_REG_UTRLDBR, slot->doorbellBit);
   if (gNopActive) {
     IOLog ("NATIVE_UFS_NOP: submit after doorbell is=%x hcs=%x db=%x\n",
            read32 (q->hc, UFS_REG_IS), read32 (q->hc, UFS_REG_HCS),
@@ -3637,7 +3923,7 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
            (unsigned long long) timeoutTicks);
   }
   const bool completionOk =
-      waitForCompletion (q->list, &ocs, &loops, timeoutTicks, irqSeen);
+      waitForCompletion (slot, &ocs, &loops, timeoutTicks, irqSeen);
   const uint64_t waitTicks = mach_absolute_time () - commandStart;
   h886_count_completion (loops, waitTicks, completionOk && ocs == 0);
   if (!completionOk) {
@@ -3652,13 +3938,15 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
            utrd[0], ocs, loops,
            read32 (q->hc, UFS_REG_UTRLDBR), read32 (q->hc, UFS_REG_IS),
            read32 (q->hc, UFS_REG_HCS), read32 (q->hc, UFS_REG_HCE),
-           q->ucd[0], q->ucd[16], q->ucd[17], q->ucd[18], q->ucd[19],
-           q->ucd[20], q->ucd[21],
+            slot->ucd[0], slot->ucd[16], slot->ucd[17], slot->ucd[18], slot->ucd[19],
+            slot->ucd[20], slot->ucd[21],
            (unsigned long long) (gUfsLastTicks / 19200ULL));
     return false;
   }
-  cacheInvalidate (q->list, 4096);
-  cacheInvalidate (q->ucd, UFS_FW_UCD_SIZE);
+  __atomic_fetch_and (&gH889OutstandingMask, ~slot->doorbellBit,
+                      __ATOMIC_RELEASE);
+  cacheInvalidate (slot->list, 64);
+  cacheInvalidate (slot->ucd, UFS_FW_UCD_SIZE);
   if (ocs) {
     gUfsInFlight = 0;
     gUfsOcsErrorCount = gUfsOcsErrorCount + 1;
@@ -3701,27 +3989,33 @@ ufsSubmit (UfsQueue *q, unsigned direction, unsigned bytes,
 }
 
 static bool
-ufsCommand (UfsQueue *q, uint8_t lun, const uint8_t *cdb, unsigned bytes, void *dst)
+ufsCommandOnSlot (UfsQueue *q, UfsSlot *slot, uint8_t lun, const uint8_t *cdb,
+                  unsigned bytes, void *dst)
 {
-  if (!q || !readCommandAllowed (cdb[0], bytes ? 2 : 0, bytes) || q->poisoned ||
-      bytes > q->dataCapacity) {
+  if (!q || !slot || !cdb || !readCommandAllowed (cdb[0], bytes ? 2 : 0, bytes) ||
+      q->poisoned || bytes > slot->dataCapacity) {
     return false;
   }
-  zero32 (q->ucd, UFS_FW_UCD_SIZE);
-  uint8_t *req = q->ucd;
+  zero32 (slot->ucd, UFS_FW_UCD_SIZE);
+  uint8_t *req = slot->ucd;
   req[0] = 1;
   req[1] = bytes ? 0x40 : 0;
   req[2] = lun;
-  req[3] = 1;
+  req[3] = static_cast<uint8_t> (slot->tag);
   putBe32 (req + 12, bytes);
   memcpy (req + 16, cdb, 16);
-  cacheInvalidate (q->data, bytes);
-  if (!ufsSubmit (q, bytes ? 2 : 0, bytes)) {
+  if (bytes) {
+    cacheInvalidate (slot->data, bytes);
+  }
+  if (!ufsSubmit (q, slot, bytes ? 2 : 0, bytes)) {
     return false;
   }
-  cacheInvalidate (q->data, bytes);
+  if (bytes) {
+    cacheInvalidate (slot->data, bytes);
+  }
   const uint8_t *response = req + UFS_RSP_OFFSET;
-  if (response[0] != 0x21 || response[2] != lun || response[3] != 1 ||
+  if (response[0] != 0x21 || response[2] != lun ||
+      response[3] != static_cast<uint8_t> (slot->tag) ||
       response[4] || response[6] || response[7] || response[10] ||
       response[11] || getBe32 (response + 12)) {
     IOLog ("NATIVE_UFS_GPT: bad response type=%x lun=%x tag=%x flags=%x r6=%x status=%x r10=%x r11=%x residual=%x\n",
@@ -3729,8 +4023,8 @@ ufsCommand (UfsQueue *q, uint8_t lun, const uint8_t *cdb, unsigned bytes, void *
            response[7], response[10], response[11], getBe32 (response + 12));
     return false;
   }
-  if (bytes && dst && dst != q->data) {
-    memcpy (dst, q->data, bytes);
+  if (bytes && dst && dst != slot->data) {
+    memcpy (dst, slot->data, bytes);
   }
   if (cdb[0] == 0x28) {
     h886_atomic_add (&gH886ReadCommands, 1);
@@ -3740,43 +4034,110 @@ ufsCommand (UfsQueue *q, uint8_t lun, const uint8_t *cdb, unsigned bytes, void *
 }
 
 static bool
+ufsCommand (UfsQueue *q, uint8_t lun, const uint8_t *cdb, unsigned bytes, void *dst)
+{
+  UfsSlot *slot = ufsTakeSlot (q, "command");
+  if (!slot) {
+    return false;
+  }
+  const bool ok = ufsCommandOnSlot (q, slot, lun, cdb, bytes, dst);
+  ufsGiveSlot (q, slot);
+  return ok;
+}
+
+static bool
+ufsCommandRetryDescriptor (UfsQueue *q, uint8_t lun, const uint8_t *cdb,
+                           unsigned bytes, IOMemoryDescriptor *dst,
+                           IOByteCount offset, const char *who)
+{
+  if (!dst) {
+    return false;
+  }
+  for (unsigned attempt = 0; attempt < 16; ++attempt) {
+    UfsSlot *slot = ufsTakeSlot (q, who);
+    if (!slot) {
+      if (!q || !q->poisoned) {
+        return false;
+      }
+    } else {
+      const bool commandOk = ufsCommandOnSlot (q, slot, lun, cdb, bytes, nullptr);
+      const bool copyOk = commandOk && dst->writeBytes (
+          offset, slot->data, static_cast<IOByteCount> (bytes)) ==
+          static_cast<IOByteCount> (bytes);
+      ufsGiveSlot (q, slot);
+      if (commandOk && copyOk) {
+        if (attempt) {
+          IOLog ("NATIVE_UFS_RETRY: %s ok attempt=%u\n", who, attempt);
+        }
+        return true;
+      }
+    }
+    if (q->poisoned) {
+      IOLog ("NATIVE_UFS_RETRY: %s poisoned at attempt=%u, recovering\n",
+             who, attempt);
+      if (!ufsRecover (q)) {
+        IOLog ("NATIVE_UFS_RETRY: %s abandon while device absent attempt=%u\n",
+               who, attempt);
+        return false;
+      }
+      continue;
+    }
+    IOSleep (2);
+  }
+  IOLog ("NATIVE_UFS_RETRY: %s gave up bytes=%u\n", who, bytes);
+  return false;
+}
+
+static bool
 ufsWriteCommand (UfsQueue *q, uint8_t lun, const uint8_t *cdb, unsigned bytes,
                  const void *src)
 {
-  if (!q || q->poisoned || !src || !bytes || bytes > q->dataCapacity ||
-      (bytes & 3)) {
+  if (!q || q->poisoned || !cdb || !src || !bytes || (bytes & 3)) {
     // H360: a failed write is never retried or replayed; only reads may be resent.
     gUfsWriteFailed = gUfsWriteFailed + 1;
     return false;
   }
-  if (src != q->data) {
-    memcpy (q->data, src, bytes);
+  UfsSlot *slot = ufsTakeSlot (q, "write");
+  if (!slot || bytes > slot->dataCapacity) {
+    if (slot) {
+      ufsGiveSlot (q, slot);
+    }
+    gUfsWriteFailed = gUfsWriteFailed + 1;
+    return false;
   }
-  zero32 (q->ucd, UFS_FW_UCD_SIZE);
-  uint8_t *req = q->ucd;
+  if (src != slot->data) {
+    memcpy (slot->data, src, bytes);
+  }
+  zero32 (slot->ucd, UFS_FW_UCD_SIZE);
+  uint8_t *req = slot->ucd;
   req[0] = 1;
   req[1] = 0x20;
   req[2] = lun;
-  req[3] = 1;
+  req[3] = static_cast<uint8_t> (slot->tag);
   putBe32 (req + 12, bytes);
   memcpy (req + 16, cdb, 16);
-  cacheClean (q->data, bytes);
-  if (!ufsSubmit (q, 1, bytes)) {
+  cacheClean (slot->data, bytes);
+  if (!ufsSubmit (q, slot, 1, bytes)) {
+    ufsGiveSlot (q, slot);
     return false;
   }
   const uint8_t *response = req + UFS_RSP_OFFSET;
-  if (response[0] != 0x21 || response[2] != lun || response[3] != 1 ||
-      response[4] || response[6] || response[7] || response[10] ||
-      response[11] || getBe32 (response + 12)) {
+  const bool ok = response[0] == 0x21 && response[2] == lun &&
+      response[3] == static_cast<uint8_t> (slot->tag) &&
+      !response[4] && !response[6] && !response[7] && !response[10] &&
+      !response[11] && !getBe32 (response + 12);
+  if (!ok) {
     IOLog ("NATIVE_UFS_LOG: bad write response type=%x lun=%x tag=%x flags=%x r6=%x status=%x residual=%x\n",
            response[0], response[2], response[3], response[4], response[6],
            response[7], getBe32 (response + 12));
+    ufsGiveSlot (q, slot);
     return false;
   }
   if (cdb[0] == 0x2a) {
     h886_atomic_add (&gH886WriteCommands, 1);
     h886_atomic_add (&gH886WriteBytes, bytes);
   }
+  ufsGiveSlot (q, slot);
   return true;
 }
 
@@ -3786,22 +4147,27 @@ ufsSync (UfsQueue *q)
   if (!q || q->poisoned) {
     return false;
   }
-  zero32 (q->ucd, UFS_FW_UCD_SIZE);
-  uint8_t *req = q->ucd;
+  UfsSlot *slot = ufsTakeSlot (q, "sync");
+  if (!slot) {
+    return false;
+  }
+  zero32 (slot->ucd, UFS_FW_UCD_SIZE);
+  uint8_t *req = slot->ucd;
   req[0] = 1;
   req[1] = 0;
   req[2] = 0;
-  req[3] = 1;
+  req[3] = static_cast<uint8_t> (slot->tag);
   req[16] = 0x35;
-  if (!ufsSubmit (q, 0, 0)) {
+  if (!ufsSubmit (q, slot, 0, 0)) {
+    ufsGiveSlot (q, slot);
     return false;
   }
   const uint8_t *response = req + UFS_RSP_OFFSET;
-  if (response[0] != 0x21 || response[3] != 1 || response[4] ||
-      response[6] || response[7] || response[10] || response[11]) {
-    return false;
-  }
-  return true;
+  const bool ok = response[0] == 0x21 &&
+      response[3] == static_cast<uint8_t> (slot->tag) && !response[4] &&
+      !response[6] && !response[7] && !response[10] && !response[11];
+  ufsGiveSlot (q, slot);
+  return ok;
 }
 
 static bool
@@ -3818,19 +4184,27 @@ ufsNop (UfsQueue *q)
   if (q->poisoned || doorbell) {
     return false;
   }
-  zero32 (q->ucd, UFS_FW_UCD_SIZE);
-  q->ucd[3] = 1;
+  UfsSlot *slot = ufsTakeSlot (q, "nop");
+  if (!slot) {
+    return false;
+  }
+  zero32 (slot->ucd, UFS_FW_UCD_SIZE);
+  slot->ucd[3] = static_cast<uint8_t> (slot->tag);
   gNopActive = true;
   IOLog ("NATIVE_UFS_NOP: before submit\n");
-  bool submitted = ufsSubmit (q, 0, 0, UFS_TIMEOUT_TICKS);
+  bool submitted = ufsSubmit (q, slot, 0, 0, UFS_TIMEOUT_TICKS);
   gNopActive = false;
   IOLog ("NATIVE_UFS_NOP: after submit ok=%u poisoned=%u\n",
          submitted ? 1 : 0, q->poisoned ? 1 : 0);
   if (!submitted) {
+    ufsGiveSlot (q, slot);
     return false;
   }
-  const uint8_t *response = q->ucd + UFS_RSP_OFFSET;
-  return response[0] == 0x20 && response[3] == 1;
+  const uint8_t *response = slot->ucd + UFS_RSP_OFFSET;
+  const bool ok = response[0] == 0x20 &&
+      response[3] == static_cast<uint8_t> (slot->tag);
+  ufsGiveSlot (q, slot);
+  return ok;
 }
 
 // H138: is the Legacy framebuffer service visible to IOKit matching at all?
@@ -3918,24 +4292,18 @@ NativeUfsProbe::readBlocks (uint8_t unit, uint64_t block, uint64_t count,
       !blockSize || block > 0xffffffffULL) {
     return false;
   }
+  h889_note_upper_read (block, count, count * blockSize);
   uint64_t total = 0;
   bool ok = true;
   while (count) {
-    unsigned chunk = static_cast<unsigned> (fQueue.dataCapacity / blockSize);
+    unsigned chunk = static_cast<unsigned> (
+        fQueue.slots[0].dataCapacity / blockSize);
     if (chunk == 0) {
       ok = false;
       break;
     }
     if (count < chunk) {
       chunk = static_cast<unsigned> (count);
-    }
-    // H128: one command per lock.  The old code held fLock across the whole
-    // request, so a 1 MiB read blocked every other UFS user for eight chunks.
-    if (!lockWithTimeout (fLock, "readBlocks", UFS_DATA_LOCK_TICKS, true)) {
-      IOLog ("NATIVE_UFS_LOCK: readBlocks blocked block=%llx count=%llu\n",
-             block, count);
-      ok = false;
-      break;
     }
     uint8_t cdb[16] = { 0 };
     cdb[0] = 0x28;
@@ -3945,13 +4313,9 @@ NativeUfsProbe::readBlocks (uint8_t unit, uint64_t block, uint64_t count,
     unsigned bytes = chunk * blockSize;
     gUfsLastLba = block;
     gUfsLastBytes = bytes;
-    bool commandOk = ufsCommandRetry (&fQueue, unit, cdb, bytes, nullptr, "readBlocks");
-    bool copyOk = commandOk &&
-        dst->writeBytes (static_cast<IOByteCount> (total), fQueue.data,
-                         static_cast<IOByteCount> (bytes)) ==
-        static_cast<IOByteCount> (bytes);
-    IOLockUnlock (fLock);
-    if (!commandOk || !copyOk) {
+    if (!ufsCommandRetryDescriptor (&fQueue, unit, cdb, bytes, dst,
+                                    static_cast<IOByteCount> (total),
+                                    "readBlocks")) {
       ok = false;
       break;
     }
@@ -3973,14 +4337,16 @@ NativeUfsProbe::readWindowBulk (uint64_t lba, uint32_t blocks, void *out)
       lba > 0xffffffffULL - (blocks - 1)) {
     return false;
   }
+  h889_note_upper_read (lba, blocks, uint64_t (blocks) * 4096ULL);
   // H172: one READ(10) may not exceed the queue's DMA capacity.  H171 can
   // hand us a smaller low-memory buffer, and the fixed 128 KB command then
   // failed instantly (ufsCommand rejects bytes > dataCapacity), which is why
   // every window read returned ok=0 and mountroot never saw APFS.  Split the
-  // request into capacity-sized commands, one lock per command (H128).
+  // request into capacity-sized commands. H889 lets those commands run on
+  // independent slots instead of serialising every caller on fLock.
   const uint32_t chunkBlocks =
-      (fQueue.dataCapacity / 4096U) < (UFS_DATA_MAX / 4096U) ?
-      (fQueue.dataCapacity / 4096U) : (UFS_DATA_MAX / 4096U);
+      (fQueue.slots[0].dataCapacity / 4096U) < (UFS_DATA_MAX / 4096U) ?
+      (fQueue.slots[0].dataCapacity / 4096U) : (UFS_DATA_MAX / 4096U);
   if (!chunkBlocks) {
     return false;
   }
@@ -3992,14 +4358,7 @@ NativeUfsProbe::readWindowBulk (uint64_t lba, uint32_t blocks, void *out)
   unsigned calls = 0;
   while (remaining) {
     uint32_t chunk = remaining < chunkBlocks ? remaining : chunkBlocks;
-    uint64_t lockStart = mach_absolute_time ();
-    if (!lockWithTimeout (fLock, "readWindowBulk", UFS_DATA_LOCK_TICKS, true)) {
-      IOLog ("NATIVE_UFS_LOCK: readWindowBulk blocked lba=%llx blocks=%u wait=%llu\n",
-             at, chunk, (unsigned long long) (mach_absolute_time () - lockStart));
-      allOk = false;
-      break;
-    }
-    uint64_t lockTicks = mach_absolute_time () - lockStart;
+    const uint64_t lockTicks = 0;
     uint8_t cdb[16] = { 0x28 };
     putBe32 (cdb + 2, static_cast<uint32_t> (at));
     cdb[7] = static_cast<uint8_t> (chunk >> 8);
@@ -4010,7 +4369,6 @@ NativeUfsProbe::readWindowBulk (uint64_t lba, uint32_t blocks, void *out)
     uint64_t commandStart = mach_absolute_time ();
     bool ok = ufsCommandRetry (&fQueue, 0, cdb, bytes, dst, "readWindow");
     uint64_t commandTicks = mach_absolute_time () - commandStart;
-    IOLockUnlock (fLock);
     if (!calls) {
       firstLock = lockTicks;
       firstCommand = commandTicks;
@@ -4059,7 +4417,7 @@ NativeUfsProbe::writeWindowBulk (uint64_t lba, uint32_t blocks, const void *src)
       lba > 0xffffffffULL - (blocks - 1)) {
     return false;
   }
-  const uint32_t chunkBlocks = fQueue.dataCapacity / 4096U;
+  const uint32_t chunkBlocks = fQueue.slots[0].dataCapacity / 4096U;
   if (!chunkBlocks) {
     return false;
   }
@@ -4068,9 +4426,6 @@ NativeUfsProbe::writeWindowBulk (uint64_t lba, uint32_t blocks, const void *src)
   uint32_t left = blocks;
   while (left) {
     const uint32_t chunk = left < chunkBlocks ? left : chunkBlocks;
-    if (!lockWithTimeout (fLock, "writeWindowBulk", UFS_DATA_LOCK_TICKS, false)) {
-      return false;
-    }
     uint8_t cdb[16] = { 0x2a };
     cdb[1] = 0x08;  // FUA: the overlay reports success only after durable media commit.
     putBe32 (cdb + 2, static_cast<uint32_t> (at));
@@ -4080,7 +4435,6 @@ NativeUfsProbe::writeWindowBulk (uint64_t lba, uint32_t blocks, const void *src)
     gUfsLastLba = at;
     gUfsLastBytes = bytes;
     const bool ok = ufsWriteCommand (&fQueue, 0, cdb, bytes, bytesIn);
-    IOLockUnlock (fLock);
     if (!ok) {
       IOLog ("NATIVE_DATA_WRITE_FAIL: lba=%llx blocks=%u left=%u\n",
              (unsigned long long) at, chunk, left);
@@ -4096,13 +4450,10 @@ NativeUfsProbe::writeWindowBulk (uint64_t lba, uint32_t blocks, const void *src)
 bool
 NativeUfsProbe::syncWindow (void)
 {
-  if (!fReady || !fLock ||
-      !lockWithTimeout (fLock, "syncWindow", UFS_DATA_LOCK_TICKS, false)) {
+  if (!fReady || !fLock) {
     return false;
   }
-  const bool ok = ufsSync (&fQueue);
-  IOLockUnlock (fLock);
-  return ok;
+  return ufsSync (&fQueue);
 }
 
 // H635: logWrite() has six sites that all returned the same false, so a silent ring could not be
@@ -4172,16 +4523,7 @@ NativeUfsProbe::logWrite (uint64_t rel, uint32_t blocks, const void *src,
     h103LogWriteFail (H103_LOGR_DMA_SHORT);
     return false;
   }
-  uint8_t *savedData = fQueue.data;
-  uint64_t savedPhys = fQueue.dataPhys;
-  uint32_t savedCapacity = fQueue.dataCapacity;
-  fQueue.data = fLogData;
-  fQueue.dataPhys = fLogDataPhys;
-  fQueue.dataCapacity = fLogCapacity;
   bool ok = ufsWriteCommand (&fQueue, 0, cdb, bytes, fLogData);
-  fQueue.data = savedData;
-  fQueue.dataPhys = savedPhys;
-  fQueue.dataCapacity = savedCapacity;
   IOLockUnlock (fLock);
   if (!ok) {
     h103LogWriteFail (H103_LOGR_IO_FAILED);
@@ -4194,7 +4536,8 @@ NativeUfsProbe::logWrite (uint64_t rel, uint32_t blocks, const void *src,
 bool
 NativeUfsProbe::logMarker (const char *kind, bool)
 {
-  if (!fReady || !fLock || !fLogData || !fLogDma || !fLogDataPhys || !fLogCapacity || !fQueue.data) {
+  if (!fReady || !fLock || !fLogData || !fLogDma || !fLogDataPhys || !fLogCapacity ||
+      !fQueue.slots[0].data) {
     return false;
   }
   if (fLogBlocks <= 250) {
@@ -4256,16 +4599,7 @@ NativeUfsProbe::logMarker (const char *kind, bool)
   putBe32 (cdb + 2, static_cast<uint32_t> (fLogFirst + 250));
   cdb[7] = 0;
   cdb[8] = 1;
-  uint8_t *savedData = fQueue.data;
-  uint64_t savedPhys = fQueue.dataPhys;
-  uint32_t savedCapacity = fQueue.dataCapacity;
-  fQueue.data = fLogData;
-  fQueue.dataPhys = fLogDataPhys;
-  fQueue.dataCapacity = fLogCapacity;
   bool ok = ufsWriteCommand (&fQueue, 0, cdb, 4096, fLogData);
-  fQueue.data = savedData;
-  fQueue.dataPhys = savedPhys;
-  fQueue.dataCapacity = savedCapacity;
   IOLockUnlock (fLock);
   return ok;
 }
@@ -5220,7 +5554,24 @@ NativeUfsProbe::start (IOService *provider)
   }
   IOLog ("NATIVE_UFS_GPT: private queue installed ba=%llx\n", listPhys);
 
-  UfsQueue queue = { hc, list, ucd, data, ucdPhys, dataPhys, dataCapacity, false };
+  UfsQueue queue = {};
+  queue.hc = hc;
+  queue.poolLock = IOLockAlloc ();
+  if (!queue.poolLock) {
+    panic ("NATIVE_H889_SLOT: pool lock allocation failed");
+  }
+  queue.slotCount = 1;
+  queue.freeMask = 1;
+  queue.slots[0].list = list;
+  queue.slots[0].ucd = ucd;
+  queue.slots[0].data = data;
+  queue.slots[0].ucdPhys = ucdPhys;
+  queue.slots[0].dataPhys = dataPhys;
+  queue.slots[0].dataCapacity = dataCapacity;
+  queue.slots[0].index = 0;
+  queue.slots[0].entry = 0;
+  queue.slots[0].doorbellBit = 1;
+  queue.slots[0].tag = 0;
 
   IOLog ("NATIVE_UFS_NOP: settle spin before first command\n");
   spinTicks (192000);
@@ -5229,6 +5580,14 @@ NativeUfsProbe::start (IOService *provider)
     panic ("NATIVE_UFS_GPT: firmware-page NOP failed; see OCS/type log");
   }
   IOLog ("NATIVE_UFS_GPT: firmware-page NOP completed\n");
+  if (!h889ConfigureSlots (&queue, list, cap)) {
+    panic ("NATIVE_H889_SLOT: no independent low contiguous slot");
+  }
+  data = queue.slots[0].data;
+  dataPhys = queue.slots[0].dataPhys;
+  dataCapacity = queue.slots[0].dataCapacity;
+  IOLog ("NATIVE_H889_SLOT: active=%u cap0=%x phys0=%llx\n",
+         queue.slotCount, dataCapacity, (unsigned long long) dataPhys);
   uint32_t spiIntid = 0;
   OSData *spiIntidProperty = provider ?
       OSDynamicCast (OSData, provider->getProperty ("p8,spi-intid")) : nullptr;
@@ -5403,29 +5762,6 @@ NativeUfsProbe::start (IOService *provider)
   IOLog ("%s", text);
   IOLog ("NATIVE_UFS_ROOT: userdata_ios LBA %llx..%llx\n", rootFirst, rootLast);
 
-  IOOptionBits readOptions = static_cast<IOOptionBits> (kIODirectionInOut) |
-                             static_cast<IOOptionBits> (kIOMemoryPhysicallyContiguous) |
-                             static_cast<IOOptionBits> (kIOMemoryMapperNone);
-  uint32_t readCapacity = 0;
-  uint64_t readPhys = 0;
-  IOByteCount readContiguous = 0;
-  IOBufferMemoryDescriptor *readDma = allocLowContiguous (
-    readOptions, UFS_DATA_MAX, &readCapacity, &readPhys, &readContiguous);
-  if (!readDma) {
-    panic ("NATIVE_UFS_GPT: no low read DMA buffer (wanted %x)", UFS_DATA_MAX);
-  }
-  uint8_t *readData = static_cast<uint8_t *> (readDma->getBytesNoCopy ());
-  if (!readData) {
-    panic ("NATIVE_UFS_GPT: read DMA mapping missing phys=%llx",
-           (unsigned long long) readPhys);
-  }
-  IOLog ("NATIVE_UFS_GPT: read DMA cap=%x phys=%llx cont=%llx\n",
-         readCapacity, (unsigned long long) readPhys,
-         (unsigned long long) readContiguous);
-  queue.data = readData;
-  queue.dataPhys = readPhys;
-  queue.dataCapacity = readCapacity;
-  queue.poisoned = false;
   fQueue = queue;
 
   IOOptionBits logOptions = static_cast<IOOptionBits> (kIODirectionIn) |
@@ -5502,8 +5838,8 @@ NativeUfsProbe::start (IOService *provider)
       IOLog ("NATIVE_UFS_ROOT: userdata first-block READ10 failed\n");
     }
   }
-  IOLog ("NATIVE_UFS_GPT: read DMA phys=%llx size=%x; publishing LUN0\n",
-         readPhys, UFS_DATA_MAX);
+  IOLog ("NATIVE_H889_SLOT: read slots=%u capacity=%x; publishing LUN0\n",
+         fQueue.slotCount, fQueue.slots[0].dataCapacity);
 
   bool published = false;
   NativeUfsLun *child = new NativeUfsLun;

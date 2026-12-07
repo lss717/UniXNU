@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static gate for the H888 bounded-poll/interrupt completion wait."""
+"""Static gate for the H889 multi-slot bounded-poll/interrupt UFS path."""
 
 from pathlib import Path
 import sys
@@ -24,10 +24,20 @@ def main() -> int:
             "UTP transfer completion enable")
     require(text, "write32 (hc, UFS_REG_IS, UFS_IS_UTRCS)",
             "write-one-to-clear completion status")
-    require(text, "__atomic_add_fetch (&gH888IrqGeneration, 1, __ATOMIC_RELEASE)",
-            "completion generation publish")
-    require(text, "assert_wait_timeout ((event_t) (uintptr_t) &gH888IrqWaitChannel",
-            "bounded interrupt sleep")
+    require(text, "const uint32_t entries = (cap & 0x1fU) + 1U; /* UFSHCI CAP.NUTRS */",
+            "CAP.NUTRS-derived request entries")
+    require(text, "h889ConfigureSlots (&queue, list, cap)",
+            "per-slot transport setup")
+    require(text, "slot.entry = index * 2U; /* cached request list: one line per slot */",
+            "cache-line-isolated request entries")
+    require(text, "slot.ucd = base;", "independent UCD per slot")
+    require(text, "slot.data = base + 4096U;", "independent staged DMA per slot")
+    require(text, "__atomic_fetch_or (&gH889OutstandingMask, slot->doorbellBit",
+            "per-command outstanding publication")
+    require(text, "__atomic_add_fetch (&gH889SlotWake[slot].generation, 1, __ATOMIC_RELEASE)",
+            "per-slot completion generation publish")
+    require(text, "&gH889SlotWake[slot->index].generation",
+            "per-slot bounded interrupt sleep")
     require(text, "after != before || after != irqSeen",
             "check-to-sleep wake race recheck")
     require(text, "IOSleep (1);", "legacy fallback retained")
