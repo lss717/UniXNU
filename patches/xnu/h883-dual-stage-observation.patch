@@ -1,20 +1,11 @@
 diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
 --- a/osfmk/kern/task.c
 +++ b/osfmk/kern/task.c
-@@ -11836,6 +11836,6 @@
- 		}
- 		task_unlock(t);
+@@ -11837,2 +11837,2 @@
+ 	task_unlock(t);
 -		return native_h877_backboard_stage_found;
 +		return 0;
- 	}
- 	if (strcmp(comm, "SpringBoard") != 0) {
- 		return 0;
-@@ -11858,4 +11858,4 @@
- 		}
- 	}
+@@ -11859,2 +11859,2 @@
  	task_unlock(t);
 -	return native_h848_stage_found;
 +	return 0;
- }
- 
- void
