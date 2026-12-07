@@ -197,7 +197,6 @@ static volatile uint64_t gH888IrqCoalesced = 0;
 static volatile uint64_t gH888IrqWakeTicks = 0;
 static volatile uint64_t gH888IrqWakeMaxTicks = 0;
 static volatile uint64_t gH888IrqObservedTicks = 0;
-static char gH888IrqWaitChannel;
 /* H889: each command slot owns its wake channel and completion generation.
  * The old global channel woke every waiter on any UFS completion, which can
  * turn a many-slot queue into a thundering herd and loses per-tag ordering. */
