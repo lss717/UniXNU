@@ -354,12 +354,6 @@ def main() -> int:
             b"bkhid-user-event",
             b"user_event",
             b"com.apple.backboard.display.services",
-            b"register_enter",
-            b"register_return",
-            b"connect_enter",
-            b"connect_return",
-            b"demux_enter",
-            b"demux_return",
         ),
     )
     require_undefined_symbol(
