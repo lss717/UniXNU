@@ -3911,7 +3911,6 @@ ufsSubmit (UfsQueue *q, UfsSlot *slot, unsigned direction, unsigned bytes,
       __asm__ volatile ("yield" ::: "memory");
     }
   }
-  write32 (q->hc, UFS_REG_IS, UFS_IS_UTRCS);
   const uint64_t irqSeen = __atomic_load_n (
       &gH889SlotWake[slot->index].generation, __ATOMIC_ACQUIRE);
   __atomic_fetch_or (&gH889OutstandingMask, slot->doorbellBit, __ATOMIC_RELEASE);
