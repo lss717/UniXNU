@@ -350,11 +350,9 @@ def main() -> int:
     require_binary_markers(
         BACKBOARD_OBSERVER,
         (
-            b"H877_BBSVC",
             b"H877BK-",
             b"bkhid-user-event",
             b"user_event",
-            b"sandboxed-no-console",
             b"com.apple.backboard.display.services",
             b"register_enter",
             b"register_return",

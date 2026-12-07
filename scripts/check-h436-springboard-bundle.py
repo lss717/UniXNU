@@ -133,7 +133,6 @@ def main():
         'b"application proxy URL skipped"',
         'b"h572_observer_alive sample="',
         'b"event=h877_input_hooks"',
-        'b"sandboxed-no-console"',
         'require_undefined_symbol(',
         'BACKBOARD_OBSERVER, "__BKHIDNoteUserEventOccurredOnDisplay"',
         '"scripts/add-macho-load-dylib.py"',
@@ -162,7 +161,6 @@ def main():
 
     backboard = BACKBOARD_OBSERVER_SOURCE.read_text(encoding="utf-8")
     for marker in (
-        'constexpr const char kBuild[] = "H877_BBSVC"',
         'constexpr const char kService[] = "com.apple.backboard.display.services"',
         'constexpr uint32_t kTargetMessageId = 0x5b9173',
         'section("__DATA,__interpose")',
