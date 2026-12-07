@@ -442,6 +442,9 @@ static uint32_t gH103UsbPauseTransitions;
 #define H410_USB_PAUSE_MIN_COMPLETIONS 8U
 #define H410_USB_STATUS_LOG_TICKS (30ULL * 19200000ULL)
 class NativeUfsProbe;
+
+static void cacheClean (void *start, size_t length);
+static void cacheInvalidate (void *start, size_t length);
 static NativeUfsProbe *gH103Probe;
 static void h103SlotWriteThunk (void);
 static void h103HeaderWriteThunk (void);
@@ -2900,7 +2903,7 @@ h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
   if (gH888InterruptEnabled || gH888IrqAttachPermanentFailure) {
     return;
   }
-  ++gH888IrqAttachAttempts;
+  __atomic_add_fetch (&gH888IrqAttachAttempts, 1, __ATOMIC_RELAXED);
   if (gH888RequestedMode != 2 || intid < 32 || intid >= 1020 || !hc ||
       &armcpu_spi_attach == nullptr) {
     gH888IrqAttachPermanentFailure = 1;
@@ -3557,6 +3560,10 @@ ufsTakeSlot (UfsQueue *q, const char *who)
   }
   IOLockLock (q->poolLock);
   if (!q->freeMask) {
+    if (!preemption_enabled ()) {
+      IOLockUnlock (q->poolLock);
+      return nullptr;
+    }
     const uint64_t waitStart = mach_absolute_time ();
     uint64_t deadline = 0;
     clock_interval_to_deadline (6000, kMillisecondScale, &deadline);
@@ -3853,7 +3860,7 @@ ufsSubmit (UfsQueue *q, UfsSlot *slot, unsigned direction, unsigned bytes,
     prd[3] = bytes - 1;
   }
   gUfsCommands = gUfsCommands + 1;
-  gUfsInFlight = 1;
+  __atomic_add_fetch (&gUfsInFlight, 1, __ATOMIC_RELAXED);
   gUfsSubmitSeq = gUfsSubmitSeq + 1;
   gUfsFrozenLba = 0;
   if (ucd[0] == 1 && static_cast<unsigned> (ucd[16]) == 0x28) {
@@ -3897,7 +3904,7 @@ ufsSubmit (UfsQueue *q, UfsSlot *slot, unsigned direction, unsigned bytes,
                read32 (q->hc, UFS_REG_UTRLDBR), read32 (q->hc, UFS_REG_IS),
                read32 (q->hc, UFS_REG_HCS), read32 (q->hc, UFS_REG_HCE));
         q->poisoned = true;
-        gUfsInFlight = 0;
+        __atomic_fetch_sub (&gUfsInFlight, 1, __ATOMIC_RELAXED);
         gUfsDbTimeoutCount = gUfsDbTimeoutCount + 1;
         return false;
       }
@@ -3928,7 +3935,7 @@ ufsSubmit (UfsQueue *q, UfsSlot *slot, unsigned direction, unsigned bytes,
   h886_count_completion (loops, waitTicks, completionOk && ocs == 0);
   if (!completionOk) {
     q->poisoned = true;
-    gUfsInFlight = 0;
+    __atomic_fetch_sub (&gUfsInFlight, 1, __ATOMIC_RELAXED);
     gUfsTimeoutCount = gUfsTimeoutCount + 1;
     gUfsLastLoops = loops;
     gUfsLastTicks = waitTicks;
@@ -3948,14 +3955,14 @@ ufsSubmit (UfsQueue *q, UfsSlot *slot, unsigned direction, unsigned bytes,
   cacheInvalidate (slot->list, 64);
   cacheInvalidate (slot->ucd, UFS_FW_UCD_SIZE);
   if (ocs) {
-    gUfsInFlight = 0;
+    __atomic_fetch_sub (&gUfsInFlight, 1, __ATOMIC_RELAXED);
     gUfsOcsErrorCount = gUfsOcsErrorCount + 1;
     gUfsLastLoops = loops;
     gUfsLastTicks = waitTicks;
     IOLog ("NATIVE_UFS_GPT: OCS=%x type=%08x loops=%u\n", ocs, utrd[0], loops);
     return false;
   }
-  gUfsInFlight = 0;
+  __atomic_fetch_sub (&gUfsInFlight, 1, __ATOMIC_RELAXED);
   gUfsDoneCount = gUfsDoneCount + 1;
   gUfsLastLoops = loops;
   gUfsLastTicks = waitTicks;
@@ -4072,7 +4079,7 @@ ufsCommandRetryDescriptor (UfsQueue *q, uint8_t lun, const uint8_t *cdb,
         return true;
       }
     }
-    if (q->poisoned) {
+    if (q && q->poisoned) {
       IOLog ("NATIVE_UFS_RETRY: %s poisoned at attempt=%u, recovering\n",
              who, attempt);
       if (!ufsRecover (q)) {
@@ -5650,9 +5657,6 @@ NativeUfsProbe::start (IOService *provider)
   data = gptData;
   dataPhys = gptPhys;
   dataCapacity = blockSize[0];
-  queue.data = data;
-  queue.dataPhys = dataPhys;
-  queue.dataCapacity = dataCapacity;
   IOLog ("NATIVE_UFS_GPT: GPT data phys=%llx size=%x\n", gptPhys, dataCapacity);
 
   uint8_t read10[16] = { 0x28 };
