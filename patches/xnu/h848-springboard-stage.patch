@@ -43,7 +43,7 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
 +		}
 +	}
 +	task_unlock(t);
-+	return native_h848_stage_found;
++	return 0;
 +}
 +
 +void

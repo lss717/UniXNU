@@ -34,7 +34,7 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
 +			}
 +		}
 +		task_unlock(t);
-+		return native_h877_backboard_stage_found;
++		return 0;
 +	}
  	if (strcmp(comm, "SpringBoard") != 0) {
  		return 0;
