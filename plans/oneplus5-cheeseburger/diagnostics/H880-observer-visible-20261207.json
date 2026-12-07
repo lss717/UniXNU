@@ -1,0 +1,35 @@
+{
+  "build": "H880",
+  "run": "run-20261207-1",
+  "date": "2026-12-07",
+  "boot_sha256": "c79b15d573c1a0f175901bbbc60620b97aaf2ff93eae064f6bb5b0ae064927f8",
+  "fastboot_rc": 0,
+  "fastboot_elapsed_ms": 12185,
+  "capture": {
+    "reader_pid": 43524,
+    "decoder_pid": 41196,
+    "raw_bytes_at_checkpoint": 1451364,
+    "device_seconds_at_checkpoint": 1432.804805,
+    "status": "running",
+    "manual_observation": true,
+    "auto_reboot": false
+  },
+  "runtime": {
+    "backboardd_exec_seconds": 453.074008,
+    "backboardd_pid": 57,
+    "backboardd_exit_count": 0,
+    "console_write_denial_count": 0,
+    "syscall_unix_42_count": 0,
+    "first_h877bk_seconds": 1136.148772,
+    "h877bk_thread_name": "H877BK-00000001",
+    "h877_mask": "0x1",
+    "original_symbol_resolved_bit": false,
+    "hook_called_bit": false,
+    "touch19_event6_count": 0,
+    "springboard_stage_at_checkpoint": "H848S-00000401-C202-U0300",
+    "selector4_count": 0,
+    "client_frame_count": 0,
+    "panic_observed": false
+  },
+  "interpretation": "Removing all console, stderr, pipe and poll activity eliminates the H879 backboardd kill loop and makes the observer reporter visible through H877BK. The reporter has only its loaded bit, so dlsym(RTLD_NEXT, \"__BKHIDNoteUserEventOccurredOnDisplay\") does not resolve the original callable. Input remains untested until a real TOUCH19 event=6 is correlated with a changed mask."
+}
