@@ -33679,6 +33679,10 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - 实现依据来自 OnePlus Pad 参考 `7832e6c45b96d65394727e32db10c23116f03e47`：`NativeRamBlock.cpp` 不在 `start()` 发布 Data，而是在独立发布线程等待 `kIOBSD` 与 NativeUfs 根布局，最多等待 60 秒，随后 `attachStore()`，成功后才 `registerService()`。本机在 `NativeRamBlock.cpp:215-235` 与 `:309-316` 做同一生命周期适配，保留最多三次可重试 open，并以 `dfd0224ef3d44994e1fd747aa58c6f1ab3532995` 固定实现。
 - 其他参考的使用边界：`UniXNU-RamBlock` `00a6e5dd6bb1709e817e13daec7986308cfb6d0f` 展示通用 RamBlock 并发/写回设计；`UniXNU-ShengUfs` `8f7ea0f20edef952a62233275c2e1ac659f281e2` 展示有界短轮询与完成中断，其 SPI/GIC/DMA 参数不可照搬到 MS843/MSM8998。H895 只复用发布时序，未引入它们的硬件常量或无关功能。
 - 当前 single-owner capture 目录为 `display-first-frame/logs/h895-data-readiness/run-11-twrp/`，设备仍在运行，用户控制结束/重启。最终持久验收尚缺一项：用户主动重启到 TWRP 后只读回捞本 boot 的 `userdata_ios` 末尾窗口，确认持久环同样保留 `state=2/header=0`。在此之前不得宣称跨重启持久性已验收，也不得自动发送 UXC1。
+- 持久验收已通过。TWRP 只读回捞 `userdata_ios` 末尾 32 MiB：`first_lba=29755387`、8192 blocks、247 slots、182 slots written；header thread state 为 3（日志 writer 状态，不是 Data store 状态），slot boot `1e9978b3` 与 live `NATIVE_DISPLAY_GATE boot=1e9978b3` 一致。合并本 boot 247 个槽后，`NATIVE_DATA_STATUS` 在 `67.775007`、`91.107991`、`92.116712`、`94.473310 s` 均为 `requested=2 state=2 header=0 first=1be27f2`，且无 store refused。
+- 持久槽覆盖 `67.775007-95.539369 s`，实时 single-owner 日志独立覆盖 `91.101032-600.034125 s`，最后 Data 样本仍为 `state=2 header=0`。两段合起来排除“只在首秒成功”与“回捞到旧 boot”两种解释。
+- 最终证据哈希：raw `e335f341daa8a168cd9edc84faba821994cbda0a45fd96d16d1c68739671a9d3`、decoded `2e1145d8ab2ec60e19b534b4e6dc507ace5eaca0cf6a6dddc5da551bc3e4b9f62`、checkpoint `fc3c5763dd5bcd0e14bae17b057ae2a982376e1be453a6b09f05cb2d533a2440`、全槽持久报告 `91ec9f0dba68d2fe8619670ff75a435c868365c82908125836c3f265837a1535`、32 MiB window `74f3ef525db7c22cf0ec42233482a2c9f5998f3b95dbc7ef35779562c9b88940`。
+- 本次验收没有发送 UXC1、没有启动新镜像、没有 flash/erase/format 或任何设备写入。唯一设备 `16149951` 最终停在 TWRP；无需再跑相同 H895。下一主线问题回到首帧/文字生产链，存储启动竞态不再作为本轮阻塞项。
 
 ## 766 (2026-12-08): H894 短轮持久环闭合 Data 启动竞态；H895 增加一次性根几何就绪重试
 
