@@ -2983,6 +2983,10 @@ h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
     /* The previous attach succeeded but its readback was not yet usable.
      * Reuse that exact handler; calling attach again would be EBUSY and would
      * misclassify our own registration as a foreign owner. */
+    (void) h888_query_owned_interrupt (intid, &readback);
+    if (gH888IrqForeignOwner) {
+      return;
+    }
     result = kIOReturnSuccess;
   } else if (!h888_query_owned_interrupt (intid, &readback)) {
     if (gH888IrqForeignOwner) {
