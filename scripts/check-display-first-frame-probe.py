@@ -65,7 +65,7 @@ def main():
             "H853 stage exporter cadence marker missing")
     require("native_h848_stage_sample (14000 + (sample - 16000) * 3)" in driver,
             "H853 stage exporter is not sampled on every ten-second beat")
-    require("static char native_h848_stage_name[32];" in h848_patch,
+    require("static char native_h848_stage_name[64];" in h848_patch,
             "H858 stage exporter does not preserve the appended constructor field")
     require("NATIVE_BKS_PORT_RECEIVER:" in h853_patch,
             "H853 receiver-transition record missing")
