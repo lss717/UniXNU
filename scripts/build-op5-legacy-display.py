@@ -98,6 +98,7 @@ public:
         elif i == 337: h += ' virtual IOReturn collectCompletionReports(uint32_t,void *,uint32_t *,uint32_t)=0;\n'
         elif i == 288: h += ' virtual bool startHardware();\n'
         elif i == 301: h += ' virtual bool getRefreshAttributes(uint64_t *,bool);\n'
+        elif i == 345: h += ' virtual bool cancelSwapsAfterTimeout()=0;\n'
         elif i in pure: h += f' virtual __attribute__((noreturn)) void opaque{i}()=0;\n'
         else: h += f' virtual __attribute__((deprecated("Unclassified ABI: never call from source"))) void opaque{i}();\n'
     h += '};\nstatic_assert(sizeof(IOMobileFramebufferLegacy)==0x%x,"Actual original instance extent");\n' % instance
