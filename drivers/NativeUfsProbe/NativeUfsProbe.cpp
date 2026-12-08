@@ -2287,8 +2287,6 @@ extern "C" int native_ufs_store_ready (void)
          gH103RootLast >= gH103RootFirst && gH391RootImageBytes;
 }
 
-extern "C" void native_ram_block_store_ready (void) __attribute__((weak));
-
 extern "C" int native_ufs_store_open (uint64_t blocks, uint64_t *first, const char **why)
 {
   const unsigned mode = native_ufs_store_mode ();
@@ -3944,7 +3942,7 @@ extern "C" int
 native_verified_block_volume_device (const char *uuid, dev_t *device,
                                      char *path, size_t size)
 {
-  for (unsigned attempt = 0; attempt < 10; attempt++) {
+  for (unsigned attempt = 0; attempt < 30; attempt++) {
     unsigned matches = 0;
     if (native_volume_lookup_once (uuid, device, path, size, &matches)) {
       if (attempt) {
@@ -3953,7 +3951,7 @@ native_verified_block_volume_device (const char *uuid, dev_t *device,
       return 1;
     }
     IOLog ("NATIVE_SYSTEMOS_WAIT: attempt=%u matches=%u\n", attempt + 1, matches);
-    IOSleep (200);
+    IOSleep (250);
   }
   return 0;
 }
@@ -6220,8 +6218,7 @@ NativeUfsProbe::start (IOService *provider)
   gH391RootImageBytes = rootImageBytes;
   IOLog ("NATIVE_H895_STORE_READY: root=%llx..%llx image=%llx callback=%u\n",
          (unsigned long long) rootFirst, (unsigned long long) rootLast,
-         (unsigned long long) rootImageBytes, &native_ram_block_store_ready ? 1 : 0);
-  if (&native_ram_block_store_ready) native_ram_block_store_ready ();
+         (unsigned long long) rootImageBytes, 1U);
   if (logSafe) {
     IOLog ("NATIVE_UFS_LOG: window lba=%llx blocks=%u image=%llx\n",
            (unsigned long long) fLogFirst, fLogBlocks,
