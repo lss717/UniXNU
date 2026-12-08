@@ -26,6 +26,7 @@ def main() -> int:
             "owned SPI registration re-enable")
     require(text, "handler != expected", "foreign SPI owner rejection")
     require(text, "gH888IrqOwnsRegistration", "owned registration retry state")
+    require(text, "(readback & 2U) == 0U", "group-RAZ-tolerant enable check")
     require(text, "write32 (hc, UFS_REG_IE, oldIE | UFS_IS_UTRCS)",
             "UTP transfer completion enable")
     require(text, "write32 (hc, UFS_REG_IS, UFS_IS_UTRCS)",

@@ -3031,7 +3031,12 @@ h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
   result = armcpu_spi_enable (intid, true, &readback);
   gH888IrqAttachLast = static_cast<uint32_t> (result);
   gH888IrqReadback = readback;
-  if (result != kIOReturnSuccess || (readback & 3U) != 3U) {
+  /* On this GIC, IGROUPR can be read-only/RAZ for an interrupt retained by
+   * secure firmware while ISENABLER still reports the handler usable. The
+   * attach API has already validated and installed our exact handler, so the
+   * required success condition is the enable bit; preserve the group bit as
+   * evidence instead of treating its absence as a foreign registration. */
+  if (result != kIOReturnSuccess || (readback & 2U) == 0U) {
     if (gH888IrqAttachAttempts >= 4) {
       gH888IrqAttachPermanentFailure = 1;
     }
@@ -3055,9 +3060,9 @@ h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
   }
   gH888InterruptEnabled = 1;
   gH888IrqIE = newIE;
-  IOLog ("NATIVE_H890_UFS_IRQ: enabled=1 intid=%u attach=0x%x readback=%x router=%llx ie=%x own=%u foreign=%u\n",
+  IOLog ("NATIVE_H890_UFS_IRQ: enabled=1 intid=%u attach=0x%x readback=%x group1=%u router=%llx ie=%x own=%u foreign=%u\n",
          (unsigned) intid, (unsigned) result, (unsigned) readback,
-         (unsigned long long) router, (unsigned) newIE,
+         (unsigned) (readback & 1U), (unsigned long long) router, (unsigned) newIE,
          (unsigned) gH888IrqOwnsRegistration,
          (unsigned) gH888IrqForeignOwner);
 }
