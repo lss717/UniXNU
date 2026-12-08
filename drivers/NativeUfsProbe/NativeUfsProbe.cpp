@@ -2281,6 +2281,14 @@ extern "C" unsigned native_ufs_store_mode (void)
   return mode == 1 || mode == 2 ? mode : 0;
 }
 
+extern "C" int native_ufs_store_ready (void)
+{
+  return native_ufs_store_mode () == 2 && gH103Probe && gH103RootFirst &&
+         gH103RootLast >= gH103RootFirst && gH391RootImageBytes;
+}
+
+extern "C" void native_ram_block_store_ready (void) __attribute__((weak));
+
 extern "C" int native_ufs_store_open (uint64_t blocks, uint64_t *first, const char **why)
 {
   const unsigned mode = native_ufs_store_mode ();
@@ -6210,6 +6218,10 @@ NativeUfsProbe::start (IOService *provider)
   gH103RootFirst = rootFirst;
   gH103RootLast = rootLast;
   gH391RootImageBytes = rootImageBytes;
+  IOLog ("NATIVE_H895_STORE_READY: root=%llx..%llx image=%llx callback=%u\n",
+         (unsigned long long) rootFirst, (unsigned long long) rootLast,
+         (unsigned long long) rootImageBytes, &native_ram_block_store_ready ? 1 : 0);
+  if (&native_ram_block_store_ready) native_ram_block_store_ready ();
   if (logSafe) {
     IOLog ("NATIVE_UFS_LOG: window lba=%llx blocks=%u image=%llx\n",
            (unsigned long long) fLogFirst, fLogBlocks,
