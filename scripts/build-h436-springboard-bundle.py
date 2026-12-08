@@ -226,7 +226,7 @@ def main() -> int:
             b"observer load process=",
             b"build=H858",
             b"event=h858_constructor_stage",
-            b"H848S-%08x-C%02u%u-U%04x-T%04x",
+            b"H848S-%08x-C%02u%u-U%04x-T%04x-D%u/%u/%u/%u/%u/%u",
             b"CTLineGetGlyphCount",
             b"H884_TEXT_SNAPSHOT",
             b"H885_TEXT_SUBSTATE",
@@ -341,13 +341,13 @@ def main() -> int:
         )
         subprocess.run(["strip", "-x", str(BACKBOARD_OBSERVER)], check=True)
     else:
-        expected_sha256 = "46eb5af56ca2827620ea8768259db81f14c7f16ba74e16035360beb6bfa7bf02"
+        expected_sha256 = "c36c23a969e0a23a7196844b52a0af87aabde0c0342ac76dd663bc57a131405e"
         actual_sha256 = hashlib.sha256(
             backboard_observer_source.read_bytes()
         ).hexdigest()
         if actual_sha256 != expected_sha256:
             raise SystemExit(
-                f"backboard observer SHA-256 {actual_sha256} does not match H859 {expected_sha256}"
+                f"backboard observer SHA-256 {actual_sha256} does not match frozen H877 {expected_sha256}"
             )
         shutil.copyfile(backboard_observer_source, BACKBOARD_OBSERVER)
     require_binary_markers(
