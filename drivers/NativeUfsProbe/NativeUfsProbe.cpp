@@ -185,9 +185,16 @@ static volatile uintptr_t gH888IrqHc = 0;
 static volatile uint32_t gH888IrqAttachAttempts = 0;
 static volatile uint32_t gH888IrqAttachLast = 0;
 static volatile uint32_t gH888IrqAttachPermanentFailure = 0;
+static volatile uint32_t gH888IrqOwnsRegistration = 0;
+static volatile uint32_t gH888IrqForeignOwner = 0;
+static volatile uint32_t gH888IrqQueryFound = 0;
+static volatile uint32_t gH888IrqQueryUnavailable = 0;
 static volatile uint32_t gH888IrqReadback = 0;
 static volatile uint64_t gH888IrqRouter = 0;
 static volatile uint32_t gH888IrqIE = 0;
+static volatile uintptr_t gH888IrqRegisteredHandler = 0;
+static volatile uintptr_t gH888IrqRegisteredContext = 0;
+static volatile uint64_t gH888IrqRegisteredCount = 0;
 static volatile uint64_t gH888IrqGeneration = 0;
 static volatile uint64_t gH888IrqCount = 0;
 static volatile uint64_t gH888IrqSleeps = 0;
@@ -257,6 +264,11 @@ static void h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid);
 extern "C" IOReturn armcpu_spi_attach (uint32_t intid, bool edge,
     void (*handler) (void *), void *context, uint32_t *readback, uint64_t *router)
     __attribute__((weak_import));
+extern "C" int armcpu_spi_query (uint32_t intid, uintptr_t *handler,
+    uintptr_t *context, uint64_t *count, uint32_t *readback)
+    __attribute__((weak_import));
+extern "C" IOReturn armcpu_spi_enable (uint32_t intid, bool enable,
+    uint32_t *readback) __attribute__((weak_import));
 
 static unsigned
 h888_wait_range (uint64_t ticks)
@@ -804,6 +816,21 @@ nativeWatchdogThread (void *, wait_result_t)
               (unsigned long long) __atomic_load_n (&gH889SlotWaits, __ATOMIC_RELAXED),
               (unsigned long long) h886_ticks_to_ms (__atomic_load_n (&gH889SlotWaitTicks, __ATOMIC_RELAXED)),
               (unsigned) __atomic_load_n (&gH889OutstandingMask, __ATOMIC_RELAXED));
+      IOLog ("NATIVE_H890_UFS_IRQ_AGG: intid=%u attempts=%u last=0x%x own=%u foreign=%u query=%u unavailable=%u handler=%llx context=%llx count=%llu gic=%x ie=%x entries=%llu enabled=%u\n",
+             (unsigned) __atomic_load_n (&gH888IrqIntid, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqAttachAttempts, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqAttachLast, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqOwnsRegistration, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqForeignOwner, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqQueryFound, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqQueryUnavailable, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqRegisteredHandler, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqRegisteredContext, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqRegisteredCount, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqReadback, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888IrqIE, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH888IrqCount, __ATOMIC_RELAXED),
+             (unsigned) __atomic_load_n (&gH888InterruptEnabled, __ATOMIC_RELAXED));
     }
     // H342: the first alive stamp waited a full minute, so a boot that died around the display
     // start (40-50 s) left no trace at all and the block still held an older boot's text.  Stamp
@@ -2895,6 +2922,43 @@ h888_completion_interrupt (void *)
   }
 }
 
+static bool
+h888_query_owned_interrupt (uint32_t intid, uint32_t *readback)
+{
+  if (!&armcpu_spi_query) {
+    gH888IrqQueryUnavailable = 1;
+    return false;
+  }
+  uintptr_t handler = 0, context = 0;
+  uint64_t count = 0;
+  uint32_t gic = 0;
+  if (!armcpu_spi_query (intid, &handler, &context, &count, &gic)) {
+    return false;
+  }
+  gH888IrqQueryFound = 1;
+  gH888IrqRegisteredHandler = handler;
+  gH888IrqRegisteredContext = context;
+  gH888IrqRegisteredCount = count;
+  if (readback) *readback = gic;
+  const uintptr_t expected = reinterpret_cast<uintptr_t> (
+      &h888_completion_interrupt);
+  if (handler != expected) {
+    gH888IrqForeignOwner = 1;
+    gH888IrqAttachPermanentFailure = 1;
+    IOLog ("NATIVE_H890_UFS_IRQ_OWNER: intid=%u foreign=1 handler=%p expected=%p context=%p count=%llu gic=%x\n",
+           (unsigned) intid, reinterpret_cast<void *> (handler),
+           reinterpret_cast<void *> (expected), reinterpret_cast<void *> (context),
+           (unsigned long long) count, (unsigned) gic);
+    return false;
+  }
+  gH888IrqOwnsRegistration = 1;
+  IOLog ("NATIVE_H890_UFS_IRQ_OWNER: intid=%u foreign=0 handler=%p context=%p count=%llu gic=%x\n",
+         (unsigned) intid, reinterpret_cast<void *> (handler),
+         reinterpret_cast<void *> (context), (unsigned long long) count,
+         (unsigned) gic);
+  return true;
+}
+
 static void
 h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
 {
@@ -2911,22 +2975,72 @@ h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
            (unsigned) intid, &armcpu_spi_attach != nullptr ? 1 : 0);
     return;
   }
+
   uint32_t readback = 0;
-  uint64_t router = 0;
-  IOReturn result = armcpu_spi_attach (intid, false, h888_completion_interrupt,
-                                      nullptr, &readback, &router);
+  uint64_t router = __atomic_load_n (&gH888IrqRouter, __ATOMIC_RELAXED);
+  IOReturn result = kIOReturnNotReady;
+  if (gH888IrqOwnsRegistration) {
+    /* The previous attach succeeded but its readback was not yet usable.
+     * Reuse that exact handler; calling attach again would be EBUSY and would
+     * misclassify our own registration as a foreign owner. */
+    result = kIOReturnSuccess;
+  } else if (!h888_query_owned_interrupt (intid, &readback)) {
+    if (gH888IrqForeignOwner) {
+      return;
+    }
+    result = armcpu_spi_attach (intid, false, h888_completion_interrupt,
+                                nullptr, &readback, &router);
+    if (result == kIOReturnSuccess) {
+      gH888IrqOwnsRegistration = 1;
+    } else if (result == kIOReturnExclusiveAccess) {
+      /* Do not reinterpret the conflict. Query first and continue only when
+       * the existing record is this exact handler. */
+      if (!h888_query_owned_interrupt (intid, &readback)) {
+        if (!gH888IrqForeignOwner) {
+          gH888IrqAttachPermanentFailure = 1;
+          IOLog ("NATIVE_H890_UFS_IRQ_OWNER: intid=%u unresolved=1 query=%u\n",
+                 (unsigned) intid, gH888IrqQueryUnavailable ? 0U : 1U);
+        }
+        return;
+      }
+      result = kIOReturnSuccess;
+    }
+  } else {
+    result = kIOReturnSuccess;
+  }
+
   gH888IrqAttachLast = static_cast<uint32_t> (result);
   gH888IrqReadback = readback;
   gH888IrqRouter = router;
+  if (result != kIOReturnSuccess) {
+    if (gH888IrqAttachAttempts >= 4 || result != kIOReturnNotReady) {
+      gH888IrqAttachPermanentFailure = 1;
+    }
+    IOLog ("NATIVE_H890_UFS_IRQ: enabled=0 intid=%u attach=0x%x readback=%x router=%llx attempt=%u\n",
+           (unsigned) intid, (unsigned) result, (unsigned) readback,
+           (unsigned long long) router, (unsigned) gH888IrqAttachAttempts);
+    return;
+  }
+
+  if (!&armcpu_spi_enable) {
+    gH888IrqAttachPermanentFailure = 1;
+    IOLog ("NATIVE_H890_UFS_IRQ: enabled=0 intid=%u enable-api=0\n",
+           (unsigned) intid);
+    return;
+  }
+  result = armcpu_spi_enable (intid, true, &readback);
+  gH888IrqAttachLast = static_cast<uint32_t> (result);
+  gH888IrqReadback = readback;
   if (result != kIOReturnSuccess || (readback & 3U) != 3U) {
     if (gH888IrqAttachAttempts >= 4) {
       gH888IrqAttachPermanentFailure = 1;
     }
-    IOLog ("NATIVE_H888_UFS_IRQ: enabled=0 intid=%u attach=0x%x readback=%x router=%llx\n",
+    IOLog ("NATIVE_H890_UFS_IRQ: enabled=0 intid=%u rearm=0x%x readback=%x attempt=%u\n",
            (unsigned) intid, (unsigned) result, (unsigned) readback,
-           (unsigned long long) router);
+           (unsigned) gH888IrqAttachAttempts);
     return;
   }
+
   write32 (hc, UFS_REG_IS, UFS_IS_UTRCS);
   const uint32_t oldIE = read32 (hc, UFS_REG_IE);
   write32 (hc, UFS_REG_IE, oldIE | UFS_IS_UTRCS);
@@ -2935,15 +3049,17 @@ h888_attach_completion_interrupt (uintptr_t hc, uint32_t intid)
     write32 (hc, UFS_REG_IE, oldIE);
     gH888IrqAttachPermanentFailure = 1;
     gH888IrqIE = newIE;
-    IOLog ("NATIVE_H888_UFS_IRQ: enabled=0 intid=%u ie=%x\n",
+    IOLog ("NATIVE_H890_UFS_IRQ: enabled=0 intid=%u ie=%x\n",
            (unsigned) intid, (unsigned) newIE);
     return;
   }
   gH888InterruptEnabled = 1;
   gH888IrqIE = newIE;
-  IOLog ("NATIVE_H888_UFS_IRQ: enabled=1 intid=%u attach=0x%x readback=%x router=%llx ie=%x\n",
+  IOLog ("NATIVE_H890_UFS_IRQ: enabled=1 intid=%u attach=0x%x readback=%x router=%llx ie=%x own=%u foreign=%u\n",
          (unsigned) intid, (unsigned) result, (unsigned) readback,
-         (unsigned long long) router, (unsigned) newIE);
+         (unsigned long long) router, (unsigned) newIE,
+         (unsigned) gH888IrqOwnsRegistration,
+         (unsigned) gH888IrqForeignOwner);
 }
 
 static uint32_t

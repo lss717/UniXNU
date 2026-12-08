@@ -11,7 +11,7 @@ diff --git a/osfmk/kern/task.c b/osfmk/kern/task.c
 + * native_sb_rows sampler and therefore reports completed stages even when a
 + * low-frequency PC sample would miss the transition itself. */
 +static unsigned native_h848_stage_sample_no;
-+static char native_h848_stage_name[32];
++static char native_h848_stage_name[64];
 +static int native_h848_stage_pid;
 +static int native_h848_stage_found;
 +

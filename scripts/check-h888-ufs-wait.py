@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static gate for the H889 multi-slot bounded-poll/interrupt UFS path."""
+"""Static gate for the H890 multi-slot bounded-poll/interrupt UFS path."""
 
 from pathlib import Path
 import sys
@@ -20,6 +20,12 @@ def main() -> int:
     require(text, 'provider->getProperty ("p8,spi-intid")', "DT-provided GIC INTID")
     require(text, "armcpu_spi_attach (intid, false, h888_completion_interrupt",
             "level-triggered completion handler registration")
+    require(text, "armcpu_spi_query (intid, &handler, &context, &count, &gic)",
+            "registered SPI owner query")
+    require(text, "armcpu_spi_enable (intid, true, &readback)",
+            "owned SPI registration re-enable")
+    require(text, "handler != expected", "foreign SPI owner rejection")
+    require(text, "gH888IrqOwnsRegistration", "owned registration retry state")
     require(text, "write32 (hc, UFS_REG_IE, oldIE | UFS_IS_UTRCS)",
             "UTP transfer completion enable")
     require(text, "write32 (hc, UFS_REG_IS, UFS_IS_UTRCS)",
@@ -45,7 +51,7 @@ def main() -> int:
             "command deadline retained")
     if "265 + 32" in text or "kUfsIrq = 265" in text:
         raise SystemExit("FAIL: sheng SM8550 SPI265 leaked into MSM8998")
-    print("PASS: H888 UFS wait policy source gates")
+    print("PASS: H890 UFS wait and owner-reuse source gates")
     return 0
 
 
