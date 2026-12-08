@@ -370,8 +370,8 @@ def main() -> int:
         else signed_bundle_cdhash(BACKBOARD_OBSERVER)
     )
     if backboard_observer_source is not None and backboard_observer_cdhash != \
-            "246bd257f78b69ce2d1358c706ff272349473f2a":
-        raise SystemExit("prebuilt H859 backboard observer CDHash changed")
+            "d18d271bce474884e041c6ae9a2cc43cf29f2bdb":
+        raise SystemExit("prebuilt H877 backboard observer CDHash changed")
 
     backboardd_report = None
     if backboardd_source is not None:
