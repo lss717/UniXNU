@@ -359,9 +359,12 @@ def main() -> int:
             b"com.apple.backboard.display.services",
         ),
     )
-    require_undefined_symbol(
-        BACKBOARD_OBSERVER, "__BKHIDNoteUserEventOccurredOnDisplay"
-    )
+    # H894 deliberately keeps the native BKHID notification path outside the
+    # interpose table, so the observer must not import or replace that symbol.
+    if b"(const void *)h877_bkhid_note_user_event" in (
+        ROOT / "drivers/NativeMetal/BackBoardServiceObserver.cpp"
+    ).read_bytes():
+        raise SystemExit("native BKHID user-event path must not be interposed")
     backboard_observer_cdhash = (
         compact_signed_bundle(
             BACKBOARD_OBSERVER, "org.blu-sharky.BackBoardServiceObserver"
