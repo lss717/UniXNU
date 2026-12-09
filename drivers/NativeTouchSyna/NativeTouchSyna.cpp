@@ -34,6 +34,11 @@ extern "C" void native_touch_set_sink(TouchSink cb,void *target){gTouchSink=cb;g
 static void touchSinkNotify(){if(gTouchSink)gTouchSink(gTouchSinkTarget);}
 extern "C" void native_touch_set_sink(TouchSink, void *);
 
+// H902: bounded RMI4 descriptor parser. F12 function/control/data register
+// numbers are not fixed: Control8 and Data1 live at descriptor-relative offsets.
+struct NativeRmiItem {uint8_t number,size,offset;uint8_t subcount;};
+struct NativeRmiDesc {NativeRmiItem items[40];uint8_t count;};
+
 // QUPv2.2.1 SE registers (i2c-qup.c layout)
 enum : unsigned { QUP_CONFIG=0x00,QUP_STATE=0x04,QUP_IO_MODES=0x08,QUP_SW_RESET=0x0C,
     QUP_OPERATIONAL=0x18,QUP_ERROR_FLAGS=0x1C,QUP_HW_VERSION=0x30,QUP_MX_OUTPUT_COUNT=0x100,QUP_OUT_FIFO=0x110,
@@ -68,7 +73,8 @@ class NativeTouchSyna : public IOService {
     uint32_t hbTicks=0;
     unsigned outFifo=0,inFifo=0,outBlock=0,inBlock=0;
     uint32_t clockCtl=0x300|93;
-    uint32_t f12Control=0,f12Data=0,f12Attn=0x0C;
+    uint32_t f12Query=0,f12Control=0,f12Data=0,f12Attn=0x0C;
+    uint32_t touchObjects=10,touchPacket=80;
     uint32_t touchFrames=0,attFrames=0,failStreak=0;
     uint32_t lastCount=0;
     bool armed=false;
@@ -108,6 +114,36 @@ public:
     bool pageSelect(uint8_t page){uint8_t b[2]={0xFF,page};return qupTransfer(b,2,nullptr,0);}
     bool readReg(unsigned reg,uint8_t *out,unsigned len){if(reg>0xff)return false;uint8_t a[1]={uint8_t(reg)};
         return qupTransfer(a,1,out,len);}
+    bool readPageReg(uint16_t reg,uint8_t *out,unsigned len){
+        if(!pageSelect(uint8_t(reg>>8)))return false;
+        return readReg(reg&0xff,out,len);
+    }
+    static const NativeRmiItem *descriptorItem(const NativeRmiDesc &d,uint8_t number){
+        for(unsigned i=0;i<d.count;++i)if(d.items[i].number==number)return &d.items[i];
+        return nullptr;
+    }
+    bool readDescriptor(uint16_t base,NativeRmiDesc &desc){
+        desc.count=0;uint8_t n=0,presence[35]={},sizes[255]={};
+        if(!readPageReg(base,&n,1)||!n||n>sizeof(presence))return false;
+        if(!readPageReg(base+1,presence,n))return false;
+        const unsigned prefix=presence[0]?1:3;
+        const unsigned size=presence[0]?presence[0]:(unsigned(presence[1])|unsigned(presence[2])<<8);
+        if(n<prefix||!size||size>sizeof(sizes))return false;
+        if(!readPageReg(base+2,sizes,size))return false;
+        unsigned at=0,offset=0;
+        for(unsigned bit=0;bit<(n-prefix)*8;++bit){
+            if(!(presence[prefix+bit/8]&(1u<<(bit%8))))continue;
+            if(desc.count>=sizeof(desc.items)/sizeof(desc.items[0])||at>=size)return false;
+            unsigned itemSize=sizes[at++],subcount=0;
+            if(!itemSize){if(at+2>size)return false;itemSize=unsigned(sizes[at])|unsigned(sizes[at+1])<<8;at+=2;}
+            if(!itemSize){if(at+4>size)return false;itemSize=unsigned(sizes[at])|unsigned(sizes[at+1])<<8|unsigned(sizes[at+2])<<16|unsigned(sizes[at+3])<<24;at+=4;}
+            if(!itemSize||itemSize>255)return false;
+            uint8_t bits;
+            do{ if(at>=size)return false;bits=sizes[at++];for(unsigned k=0;k<7;++k)if(bits&(1u<<k))++subcount; }while(bits&0x80);
+            desc.items[desc.count++]={uint8_t(bit),uint8_t(itemSize),uint8_t(offset++),uint8_t(subcount)};
+        }
+        return desc.count!=0;
+    }
 };
 OSDefineMetaClassAndStructors(NativeTouchSyna,IOService)
 
@@ -325,31 +361,37 @@ int NativeTouchSyna::bringUp(){
     // ATTN 125: GPIO input with the recipe's bias bits
     pin[3][0]=(pin[3][0]&~(0x3fu|0x200u))|3u;
     if(qupInit()){dump("qupInit");return -4;}
-    uint8_t pdt[4]={},f01[4]={},f12[4]={};
+    uint8_t pdt[4]={},f01[4]={},f12[6]={};
     if(!pageSelect(0)){dump("pageSelect(0) NACK");return -5;}
     if(!readReg(0x0d,pdt,4))IOLog("NATIVE_TOUCH_SYN: stage=4 pdt read failed\n");
     else IOLog("NATIVE_TOUCH_SYN: ACK pdt0=%02x%02x%02x%02x\n",pdt[0],pdt[1],pdt[2],pdt[3]);
     if(readReg(0xE3,f01,4))IOLog("NATIVE_TOUCH_SYN: F01 q/c/ctl/data=%02x/%02x/%02x/%02x\n",f01[0],f01[1],f01[2],f01[3]);
-    if(readReg(0xDD,f12,4)){IOLog("NATIVE_TOUCH_SYN: F12 q/c/ctl/data=%02x/%02x/%02x/%02x\n",f12[0],f12[1],f12[2],f12[3]);
-        f12Control=f12[2];f12Data=f12[3];}
-    // H901: use the controller's F12 Control8 maxima instead of the Novatek
-    // 30480x20320 constants, which belong to a different panel and compress a
-    // real 12-bit OP5 coordinate into a small corner. The transform mask selects
-    // raw-axis inversion/swap; default 3 matches the OP5 Windows INF.
+    if(readReg(0xDD,f12,6)){IOLog("NATIVE_H902_TOUCH_F12: query=%02x cmd=%02x control=%02x data=%02x irqs=%u fn=%02x\n",f12[0],f12[1],f12[2],f12[3],f12[4]&7,f12[5]);
+        f12Query=f12[0];f12Control=f12[2];f12Data=f12[3];}
+    NativeRmiDesc qdesc={},cdesc={},ddesc={};
+    const int qok=f12Query&&readDescriptor(f12Query+1,qdesc);
+    const int cok=f12Query&&readDescriptor(f12Query+4,cdesc);
+    const int dok=f12Query&&readDescriptor(f12Query+7,ddesc);
+    const NativeRmiItem *control8=descriptorItem(cdesc,8),*data1=descriptorItem(ddesc,1);
     uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=3;
-    if(f12Control){
-        uint8_t range[4]={};
-        if(readReg(f12Control+8,range,sizeof(range))){
-            const uint32_t x=unsigned(range[0])|(unsigned(range[1])<<8);
-            const uint32_t y=unsigned(range[2])|(unsigned(range[3])<<8);
-            if(x>=1000&&y>=1000){maxX=x;maxY=y;}
-        }
+    uint8_t range[4]={};uint16_t rangeAddress=0;unsigned rangeSize=0;int rangeRc=0;const char *rangeSource="fallback";
+    if(f12Control&&control8&&control8->size>=4){
+        rangeSize=control8->size>sizeof(range)?sizeof(range):control8->size;
+        rangeAddress=uint16_t(f12Control+control8->offset);
+        rangeRc=readPageReg(rangeAddress,range,rangeSize)?0:-1;
+        const uint32_t x=unsigned(range[0])|(unsigned(range[1])<<8);
+        const uint32_t y=unsigned(range[2])|(unsigned(range[3])<<8);
+        if(!rangeRc&&x&&y&&x<=4095&&y<=4095){maxX=x;maxY=y;rangeSource="f12";}
     }
+    if(f12Data&&data1){f12Data+=data1->offset;touchObjects=data1->subcount?data1->subcount:10;touchPacket=data1->size?data1->size:80;}
     if(PE_parse_boot_argn("cheeseburger-touch-transform",&transform,sizeof(transform)))transform&=7;
     __atomic_store_n(&native_touch_max_x,maxX,__ATOMIC_RELEASE);
     __atomic_store_n(&native_touch_max_y,maxY,__ATOMIC_RELEASE);
     __atomic_store_n(&native_touch_transform,transform,__ATOMIC_RELEASE);
-    IOLog("NATIVE_H901_TOUCH_RANGE: max=%u,%u transform=%u\n",maxX,maxY,transform);
+    IOLog("NATIVE_H902_TOUCH_RANGE: source=%s max=%u,%u transform=%u desc=%d/%d/%d c8=%d/%u/%u data1=%d/%u/%u addr=%02x rc=%d raw=%02x,%02x,%02x,%02x objects=%u packet=%u\n",
+        rangeSource,maxX,maxY,transform,qok,cok,dok,control8?1:0,control8?control8->offset:0,rangeSize,
+        data1?1:0,data1?data1->offset:0,data1?data1->size:0,rangeAddress,rangeRc,
+        range[0],range[1],range[2],range[3],touchObjects,touchPacket);
     return 0;
 }
 
@@ -419,9 +461,9 @@ void NativeTouchSyna::poll(){
         lastCount=0;
         if(touchFrames&&touchFrames%64==0)IOLog("NATIVE_TOUCH_SYN: released seq=%u\n",native_touch_seq);
         return;}
-    if(n>10)return;
+    if(n>touchObjects||touchPacket<8*touchObjects||touchPacket>80)return;
     uint8_t buf[1+80];
-    if(!readReg(f12Data,buf,1+n*8))return;
+    if(!readReg(f12Data,buf,1+touchPacket))return;
     unsigned cnt=0;
     for(unsigned i=0;i<n;++i){const uint8_t *r=buf+1+i*8;unsigned status=r[0];
         if(!(status&7u))continue;
