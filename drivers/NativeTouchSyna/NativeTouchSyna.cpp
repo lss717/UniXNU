@@ -26,7 +26,9 @@ extern struct kmod_info g_kernel_kmod_info;
 extern "C" {
 volatile uint32_t native_touch_seq=0, native_touch_count=0, native_touch_hid_reports=0;
 volatile int native_touch_xs[12]={}, native_touch_ys[12]={}, native_touch_ids[12]={};
-volatile uint32_t native_touch_max_x=30480,native_touch_max_y=20320,native_touch_transform=3;
+// DinnerABC's physically verified OP5 setup uses transform=0. The Windows INF
+// inversion bits are not evidence for this panel's controller orientation.
+volatile uint32_t native_touch_max_x=30480,native_touch_max_y=20320,native_touch_transform=0;
 }
 typedef void (*TouchSink)(void *);
 static TouchSink gTouchSink=nullptr;static void *gTouchSinkTarget=nullptr;
@@ -373,7 +375,7 @@ int NativeTouchSyna::bringUp(){
     const int cok=f12Query&&readDescriptor(f12Query+4,cdesc);
     const int dok=f12Query&&readDescriptor(f12Query+7,ddesc);
     const NativeRmiItem *control8=descriptorItem(cdesc,8),*data1=descriptorItem(ddesc,1);
-    uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=3;
+    uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=0;
     uint8_t range[4]={};uint16_t rangeAddress=0;unsigned rangeSize=0;int rangeRc=0;const char *rangeSource="fallback";
     if(f12Control&&control8&&control8->size>=4){
         rangeSize=control8->size>sizeof(range)?sizeof(range):control8->size;
@@ -392,6 +394,7 @@ int NativeTouchSyna::bringUp(){
         rangeSource,maxX,maxY,transform,qok,cok,dok,control8?1:0,control8?control8->offset:0,rangeSize,
         data1?1:0,data1?data1->offset:0,data1?data1->size:0,rangeAddress,rangeRc,
         range[0],range[1],range[2],range[3],touchObjects,touchPacket);
+    IOLog("NATIVE_H904_TOUCH_ID: transform=%u validity=0x3 id=slot+1\n",transform);
     return 0;
 }
 
@@ -466,14 +469,17 @@ void NativeTouchSyna::poll(){
     if(!readReg(f12Data,buf,1+touchPacket))return;
     unsigned cnt=0;
     for(unsigned i=0;i<n;++i){const uint8_t *r=buf+1+i*8;unsigned status=r[0];
-        if(!(status&7u))continue;
+        // F12 presence is the low two-bit contact type. Bit 2 and the high bits
+        // are not a contact identifier; accepting them produced phantom contacts
+        // with changing IDs for the same physical finger.
+        if(!(status&3u))continue;
         unsigned x=(unsigned(r[2]&0xf)<<8)|r[1];unsigned y=(unsigned(r[4]&0xf)<<8)|r[3];
-        if(cnt<12){native_touch_xs[cnt]=int(x);native_touch_ys[cnt]=int(y);native_touch_ids[cnt]=int(status>>5);}
+        if(cnt<12){native_touch_xs[cnt]=int(x);native_touch_ys[cnt]=int(y);native_touch_ids[cnt]=int(i+1);}
         ++cnt;}
     native_touch_count=cnt;native_touch_seq=native_touch_seq+1;attFrames=attFrames+1;
     if(attFrames<=8||attFrames%128==0)
-        IOLog("NATIVE_TOUCH_SYN: attn seq=%u n=%u x0=%d y0=%d status0=%02x\n",
-            native_touch_seq,cnt,native_touch_xs[0],native_touch_ys[0],buf[1]);
+        IOLog("NATIVE_TOUCH_SYN: attn seq=%u n=%u x0=%d y0=%d status0=%02x id0=%d\n",
+            native_touch_seq,cnt,native_touch_xs[0],native_touch_ys[0],buf[1],native_touch_ids[0]);
     lastCount=cnt;touchSinkNotify();
 }
 

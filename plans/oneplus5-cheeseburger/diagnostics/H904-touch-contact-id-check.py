@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Static gate for H904 stable touch contact identity and orientation."""
+
+from pathlib import Path
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[3]
+SOURCE = ROOT / "drivers/NativeTouchSyna/NativeTouchSyna.cpp"
+REFERENCE = (Path(r"E:/WindowsData/Project/ios/main-route/display-first-frame/"
+                  "tmp/dinnerabc-reference-20261203/package/BoardRuntime/"
+                  "SynapticsRMI4.h"))
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def main() -> None:
+    text = SOURCE.read_text(encoding="utf-8")
+    require("native_touch_transform=0;" in text,
+            "hardware-verified transform 0 is not the default")
+    require("uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=0;" in text,
+            "runtime transform fallback is not 0")
+    require("if(!(status&3u))continue;" in text,
+            "contact validity still includes non-contact bit 2")
+    require("native_touch_ids[cnt]=int(i+1);" in text,
+            "contact id is not the stable RMI slot")
+    require("int(status>>5)" not in text,
+            "status bits are still used as contact id")
+    require("status0=%02x id0=%d" in text,
+            "bounded touch row does not expose stable id")
+    require(text.count("NATIVE_H904_TOUCH_ID:") == 1,
+            "H904 runtime marker is not unique")
+    if REFERENCE.is_file():
+        reference = REFERENCE.read_text(encoding="utf-8")
+        require("if(o[0]!=1)continue;" in reference,
+                "reference decoder no longer requires a present contact")
+        require("f.id[j]=i+1;" in reference,
+                "reference no longer uses stable object slots")
+    print("H904 stable touch contact-id static gate: PASS")
+    print("default transform: 0")
+    print("validity mask: 0x03")
+    print("contact id: object slot + 1")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except AssertionError as error:
+        sys.exit(f"H904 stable touch contact-id static gate: FAIL: {error}")
