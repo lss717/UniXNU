@@ -43,6 +43,11 @@ def main() -> None:
             "HID normalization does not use the physical maxima")
     require(hid.count("NATIVE_H911_TOUCH_DOMAIN:") == 1,
             "H911 physical-domain marker is not unique")
+    require("120*65536/1919" in hid,
+            "H912 vertical edge activation band is not 120 pixels")
+    require(hid.count("NATIVE_H912_EDGE_ZONE:") == 1 and
+            hid.count("NATIVE_H912_EDGE_CONTACT:") == 1,
+            "H912 edge diagnostics are not unique")
     require(text.count("NATIVE_H906_TOUCH_MAP:") == 1,
             "H906 touch-domain/orientation marker is not unique")
     require("d->timer->setTimeoutMS(8);" in text,
@@ -59,6 +64,7 @@ def main() -> None:
     print("default transform: 0")
     print("touch polling: 8 ms target")
     print("F12 data offset: 0; status: 1")
+    print("vertical edge activation: 120 px")
     print("validity mask: 0x03")
     print("contact id: object slot + 1")
 
