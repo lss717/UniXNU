@@ -225,10 +225,12 @@ static volatile uint64_t gH889UpperReadBytes;
 static volatile uint64_t gH889RepeatReadHits;
 static volatile uint64_t gH889RepeatReadBytes;
 static volatile uint64_t gH889RepeatReadKeys[64];
-/* H903: page-aligned read-ahead block. Windows keep four bounded slots so
- * interleaved APFS streams do not evict the only useful page window. A miss
- * is normally one 128 KiB READ(10); generic bulk/store reads may still span
- * multiple cache blocks and are split by readWindowBulk(). */
+/* H903/H915: page-aligned read-ahead with four bounded slots. H915 scales
+ * each miss to the upper request: 32 KiB for 4-8 KiB reads, 64 KiB through
+ * 32 KiB requests, and 128 KiB otherwise. Large prefetches remain one bounded
+ * READ(10); generic bulk/store reads may still span multiple cache blocks. */
+#define UFS_READAHEAD_32K 0x8000U
+#define UFS_READAHEAD_64K 0x10000U
 #define UFS_READAHEAD_MAX 0x20000U
 enum : uint32_t { UFS_READAHEAD_SLOTS = 4 };
 
@@ -240,6 +242,19 @@ static volatile uint64_t gH903WindowReadRequests;
 static volatile uint64_t gH903WindowReadBytes;
 static volatile uint64_t gH903CacheEvictions;
 static volatile uint64_t gH903CacheSlotPeak;
+static volatile uint64_t gH915Prefetch32k;
+static volatile uint64_t gH915Prefetch64k;
+static volatile uint64_t gH915Prefetch128k;
+static volatile uint64_t gH915PrefetchBytes;
+enum : uint32_t { H915_PROC_READ_BUCKETS = 8 };
+struct H915ProcReadBucket {
+  volatile uint64_t key;
+  volatile uint64_t requests;
+  volatile uint64_t bytes;
+  char name[MAXCOMLEN + 1];
+};
+static H915ProcReadBucket gH915ProcRead[H915_PROC_READ_BUCKETS];
+static volatile uint64_t gH915ProcReadCollisions;
 static volatile uint64_t gH888SpinTicks;
 static volatile uint64_t gH888WaitCalls;
 static volatile uint64_t gH888FirstPollDones;
@@ -262,6 +277,30 @@ h889_note_upper_read (uint64_t lba, uint64_t blocks, uint64_t bytes)
 {
   h886_atomic_add (&gH889UpperReadCommands, 1);
   h886_atomic_add (&gH889UpperReadBytes, bytes);
+  proc_t p = current_proc ();
+  if (p != PROC_NULL) {
+    const char *name = p->p_comm;
+    uint64_t key = 1469598103934665603ULL;
+    for (const unsigned char *c = reinterpret_cast<const unsigned char *> (name);
+         c && *c; c++) {
+      key = (key ^ *c) * 1099511628211ULL;
+    }
+    const unsigned slot = static_cast<unsigned> (key) & (H915_PROC_READ_BUCKETS - 1);
+    H915ProcReadBucket &bucket = gH915ProcRead[slot];
+    uint64_t observed = __atomic_load_n (&bucket.key, __ATOMIC_ACQUIRE);
+    if (observed != key) {
+      uint64_t expected = observed;
+      if (__atomic_compare_exchange_n (&bucket.key, &expected, key, false,
+                                      __ATOMIC_RELEASE, __ATOMIC_RELAXED)) {
+        strlcpy (bucket.name, name, sizeof (bucket.name));
+        if (observed != 0) {
+          h886_atomic_add (&gH915ProcReadCollisions, 1);
+        }
+      }
+    }
+    h886_atomic_add (&bucket.requests, 1);
+    h886_atomic_add (&bucket.bytes, bytes);
+  }
   const uint64_t key = (lba << 20) ^ (blocks << 8) ^ 0x8890ULL;
   const unsigned bucket = static_cast<unsigned> (
       (lba ^ (lba >> 7) ^ (blocks << 6)) & 63U);
@@ -883,6 +922,20 @@ nativeWatchdogThread (void *, wait_result_t)
              (unsigned long long) h903ReadCommands,
              (unsigned long long) h903ReadBytes,
              (unsigned long long) h903ReadAmplificationX100);
+      IOLog ("NATIVE_H915_UFS_ADAPT: p32=%llu p64=%llu p128=%llu prefetch_bytes=%llu proc_collisions=%llu p0=%s:%llu:%llu p1=%s:%llu:%llu p2=%s:%llu:%llu p3=%s:%llu:%llu p4=%s:%llu:%llu p5=%s:%llu:%llu p6=%s:%llu:%llu p7=%s:%llu:%llu\n",
+             (unsigned long long) __atomic_load_n (&gH915Prefetch32k, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH915Prefetch64k, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH915Prefetch128k, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH915PrefetchBytes, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (&gH915ProcReadCollisions, __ATOMIC_RELAXED),
+             gH915ProcRead[0].name[0] ? gH915ProcRead[0].name : "-", (unsigned long long) __atomic_load_n (&gH915ProcRead[0].requests, __ATOMIC_RELAXED), (unsigned long long) __atomic_load_n (&gH915ProcRead[0].bytes, __ATOMIC_RELAXED),
+             gH915ProcRead[1].name[0] ? gH915ProcRead[1].name : "-", (unsigned long long) __atomic_load_n (&gH915ProcRead[1].requests, __ATOMIC_RELAXED), (unsigned long long) __atomic_load_n (&gH915ProcRead[1].bytes, __ATOMIC_RELAXED),
+             gH915ProcRead[2].name[0] ? gH915ProcRead[2].name : "-", (unsigned long long) __atomic_load_n (&gH915ProcRead[2].requests, __ATOMIC_RELAXED), (unsigned long long) __atomic_load_n (&gH915ProcRead[2].bytes, __ATOMIC_RELAXED),
+             gH915ProcRead[3].name[0] ? gH915ProcRead[3].name : "-", (unsigned long long) __atomic_load_n (&gH915ProcRead[3].requests, __ATOMIC_RELAXED), (unsigned long long) __atomic_load_n (&gH915ProcRead[3].bytes, __ATOMIC_RELAXED),
+             gH915ProcRead[4].name[0] ? gH915ProcRead[4].name : "-", (unsigned long long) __atomic_load_n (&gH915ProcRead[4].requests, __ATOMIC_RELAXED), (unsigned long long) __atomic_load_n (&gH915ProcRead[4].bytes, __ATOMIC_RELAXED),
+             gH915ProcRead[5].name[0] ? gH915ProcRead[5].name : "-", (unsigned long long) __atomic_load_n (&gH915ProcRead[5].requests, __ATOMIC_RELAXED), (unsigned long long) __atomic_load_n (&gH915ProcRead[5].bytes, __ATOMIC_RELAXED),
+             gH915ProcRead[6].name[0] ? gH915ProcRead[6].name : "-", (unsigned long long) __atomic_load_n (&gH915ProcRead[6].requests, __ATOMIC_RELAXED), (unsigned long long) __atomic_load_n (&gH915ProcRead[6].bytes, __ATOMIC_RELAXED),
+             gH915ProcRead[7].name[0] ? gH915ProcRead[7].name : "-", (unsigned long long) __atomic_load_n (&gH915ProcRead[7].requests, __ATOMIC_RELAXED), (unsigned long long) __atomic_load_n (&gH915ProcRead[7].bytes, __ATOMIC_RELAXED));
     }
     // H342: the first alive stamp waited a full minute, so a boot that died around the display
     // start (40-50 s) left no trace at all and the block still held an older boot's text.  Stamp
@@ -5444,18 +5497,30 @@ NativeUfsWindow::doAsyncReadWrite (IOMemoryDescriptor *buffer, UInt64 block,
       cacheSlotsUsed++;
       h886_update_max (&gH903CacheSlotPeak, cacheSlotsUsed);
     }
+    const uint64_t requestBytes = count * 512ULL;
+    uint32_t prefetchLimit = requestBytes <= 8192ULL ? UFS_READAHEAD_32K :
+        (requestBytes <= 32768ULL ? UFS_READAHEAD_64K : UFS_READAHEAD_MAX);
     uint64_t windowEnd = absolute + bytes;
     uint64_t available = windowEnd > page ? windowEnd - page : 0;
-    if (available > readAheadCapacity) {
-      available = readAheadCapacity;
+    if (available > prefetchLimit) {
+      available = prefetchLimit;
     }
     uint32_t blocks = static_cast<uint32_t> ((available + 4095) / 4096);
     if (!blocks) {
       blocks = 1;
     }
-    if (blocks > readAheadCapacity / 4096) {
-      blocks = readAheadCapacity / 4096;
+    if (blocks > prefetchLimit / 4096) {
+      blocks = prefetchLimit / 4096;
     }
+    if (prefetchLimit == UFS_READAHEAD_32K) {
+      h886_atomic_add (&gH915Prefetch32k, 1);
+    } else if (prefetchLimit == UFS_READAHEAD_64K) {
+      h886_atomic_add (&gH915Prefetch64k, 1);
+    } else {
+      h886_atomic_add (&gH915Prefetch128k, 1);
+    }
+    h886_atomic_add (&gH915PrefetchBytes,
+                     static_cast<uint64_t> (blocks) * 4096ULL);
     uint64_t phase = mach_absolute_time ();
     h886_atomic_add (&gH886ReadAheadMisses, 1);
     h886_atomic_add (&gH886ReadAheadMissBytes,

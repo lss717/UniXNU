@@ -29,7 +29,8 @@ diff --git a/bsd/kern/kern_exit.c b/bsd/kern/kern_exit.c
 +	    strcmp(comm, "cryptexd") != 0 && strcmp(comm, "eligibilityd") != 0 &&
 +	    strcmp(comm, "launchd") != 0 && strcmp(comm, "xpcproxy") != 0 &&
 +	    strcmp(comm, "driverkitd") != 0 && strcmp(comm, "backboardd") != 0 &&
-+	    strcmp(comm, "logd_helper") != 0 && strcmp(comm, "logd") != 0) {
++	    strcmp(comm, "logd_helper") != 0 && strcmp(comm, "logd") != 0 &&
++	    strcmp(comm, "fairplayd.A2") != 0) {
 +		return;
 +	}
  	printf("NATIVE_EXIT: pid=%d ppid=%d comm=%s status=0x%x ns=%u code=0x%llx\n",

@@ -33717,6 +33717,13 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 782 (2026-12-10): H914 restores the composite HID; H915 merges adaptive UFS reads and exit diagnostics
+
+- H913's touch-only digitizer did establish a working HID service, but the user-observed ordinary taps and horizontal swipes regressed. H914 therefore restores the H912 keyboard-first composite HID service and keeps the bounded edge-mask inspection. The user confirmed ordinary taps and horizontal swipes work again; the remaining failure is isolated to the bottom-center upward gesture.
+- H914 boot is `dbd604ff5e408b0255c38db1b6b5ad2c0519599bc1e19e0ecdada54640568463`. `NATIVE_H914_TOUCH_SERVICE: mode=keyboard+touch descriptor_bytes=705` and `NATIVE_H912_EDGE_ZONE: installed=1 x_fixed=1032 y_fixed=4098` appeared. A physical upward gesture starting at bottom center produced `edge=1` and `NATIVE_H914_EDGE_MASK ... before=00000007 after=00000807 tip_bit=1`; Y then moved monotonically toward the top. This rejects missing edge-bit delivery as the cause. The next discriminator is SpringBoard/UIKit consumption of the tagged gesture, not another coordinate transform.
+- H915 incorporates the previously requested next-version work: read-ahead is now adapted to the upper request size (32 KiB for reads through 8 KiB, 64 KiB through 32 KiB, 128 KiB otherwise), while retaining four bounded per-window slots and one bounded READ(10) per normal prefetch. `NATIVE_H915_UFS_ADAPT` reports tier counts, prefetch bytes, an eight-bucket process-read aggregation and collision count. `fairplayd.A2` is added to the bounded exit trace so normal versus failed exits carry status, namespace, code, flags and sender.
+- H915 source-only checks pass (`H915-ufs-adaptive-read-check.py`, `git diff --check`). H914 remains user-controlled and was not restarted by tooling; H915 build and runtime validation remain pending at this entry.
+
 ## 781 (2026-12-09): H912 expands the verified vertical edge gesture band
 
 - H911 confirmation: tapping the lower-right control and horizontal swipes work, but upward swipe still has no action. This validates the zero-offset F12 read, `status=1`, `transform=0`, and 8 ms polling at the ordinary-touch level.
