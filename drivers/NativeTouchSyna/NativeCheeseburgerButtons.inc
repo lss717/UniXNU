@@ -64,7 +64,7 @@ static void thread(void *,wait_result_t) {
     unmap(core);
     if(!ready){h918_keys[0]=UINT64_MAX;for(auto &c:channels)unmap(c);IOLog("NATIVE_H918_BUTTONS: ready=0\n");return;}
     h918_keys[0]=1;IOLog("NATIVE_H918_BUTTONS: ready=1 ver=%llx chord=enabled\n",(unsigned long long)h918_keys[1]);
-    unsigned failures=0,stable=0;uint32_t candidate=0,last=0;bool released=false;
+    unsigned failures=0,stable=0;uint32_t candidate=0,last=0;bool armed=false;
     for(;;) {
         uint8_t raw[3]={};int rc=0;
         for(unsigned k=0;k<3&&!rc;++k)rc=readStatus(channels[k],0x10,raw[k]);
@@ -77,12 +77,15 @@ static void thread(void *,wait_result_t) {
         uint32_t mask=keyMask(raw[0],raw[1],raw[2]);
         if(mask!=candidate){candidate=mask;stable=1;}else if(stable<2)++stable;
         if(stable==2) {
-            if(!released) {
-                if(!mask){released=true;deliver(0);}
+            if(!armed) {
+                const bool bothReleased=(raw[1]&1)&&(raw[2]&1);
+                if(bothReleased){armed=true;last=0;deliver(0);}
             } else if(mask!=last) {
-                if((mask&12)==12&&(last&12)!=12&&h918_keys[9]<32) {
+                const bool bothPressed=!(raw[1]&1)&&!(raw[2]&1);
+                if(bothPressed&&(last&12)!=12&&h918_keys[9]<32) {
                     __atomic_store_n(&native_hid_input_command,1,__ATOMIC_RELEASE);
                     h918_keys[9]=h918_keys[9]+1;
+                    armed=false;
                     IOLog("NATIVE_H918_HOME_CHORD: n=%llu raw=%06llx\n",
                           (unsigned long long)h918_keys[9],(unsigned long long)h918_keys[4]);
                 }

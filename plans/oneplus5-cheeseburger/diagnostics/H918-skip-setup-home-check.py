@@ -26,8 +26,10 @@ def main() -> None:
             "Home request marker is absent")
     require('#include "NativeCheeseburgerButtons.inc"' in touch,
             "button observer is not compiled with touch")
-    require("(mask&12)==12" in buttons and "h918_keys[9]<32" in buttons,
+    require("bothPressed" in buttons and "h918_keys[9]<32" in buttons,
             "volume chord gate is missing or unbounded")
+    require("bothReleased" in buttons and "armed=false" in buttons,
+            "volume chord is not re-armed only after a verified release")
     require("NATIVE_H918_HOME_CHORD" in buttons,
             "volume chord marker is absent")
     require("GPIO121" not in buttons and "25,39,41,63,121" not in touch,
