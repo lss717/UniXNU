@@ -19,10 +19,10 @@ def require(condition: bool, message: str) -> None:
 
 def main() -> None:
     text = SOURCE.read_text(encoding="utf-8")
-    require("native_touch_transform=0;" in text,
-            "hardware-verified transform 0 is not the default")
-    require("uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=0;" in text,
-            "runtime transform fallback is not 0")
+    require("native_touch_transform=3;" in text,
+            "vendor two-axis inversion is not the default")
+    require("uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=3;" in text,
+            "runtime transform fallback is not 3")
     require("if(!(status&3u))continue;" in text,
             "contact validity still includes non-contact bit 2")
     require("native_touch_ids[cnt]=int(i+1);" in text,
@@ -39,8 +39,8 @@ def main() -> None:
     require("native_touch_raw_max_x,__ATOMIC_ACQUIRE" in hid and
             "native_touch_raw_max_y,__ATOMIC_ACQUIRE" in hid,
             "HID normalization still uses physical maxima as raw maxima")
-    require(text.count("NATIVE_H905_TOUCH_DOMAIN:") == 1,
-            "H905 raw-domain marker is not unique")
+    require(text.count("NATIVE_H906_TOUCH_MAP:") == 1,
+            "H906 touch-domain/orientation marker is not unique")
     if REFERENCE.is_file():
         reference = REFERENCE.read_text(encoding="utf-8")
         require("if(o[0]!=1)continue;" in reference,
@@ -48,7 +48,7 @@ def main() -> None:
         require("f.id[j]=i+1;" in reference,
                 "reference no longer uses stable object slots")
     print("H904 stable touch contact-id static gate: PASS")
-    print("default transform: 0")
+    print("default transform: 3")
     print("validity mask: 0x03")
     print("contact id: object slot + 1")
 

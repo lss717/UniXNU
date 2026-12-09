@@ -27,9 +27,9 @@ extern "C" {
 volatile uint32_t native_touch_seq=0, native_touch_count=0, native_touch_hid_reports=0;
 volatile int native_touch_xs[12]={}, native_touch_ys[12]={}, native_touch_ids[12]={};
 volatile uint32_t native_touch_raw_max_x=4095, native_touch_raw_max_y=4095;
-// DinnerABC's physically verified OP5 setup uses transform=0. The Windows INF
-// inversion bits are not evidence for this panel's controller orientation.
-volatile uint32_t native_touch_max_x=30480,native_touch_max_y=20320,native_touch_transform=0;
+// The OnePlus 5 S3320 vendor path subtracts both axes from their physical
+// maxima, so bit 0 (X flip) and bit 1 (Y flip) must both be enabled.
+volatile uint32_t native_touch_max_x=30480,native_touch_max_y=20320,native_touch_transform=3;
 }
 typedef void (*TouchSink)(void *);
 static TouchSink gTouchSink=nullptr;static void *gTouchSinkTarget=nullptr;
@@ -376,7 +376,7 @@ int NativeTouchSyna::bringUp(){
     const int cok=f12Query&&readDescriptor(f12Query+4,cdesc);
     const int dok=f12Query&&readDescriptor(f12Query+7,ddesc);
     const NativeRmiItem *control8=descriptorItem(cdesc,8),*data1=descriptorItem(ddesc,1);
-    uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=0;
+    uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=3;
     uint8_t range[4]={};uint16_t rangeAddress=0;unsigned rangeSize=0;int rangeRc=0;const char *rangeSource="fallback";
     if(f12Control&&control8&&control8->size>=4){
         rangeSize=control8->size>sizeof(range)?sizeof(range):control8->size;
@@ -396,7 +396,7 @@ int NativeTouchSyna::bringUp(){
         data1?1:0,data1?data1->offset:0,data1?data1->size:0,rangeAddress,rangeRc,
         range[0],range[1],range[2],range[3],touchObjects,touchPacket);
     IOLog("NATIVE_H904_TOUCH_ID: transform=%u validity=0x3 id=slot+1\n",transform);
-    IOLog("NATIVE_H905_TOUCH_DOMAIN: raw=%u,%u physical=%u,%u transform=%u validity=0x3 id=slot+1\n",
+    IOLog("NATIVE_H906_TOUCH_MAP: raw=%u,%u physical=%u,%u transform=%u validity=0x3 id=slot+1\n",
         native_touch_raw_max_x,native_touch_raw_max_y,maxX,maxY,transform);
     return 0;
 }
