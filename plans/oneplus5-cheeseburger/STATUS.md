@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 786 (2026-12-10): H919 rollback does not reproduce the fast H918 boot when rebuilt from source
+
+- H918's preserved boot `8201c235...6574` again reached first selector `989.662390 s` and first transfer/retirement `1009.646729/1009.647814 s` on the same device and persistent Data state. It continued to `1434` retirements by `1128.320412 s`; automatic Home was capped at two requests and no chord-generated Home request appeared.
+- An H918 checkout plus the verified-release volume chord fix (`3394671`, kernel `9ec04c3f...b1c`, boot `e2aae2e1...f7c`) reached CDC and display-service startup but had no selector through `1742 s`; it emitted no Home request. That run therefore neither accepted the button fix nor reproduced H918's fast frame path.
+- A cache-cleared rebuild from the exact H918 commit `1c686fc` (HID `4142340`, NativeMetal `a1a7622`, device `84f852c`) produced kernel `60ffc61b...a090` and boot `5ea9c266...5497`, with identical Data/addon/trust inputs and matching embedded-readback, UUID, skip-setup, PMGR, FAT, segment and 996-byte argument gates. It still had no selector through `2195 s`; `winFlight=ufsFlight=0`, no storage fault occurred, and SpringBoard remained in the stage containing did-finish enter but not did-finish return.
+- Offline comparison of preserved H918 kernel `4c92ccf5...df66` and rebuilt kernel `60ffc61b...a090` found identical file size and identical `__TEXT_EXEC`, `__DATA_CONST`, `__DATA`, `__PRELINK_TEXT`, and `__PLK_TEXT_EXEC` contents. The only section differences were ten bytes in `__TEXT.__const` (build-version text), one KCID value in `__PRELINK_INFO`, and `__LINKEDIT` build metadata.
+- Because the old artifact is repeatably fast in the same persistent device state while newly linked metadata is repeatedly slow, persistent Data alone is excluded as the sole cause. The next controlled experiment must isolate boot-image random seed/KCID from kernel metadata; no unsafe PC sampler or further display/copy changes should be added first. The old H918 control run remains user-controlled with no automatic reboot.
+
 ## 785 (2026-12-10): post-first-frame gray field is already in the SpringBoard source surface
 
 - H917's first full-frame request appeared at `954.219802 s`; by `959.587636 s` the second client surface was a uniform light-gray lock screen. The user photograph shows the expected `Hallo` / German swipe-up lock UI over that gray field.
