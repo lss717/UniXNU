@@ -184,18 +184,18 @@ def build(ctx, kernel=None):
     data = expand(args.data_ramdisk) if getattr(args, 'data_ramdisk', None) else None
     if data and not data.is_file():
         raise Error(f'Data ramdisk not found: {data}')
-    owner_data_evidence = None
-    if data:
-        try:
-            owner_data_evidence = verify_payload_inputs(data, kernel)
-        except (OSError, RuntimeError, ValueError) as error:
-            raise Error(f'owner Data UUID gate failed: {error}') from error
     if getattr(args, 'skip_setup', False):
         if not data:
             raise Error('--skip-setup edits the Data seed: pass the original one with --data-ramdisk FILE')
         if not spec.get('skip_setup_tool'):
             raise Error('board.toml [payload] has no skip_setup_tool')
         data = skip_setup_seed(ctx, data, spec['skip_setup_tool'])
+    owner_data_evidence = None
+    if data:
+        try:
+            owner_data_evidence = verify_payload_inputs(data, kernel)
+        except (OSError, RuntimeError, ValueError) as error:
+            raise Error(f'owner Data UUID gate failed: {error}') from error
     addon = expand(args.gpu_addon) if getattr(args, 'gpu_addon', None) else None
     if addon and (not addon.is_file() or addon.read_bytes()[:8] != b'NGPUADD2'):
         raise Error(f'GPU addon not found or not made by scripts/make-gpu-addon.py: {addon}')
