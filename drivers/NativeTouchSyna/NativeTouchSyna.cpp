@@ -69,8 +69,8 @@ extern "C" IOService *native_hid_touch_allocate(void) __attribute__((weak));
 
 class NativeTouchSyna : public IOService {
     OSDeclareDefaultStructors(NativeTouchSyna)
-    OSSharedPtr<IOMemoryMap> seMap,gccMap,pinMap[9];
-    volatile uint32_t *se=nullptr,*gcc=nullptr,*pin[9]={};
+    OSSharedPtr<IOMemoryMap> seMap,gccMap,pinMap[4];
+    volatile uint32_t *se=nullptr,*gcc=nullptr,*pin[4]={};
     IOTimerEventSource *timer=nullptr;
     IOTimerEventSource *armTimer=nullptr;
     IOWorkLoop *ownWl=nullptr;   // H791b: this IOService has no loop before start(); we own ours
@@ -80,19 +80,10 @@ class NativeTouchSyna : public IOService {
     uint32_t f12Query=0,f12Control=0,f12Data=0,f12Attn=0x0C;
     uint32_t touchObjects=10,touchPacket=80;
     uint32_t touchFrames=0,attFrames=0,failStreak=0;
-    uint32_t lastCount=0,fpIrqLast=0,fpIrqEdges=0;
+    uint32_t lastCount=0;
     bool armed=false;
     static void tick(OSObject *,IOTimerEventSource *);
     static void armFired(OSObject *,IOTimerEventSource *);
-    void pollFingerprint(){
-        if(!pin[8])return;
-        const uint32_t level=pin[8][kTlmmGpioIoWord]&1u;
-        if(level&&!fpIrqLast){
-            ++fpIrqEdges;
-            if(fpIrqEdges<=8)IOLog("NATIVE_H916_FP_RAW_EDGE: n=%u level=%u accepted_home=0 reason=protocol_unverified\n",fpIrqEdges,level);
-        }
-        fpIrqLast=level;
-    }
     uint32_t seR(unsigned o){uint32_t x=se[o/4];__asm__ volatile("dmb sy":::"memory");return x;}
     void seW(unsigned o,uint32_t v){se[o/4]=v;__asm__ volatile("dsb sy":::"memory");}
     int qupState(unsigned req,unsigned mask){for(unsigned i=0;i<200;++i){uint32_t v=seR(QUP_STATE);
@@ -499,7 +490,7 @@ void NativeTouchSyna::poll(){
 
 void NativeTouchSyna::tick(OSObject *,IOTimerEventSource *){
     NativeTouchSyna *d=gTouch;
-    if(d){d->pollFingerprint();d->poll();if(d->timer)d->timer->setTimeoutMS(8);}
+    if(d){d->poll();if(d->timer)d->timer->setTimeoutMS(8);}
 }
 
 bool NativeTouchSyna::start(IOService *provider){
@@ -520,27 +511,12 @@ bool NativeTouchSyna::arm(){
         if(mem){gccMap=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
         if(!gccMap){IOLog("NATIVE_TOUCH_SYN: GCC map failed\n");return false;}
         gcc=reinterpret_cast<volatile uint32_t *>(gccMap->getAddress());}
-    const unsigned gp[]={87,88,89,125,25,39,41,63,121};
-    for(unsigned i=0;i<9;++i){
+    const unsigned gp[]={87,88,89,125};
+    for(unsigned i=0;i<4;++i){
         IODeviceMemory *mem=IODeviceMemory::withRange(0x03400000ULL+0x900000ULL+uint64_t(gp[i])*0x1000ULL,0x1000);
         if(mem){pinMap[i]=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
         if(!pinMap[i]){IOLog("NATIVE_TOUCH_SYN: pin %u map failed\n",gp[i]);return false;}
         pin[i]=reinterpret_cast<volatile uint32_t *>(pinMap[i]->getAddress());}
-    // H916: identify the vendor straps and observe the raw shared IRQ. No
-    // sensor register command, reset or HID Home is issued here. A strap and
-    // an IRQ edge are not sufficient to classify a tap until the exact FPC or
-    // Goodix nav protocol is verified.
-    pin[4][0]=(pin[4][0]&~(0x3fu|(7u<<6)|(1u<<9)))|(3u<<6)|3u|(1u<<9);
-    pin[4][kTlmmGpioIoWord]=1;
-    for(unsigned i=5;i<8;++i)pin[i][0]=(pin[i][0]&~(0x3fu|(7u<<6)|(1u<<9)))|(3u<<6);
-    pin[8][0]=(pin[8][0]&~(0x3fu|(7u<<6)|(1u<<9)))|(3u<<6);
-    busyUs(1000);
-    const uint32_t id0=pin[5][kTlmmGpioIoWord]&1u,id1=pin[6][kTlmmGpioIoWord]&1u,id2=pin[7][kTlmmGpioIoWord]&1u;
-    const unsigned fpId=(id0<<2)|(id1<<1)|id2;
-    const char *fpModel=fpId==5?"goodix-gfp5288":fpId==3?"fpc1263-truly":fpId==6?"fpc1263-of":
-        fpId==7?"fpc1245-of":fpId==4?"fpc1245-primax":fpId==1?"fpc1245-truly":fpId==2?"fpc1263-fp":"unknown";
-    fpIrqLast=pin[8][kTlmmGpioIoWord]&1u;
-    IOLog("NATIVE_H916_FP_ID: id=%u%u%u model=%s irq121=%u accepted_home=0 reason=protocol_unverified\n",id0,id1,id2,fpModel,fpIrqLast);
     IOLog("NATIVE_TOUCH_SYN: windows mapped se=%p\n",(void *)se);
     // H791b: arm() may run BEFORE start(), when the object has no workloop yet -
     // getWorkLoop() would be null and the deferred bringUp timer would never fire
