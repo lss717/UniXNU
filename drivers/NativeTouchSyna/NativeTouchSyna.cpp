@@ -469,14 +469,15 @@ void NativeTouchSyna::poll(){
         if(touchFrames&&touchFrames%64==0)IOLog("NATIVE_TOUCH_SYN: released seq=%u\n",native_touch_seq);
         return;}
     if(n>touchObjects||touchPacket<8*touchObjects||touchPacket>80)return;
-    uint8_t buf[1+80];
-    if(!readReg(f12Data,buf,1+touchPacket))return;
+    uint8_t buf[80]={};
+    if(touchPacket>sizeof(buf)||!readReg(f12Data,buf,touchPacket))return;
     unsigned cnt=0;
-    for(unsigned i=0;i<n;++i){const uint8_t *r=buf+1+i*8;unsigned status=r[0];
-        // F12 presence is the low two-bit contact type. Bit 2 and the high bits
-        // are not a contact identifier; accepting them produced phantom contacts
-        // with changing IDs for the same physical finger.
-        if(!(status&3u))continue;
+    for(unsigned i=0;i<n;++i){const uint8_t *r=buf+i*8;unsigned status=r[0];
+        // H910: match DinnerABC's hardware-verified decoder. Data1 begins at
+        // byte zero; the previous +1 read shifted status and both coordinates.
+        // A present F12 object reports status 1. Do not derive contact identity
+        // from high status bits.
+        if(status!=1u)continue;
         unsigned x=(unsigned(r[2]&0xf)<<8)|r[1];unsigned y=(unsigned(r[4]&0xf)<<8)|r[3];
         if(cnt<12){native_touch_xs[cnt]=int(x);native_touch_ys[cnt]=int(y);native_touch_ids[cnt]=int(i+1);}
         ++cnt;}
@@ -552,7 +553,7 @@ void NativeTouchSyna::armFired(OSObject *,IOTimerEventSource *t){
         d->timer=IOTimerEventSource::timerEventSource(d,&NativeTouchSyna::tick);
         if(wl&&d->timer&&wl->addEventSource(d->timer)==kIOReturnSuccess){
             d->timer->setTimeoutMS(200);
-            IOLog("NATIVE_H909_TOUCH_RATE: poll_ms=8 target_hz=125 transform=0\n");
+            IOLog("NATIVE_H910_TOUCH_LAYOUT: poll_ms=8 target_hz=125 transform=0 data_offset=0 packet=%u status=1\n",touchPacket);
         }
         else IOLog("NATIVE_TOUCH_SYN: timer attach failed\n");}
 }

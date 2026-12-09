@@ -23,8 +23,10 @@ def main() -> None:
             "DinnerABC-verified identity transform is not the default")
     require("uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=0;" in text,
             "runtime transform fallback is not 0")
-    require("if(!(status&3u))continue;" in text,
-            "contact validity still includes non-contact bit 2")
+    require("const uint8_t *r=buf+i*8;unsigned status=r[0];" in text,
+            "F12 data does not start at byte zero")
+    require("if(status!=1u)continue;" in text,
+            "contact validity is not the reference status==1 rule")
     require("native_touch_ids[cnt]=int(i+1);" in text,
             "contact id is not the stable RMI slot")
     require("int(status>>5)" not in text,
@@ -43,8 +45,8 @@ def main() -> None:
             "H906 touch-domain/orientation marker is not unique")
     require("d->timer->setTimeoutMS(8);" in text,
             "touch polling interval is not 8 ms")
-    require(text.count("NATIVE_H909_TOUCH_RATE:") == 1,
-            "H909 target-rate marker is not unique")
+    require(text.count("NATIVE_H910_TOUCH_LAYOUT:") == 1,
+            "H910 data-layout/rate marker is not unique")
     if REFERENCE.is_file():
         reference = REFERENCE.read_text(encoding="utf-8")
         require("if(o[0]!=1)continue;" in reference,
@@ -54,6 +56,7 @@ def main() -> None:
     print("H904 stable touch contact-id static gate: PASS")
     print("default transform: 0")
     print("touch polling: 8 ms target")
+    print("F12 data offset: 0; status: 1")
     print("validity mask: 0x03")
     print("contact id: object slot + 1")
 
