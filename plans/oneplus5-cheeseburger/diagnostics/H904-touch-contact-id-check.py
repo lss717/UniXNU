@@ -33,6 +33,14 @@ def main() -> None:
             "bounded touch row does not expose stable id")
     require(text.count("NATIVE_H904_TOUCH_ID:") == 1,
             "H904 runtime marker is not unique")
+    hid = (ROOT / "drivers/NativeHidInput/NativeHidInput.cpp").read_text(encoding="utf-8")
+    require("native_touch_raw_max_x" in text and "native_touch_raw_max_y" in text,
+            "12-bit raw coordinate domain is not published")
+    require("native_touch_raw_max_x,__ATOMIC_ACQUIRE" in hid and
+            "native_touch_raw_max_y,__ATOMIC_ACQUIRE" in hid,
+            "HID normalization still uses physical maxima as raw maxima")
+    require(text.count("NATIVE_H905_TOUCH_DOMAIN:") == 1,
+            "H905 raw-domain marker is not unique")
     if REFERENCE.is_file():
         reference = REFERENCE.read_text(encoding="utf-8")
         require("if(o[0]!=1)continue;" in reference,
