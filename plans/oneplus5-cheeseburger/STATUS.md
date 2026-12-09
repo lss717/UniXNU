@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 788 (2026-12-10): H922 injects one bounded edge swipe and one Home fallback
+
+- H922 ports the bounded control idea used by Dizi: after the first two real Legacy transfers, the existing 8 ms touch poller emits 31 one-finger frames from raw `(540,1910)` to `(540,800)`, then requests exactly one Consumer Home fallback about 1.5 seconds after lift. The previous two fixed auto-Home requests are removed. The PMIC chord now tests the decoded mask (`(mask & 12) == 12`) instead of interpreting `raw=000000` as two held volume keys.
+- Source heads are UniXNU `ad96c86`, NativeHidInput `79b3e6f`, and device `abe2a49`. Kernel is `5d1b5080...4400` (52,928,512 B), payload is `8451bbdc...3ef9`, and boot is `427c9288...b254`. The segment audit keeps all 18 VM addresses/sizes and file offsets equal to H918; only `__LINKEDIT.filesize` grows by 160 bytes, yielding segment digest `d471baeb...7342`. PMGR uses H908 reference `794c3655...335e`; Data `9bb6bdf2...c6a2`, addon `5b32de39...16b6`, and trust `72257c9a...382c` are byte-identical to H918.
+- The unique `16149951` accepted one temporary boot; CDC/COM8, Data `state=2/header=0`, eight CPUs and display initialization passed. First selector 4 was `961.964824 s`; first transfer/retirement were `966.215914/966.216105 s`, earlier than H921.
+- Synthetic swipe armed at `995.470150 s`; every reported frame carried the edge marker and `TOUCH19 event=6 result=0 nodrv=0`, and the sequence completed at `995.778586 s`. The single fallback was requested at `1000.093978 s` and consumed at `1001.087142 s`; no repeated chord requests appeared. Runtime transport is proven, while whether the physical screen changed to the home screen remains a user-observation result.
+- H922 remains running under user control with no automatic reboot. Artifacts and logs are under `logs/h922-bounded-home-swipe/`.
+
 ## 787 (2026-12-10): H921 old-seed hybrid reproduces the H918 fast first-frame path
 
 - H921 keeps the clean H918 rebuild kernel `60ffc61b...a090`, exact H918 Data/addon/trust, and restores the preserved H918 ADT image byte-for-byte (`98d01d52...29e34`). Boot is `9eb50b19...d88df` and payload is `9109028e...c74ee`.
