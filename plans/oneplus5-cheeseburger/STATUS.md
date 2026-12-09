@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 787 (2026-12-10): H921 old-seed hybrid reproduces the H918 fast first-frame path
+
+- H921 keeps the clean H918 rebuild kernel `60ffc61b...a090`, exact H918 Data/addon/trust, and restores the preserved H918 ADT image byte-for-byte (`98d01d52...29e34`). Boot is `9eb50b19...d88df` and payload is `9109028e...c74ee`.
+- First selector 4 appeared at `986.451855 s`, first successful transfer at `987.985116 s`, and first observed retirement at `990.812567 s`; this closely reproduces preserved H918 (`selector4=989.657736 s`) and shows that clean build metadata does not necessarily prevent the fast path.
+- Stage progression converged on H918: `0183f4ff` at `812.42 s` vs `811.04 s`, `019bf4ff` at `857.14 s` vs `861.05 s`, and `01dbf4ff` at `937.15 s` vs `934.50 s`. The old random seed is the decisive restored boot input in this controlled pair.
+- The first Legacy copy took `1.197451 s`, but the next copy was `22.434 ms` and subsequent samples remained near `21-23 ms`; the first copy is a cold-start transient. By `1131.242092 s`, panel writes had `copy=1721`, `blank=0`, rows 0-1919, and retirement had passed 1,750 frames. No null-surface/power-off fallback occurred in the observed post-frame window.
+- H921 remains running under user control with no automatic reboot. The live capture is `logs/h921-old-seed/run-1`; user-observed text/overlay and touch behavior remain the required physical acceptance layer.
+
 ## 786 (2026-12-10): H919 rollback does not reproduce the fast H918 boot when rebuilt from source
 
 - H918's preserved boot `8201c235...6574` again reached first selector `989.662390 s` and first transfer/retirement `1009.646729/1009.647814 s` on the same device and persistent Data state. It continued to `1434` retirements by `1128.320412 s`; automatic Home was capped at two requests and no chord-generated Home request appeared.
