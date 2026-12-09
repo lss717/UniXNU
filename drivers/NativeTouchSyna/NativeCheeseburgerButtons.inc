@@ -12,7 +12,7 @@ extern "C" void native_buttons_set_sink(void (*fn)(void *,uint32_t),void *contex
     __atomic_store_n(&h918_button_sink,fn,__ATOMIC_RELEASE);
 }
 
-namespace h918_keys {
+namespace h918_button_ns {
 struct Window {IOMemoryMap *map=nullptr;volatile uint32_t *va=nullptr;};
 static bool mapWindow(Window &w,uint64_t base,uint64_t bytes) {
     IODeviceMemory *mem=IODeviceMemory::withRange(base,bytes);
@@ -104,7 +104,7 @@ static void h918_buttons_start(void) {
         return;
     }
     thread_t thread=nullptr;
-    if(kernel_thread_start(h918_keys::thread,nullptr,&thread)!=KERN_SUCCESS) {
+    if(kernel_thread_start(h918_button_ns::thread,nullptr,&thread)!=KERN_SUCCESS) {
         h918_keys[0]=UINT64_MAX-2;
         IOLog("NATIVE_H918_BUTTONS: ready=0 thread_start_failed\n");
         return;
