@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 781 (2026-12-09): H912 expands the verified vertical edge gesture band
+
+- H911 confirmation: tapping the lower-right control and horizontal swipes work, but upward swipe still has no action. This validates the zero-offset F12 read, `status=1`, `transform=0`, and 8 ms polling at the ordinary-touch level.
+- H912 changes only the IOHID edge-tip mapping used by Home-style upward gestures. The previous vertical activation band was only 48 sensor pixels; the observed first up-swipe contact was approximately 94 display pixels above the bottom edge. The vertical band is now 120 display pixels, while the horizontal threshold is unchanged.
+- Source heads are UniXNU `99888cfad36c62277375c5dcd458d183cbd2c0be`, NativeHidInput `4c3a475bb640d31b76006dd7e3268386c744aa2a`, and device `e9296d4af8cc20209165bad3a2c9a8d40e9ce2c1`. Kernel is `0bfcf33be9cdf0642647bea86509546002bf61339cf5e2a48d17671d86434b01`, payload `5d42ed62f883c49a81b74bd4dfc50987866379efc4052f25e9fe807ee0893474`, boot `616a59a8e77d51350168e0e467862b7e1010cd76a50dd3cb0983fac492a53aa0`. Embedded readback, UUID, PMGR, segment/FAT and bootargs gates pass.
+- H912 booted once with RC 0 in 12.198 seconds. `NATIVE_H912_EDGE_ZONE: installed=1 x_fixed=1032 y_fixed=4098` appeared at `125.762557 s`; first frame was `981.955548 s`. The first observed upward contact logged `NATIVE_H912_EDGE_CONTACT: n=1 x=32494 y=65536 edge=1`, and the next three contacts also remained `edge=1`, proving that the intended bottom-edge flag was applied. In the first gesture, raw Y changed monotonically from 1919 to 1377 and normalized HID Y from 32767 to 23512.
+- The device remains user-controlled. The next acceptance is a visible upward gesture response and, if still absent, tracing the tagged HID event into backboardd/SpringBoard rather than changing coordinate transforms again.
+
 ## 780 (2026-12-09): H910 adopts DinnerABC's zero-offset F12 decode with identity transform and 125 Hz polling
 
 - H908 was user-tested and still failed: a physical vertical gesture still caused horizontal movement. The DinnerABC/UniXNU-cheeseburger reference at `a42377d08efcd3c1a5bc71a1161788ed676267a5` explicitly records that `transform=3` inverted both axes on this panel and that `transform=0` was physically confirmed to restore tap and swipe direction. H908's `transform=7` is therefore rejected.
