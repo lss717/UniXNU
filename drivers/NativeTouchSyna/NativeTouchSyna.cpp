@@ -26,6 +26,7 @@ extern struct kmod_info g_kernel_kmod_info;
 extern "C" {
 volatile uint32_t native_touch_seq=0, native_touch_count=0, native_touch_hid_reports=0;
 volatile int native_touch_xs[12]={}, native_touch_ys[12]={}, native_touch_ids[12]={};
+volatile uint32_t native_touch_max_x=30480,native_touch_max_y=20320,native_touch_transform=3;
 }
 typedef void (*TouchSink)(void *);
 static TouchSink gTouchSink=nullptr;static void *gTouchSinkTarget=nullptr;
@@ -67,7 +68,7 @@ class NativeTouchSyna : public IOService {
     uint32_t hbTicks=0;
     unsigned outFifo=0,inFifo=0,outBlock=0,inBlock=0;
     uint32_t clockCtl=0x300|93;
-    uint32_t f12Data=0,f12Attn=0x0C;
+    uint32_t f12Control=0,f12Data=0,f12Attn=0x0C;
     uint32_t touchFrames=0,attFrames=0,failStreak=0;
     uint32_t lastCount=0;
     bool armed=false;
@@ -330,7 +331,25 @@ int NativeTouchSyna::bringUp(){
     else IOLog("NATIVE_TOUCH_SYN: ACK pdt0=%02x%02x%02x%02x\n",pdt[0],pdt[1],pdt[2],pdt[3]);
     if(readReg(0xE3,f01,4))IOLog("NATIVE_TOUCH_SYN: F01 q/c/ctl/data=%02x/%02x/%02x/%02x\n",f01[0],f01[1],f01[2],f01[3]);
     if(readReg(0xDD,f12,4)){IOLog("NATIVE_TOUCH_SYN: F12 q/c/ctl/data=%02x/%02x/%02x/%02x\n",f12[0],f12[1],f12[2],f12[3]);
-        f12Data=f12[3];}
+        f12Control=f12[2];f12Data=f12[3];}
+    // H901: use the controller's F12 Control8 maxima instead of the Novatek
+    // 30480x20320 constants, which belong to a different panel and compress a
+    // real 12-bit OP5 coordinate into a small corner. The transform mask selects
+    // raw-axis inversion/swap; default 3 matches the OP5 Windows INF.
+    uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=3;
+    if(f12Control){
+        uint8_t range[4]={};
+        if(readReg(f12Control+8,range,sizeof(range))){
+            const uint32_t x=unsigned(range[0])|(unsigned(range[1])<<8);
+            const uint32_t y=unsigned(range[2])|(unsigned(range[3])<<8);
+            if(x>=1000&&y>=1000){maxX=x;maxY=y;}
+        }
+    }
+    if(PE_parse_boot_argn("cheeseburger-touch-transform",&transform,sizeof(transform)))transform&=7;
+    __atomic_store_n(&native_touch_max_x,maxX,__ATOMIC_RELEASE);
+    __atomic_store_n(&native_touch_max_y,maxY,__ATOMIC_RELEASE);
+    __atomic_store_n(&native_touch_transform,transform,__ATOMIC_RELEASE);
+    IOLog("NATIVE_H901_TOUCH_RANGE: max=%u,%u transform=%u\n",maxX,maxY,transform);
     return 0;
 }
 
