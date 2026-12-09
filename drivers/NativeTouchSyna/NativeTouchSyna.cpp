@@ -19,6 +19,10 @@
 #include <libkern/c++/OSKext.h>
 #include <IOKit/OSMessageNotification.h>   // OSNoRetain (kept from the pre-H790 file)
 extern "C" {
+#include <kern/thread.h>
+#include <kern/sched_prim.h>
+}
+extern "C" {
 #include <pexpert/pexpert.h>
 extern struct kmod_info g_kernel_kmod_info;
 }
@@ -37,6 +41,7 @@ static TouchSink gTouchSink=nullptr;static void *gTouchSinkTarget=nullptr;
 extern "C" void native_touch_set_sink(TouchSink cb,void *target){gTouchSink=cb;gTouchSinkTarget=target;}
 static void touchSinkNotify(){if(gTouchSink)gTouchSink(gTouchSinkTarget);}
 extern "C" void native_touch_set_sink(TouchSink, void *);
+#include "NativeCheeseburgerButtons.inc"
 
 // H902: bounded RMI4 descriptor parser. F12 function/control/data register
 // numbers are not fixed: Control8 and Data1 live at descriptor-relative offsets.
@@ -503,6 +508,7 @@ bool NativeTouchSyna::start(IOService *provider){
 
 bool NativeTouchSyna::arm(){
     if(armed)return true;
+    h918_buttons_start();
     {IODeviceMemory *mem=IODeviceMemory::withRange(0xc179000ULL,0x1000);
         if(mem){seMap=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
         if(!seMap){IOLog("NATIVE_TOUCH_SYN: SE map failed\n");return false;}
