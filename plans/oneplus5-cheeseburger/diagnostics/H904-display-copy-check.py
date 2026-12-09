@@ -42,7 +42,7 @@ def main() -> None:
             "FGRID diagnostics are not gated")
     require("NATIVE_H904_FBCOPY_AGG:" in text,
             "aggregate copy output missing")
-    require("NATIVE_H904_FBCOPY: workers=" in text,
+    require("NATIVE_H904_FBCOPY_WORKERS: workers=" in text,
             "worker startup marker missing")
     require("if (!native_legacy_copy_layout(destination" in request and
             "firstRow>lastRow || lastRow>height" in request,
