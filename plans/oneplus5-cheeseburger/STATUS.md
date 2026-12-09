@@ -33717,6 +33717,12 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 785 (2026-12-10): post-first-frame gray field is already in the SpringBoard source surface
+
+- H917's first full-frame request appeared at `954.219802 s`; by `959.587636 s` the second client surface was a uniform light-gray lock screen. The user photograph shows the expected `Hallo` / German swipe-up lock UI over that gray field.
+- On the second and subsequent frame, `NATIVE_LEGACY_SAMPLE` reports source and destination identical, for example `s0=d0=ff9a9a9a`, `sM=dM=ffa0a0a0`, `sB=dB=ffa5a5a5`. `NATIVE_LEGACY_FGRID` reports all `540/540` cells bright on both `side=s` and `side=d`. This location is also triggered by `backboardd` and catches window-server transactions after their final pixel handoff.
+- Therefore NativeLegacyDisplay's copy, stride and BGRA transport are not adding a white mask: the light-gray field and white lock-screen text are already present in the IOSurface produced by SpringBoard/UIKit. The remaining likely layer is a missing or fallback lock-screen wallpaper/poster or a translucent system material rendered against an absent background; the current evidence cannot distinguish those without the layer/scene identity and a full exported source surface. Do not change the framebuffer copy based on these samples.
+
 ## 784 (2026-12-10): H917 removes the H916 pin probe and restores CDC
 
 - H917 reverts only the direct fingerprint GPIO25/39/41/63/121 access and its gate markers. Source comparison against the known-good H915 files is empty; the final kernel contains no `NATIVE_H916_FP_ID` or `NATIVE_H916_FP_RAW_EDGE` strings.
