@@ -48,6 +48,10 @@ def main() -> None:
     require(hid.count("NATIVE_H912_EDGE_ZONE:") == 1 and
             hid.count("NATIVE_H912_EDGE_CONTACT:") == 1,
             "H912 edge diagnostics are not unique")
+    require("if(device)device->setTouchOnly();return device;" in hid,
+            "H913 does not publish the touch-only primary digitizer")
+    require(hid.count("NATIVE_H913_TOUCH_SERVICE:") == 1,
+            "H913 touch-service marker is not unique")
     require(text.count("NATIVE_H906_TOUCH_MAP:") == 1,
             "H906 touch-domain/orientation marker is not unique")
     require("d->timer->setTimeoutMS(8);" in text,
@@ -65,6 +69,7 @@ def main() -> None:
     print("touch polling: 8 ms target")
     print("F12 data offset: 0; status: 1")
     print("vertical edge activation: 120 px")
+    print("touch service: touch-only primary digitizer")
     print("validity mask: 0x03")
     print("contact id: object slot + 1")
 
