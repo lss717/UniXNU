@@ -36,6 +36,7 @@ volatile uint32_t native_touch_raw_max_x=4095, native_touch_raw_max_y=4095;
 // flipped or swapped. Keep the boot argument as the one-axis retry override.
 volatile uint32_t native_touch_max_x=30480,native_touch_max_y=20320,native_touch_transform=0;
 }
+extern volatile uint32_t native_legacy_transfer_calls;
 typedef void (*TouchSink)(void *);
 static TouchSink gTouchSink=nullptr;static void *gTouchSinkTarget=nullptr;
 extern "C" void native_touch_set_sink(TouchSink cb,void *target){gTouchSink=cb;gTouchSinkTarget=target;}
@@ -452,6 +453,8 @@ void NativeTouchSyna::scanOtherSEs(){
 
 void NativeTouchSyna::poll(){
     static uint32_t lastHidAttempt=0;
+    static uint32_t swipeState=0,swipeTicks=0,swipeFrame=0;
+    static int swipeEnabled=-1;
     if(!gHidStarted && hbTicks>=260 && hbTicks!=lastHidAttempt) {
         lastHidAttempt=hbTicks;
         int hidStart=native_touch_hid_start();
@@ -462,6 +465,49 @@ void NativeTouchSyna::poll(){
     hbTicks=hbTicks+1;
     if(hbTicks==1||hbTicks==13||hbTicks==25||hbTicks==38||hbTicks==50||hbTicks==75||hbTicks==100||hbTicks==150||hbTicks==200)
         IOLog("NATIVE_TOUCH_SYN: alive hb=%u fail=%u\n",hbTicks,failStreak);
+    if(swipeEnabled<0) {
+        unsigned enabled=0;
+        swipeEnabled=(PE_parse_boot_argn("offline-hid-home",&enabled,sizeof(enabled))&&enabled==1)?1:0;
+    }
+    if(swipeEnabled && swipeState==0 &&
+       __atomic_load_n(&native_legacy_transfer_calls,__ATOMIC_ACQUIRE)>=2 && lastCount==0) {
+        swipeState=1;swipeTicks=0;
+    }
+    if(swipeState==1) {
+        if(lastCount) swipeTicks=0;
+        else if(++swipeTicks>=1250) {
+            swipeState=2;swipeFrame=0;
+            IOLog("NATIVE_H922_SWIPE: armed=1 delay_ticks=%u start=540,1910 end=540,800 frames=31\n",swipeTicks);
+        }
+    }
+    if(swipeState==2) {
+        if(swipeFrame<31) {
+            native_touch_count=1;
+            native_touch_ids[0]=7;
+            native_touch_xs[0]=540;
+            native_touch_ys[0]=int(1910U-((1110U*swipeFrame)/30U));
+            native_touch_seq=(native_touch_seq&~1U)+2U;
+            touchFrames=touchFrames+1;
+            lastCount=1;
+            touchSinkNotify();
+            ++swipeFrame;
+            return;
+        }
+        native_touch_count=0;
+        native_touch_seq=(native_touch_seq&~1U)+2U;
+        touchFrames=touchFrames+1;
+        lastCount=0;
+        touchSinkNotify();
+        IOLog("NATIVE_H922_SWIPE: done=1 frames=31 transferred=%u home_delay_ticks=188\n",
+              __atomic_load_n(&native_legacy_transfer_calls,__ATOMIC_ACQUIRE));
+        swipeState=3;swipeTicks=0;
+        return;
+    }
+    if(swipeState==3 && ++swipeTicks>=188) {
+        __atomic_store_n(&native_hid_input_command,2,__ATOMIC_RELEASE);
+        IOLog("NATIVE_H922_SWIPE: home_fallback=requested command=2\n");
+        swipeState=4;swipeTicks=0;
+    }
     if(!pageSelect(0)){if(failStreak>200)return;++failStreak;return;}
     failStreak=0;
     uint8_t att[2]={0,0};

@@ -81,7 +81,7 @@ static void thread(void *,wait_result_t) {
                 const bool bothReleased=(raw[1]&1)&&(raw[2]&1);
                 if(bothReleased){armed=true;last=0;deliver(0);}
             } else if(mask!=last) {
-                const bool bothPressed=!(raw[1]&1)&&!(raw[2]&1);
+                const bool bothPressed=(mask&12U)==12U;
                 if(bothPressed&&(last&12)!=12&&h918_keys[9]<32) {
                     __atomic_store_n(&native_hid_input_command,1,__ATOMIC_RELEASE);
                     h918_keys[9]=h918_keys[9]+1;
