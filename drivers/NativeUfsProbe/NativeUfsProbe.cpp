@@ -225,6 +225,21 @@ static volatile uint64_t gH889UpperReadBytes;
 static volatile uint64_t gH889RepeatReadHits;
 static volatile uint64_t gH889RepeatReadBytes;
 static volatile uint64_t gH889RepeatReadKeys[64];
+/* H903: page-aligned read-ahead block. Windows keep four bounded slots so
+ * interleaved APFS streams do not evict the only useful page window. A miss
+ * is normally one 128 KiB READ(10); generic bulk/store reads may still span
+ * multiple cache blocks and are split by readWindowBulk(). */
+#define UFS_READAHEAD_MAX 0x20000U
+enum : uint32_t { UFS_READAHEAD_SLOTS = 4 };
+
+/* H903: aggregate-only evidence for the window read-ahead cache. Window
+ * requests are counted before page splitting; cache misses and bytes are
+ * counted after the cache decision; READ10 counters remain the physical DMA
+ * truth accumulated by ufsCommandOnSlot(). */
+static volatile uint64_t gH903WindowReadRequests;
+static volatile uint64_t gH903WindowReadBytes;
+static volatile uint64_t gH903CacheEvictions;
+static volatile uint64_t gH903CacheSlotPeak;
 static volatile uint64_t gH888SpinTicks;
 static volatile uint64_t gH888WaitCalls;
 static volatile uint64_t gH888FirstPollDones;
@@ -831,6 +846,43 @@ nativeWatchdogThread (void *, wait_result_t)
              (unsigned) __atomic_load_n (&gH888IrqIE, __ATOMIC_RELAXED),
              (unsigned long long) __atomic_load_n (&gH888IrqCount, __ATOMIC_RELAXED),
              (unsigned) __atomic_load_n (&gH888InterruptEnabled, __ATOMIC_RELAXED));
+    }
+    if ((seconds % 30) == 0) {
+      const uint64_t h903Requests = __atomic_load_n (
+          &gH903WindowReadRequests, __ATOMIC_RELAXED);
+      const uint64_t h903WindowBytes = __atomic_load_n (
+          &gH903WindowReadBytes, __ATOMIC_RELAXED);
+      const uint64_t h903Misses = __atomic_load_n (
+          &gH886ReadAheadMisses, __ATOMIC_RELAXED);
+      const uint64_t h903MissBytes = __atomic_load_n (
+          &gH886ReadAheadMissBytes, __ATOMIC_RELAXED);
+      const uint64_t h903ReadCommands = __atomic_load_n (
+          &gH886ReadCommands, __ATOMIC_RELAXED);
+      const uint64_t h903ReadBytes = __atomic_load_n (
+          &gH886ReadBytes, __ATOMIC_RELAXED);
+      const uint64_t h903MissAverageBlocksX100 = h903Misses ?
+          h903MissBytes * 100ULL / (h903Misses * 4096ULL) : 0;
+      const uint64_t h903ReadAmplificationX100 = h903WindowBytes ?
+          h903ReadBytes * 100ULL / h903WindowBytes : 0;
+      IOLog ("NATIVE_H903_UFS_CACHE_AGG: window_req=%llu window_bytes=%llu cache_block=%u cache_slots=%u hit=%llu hit_bytes=%llu miss=%llu miss_bytes=%llu miss_avg_blocks_x100=%llu evictions=%llu slot_peak=%llu read_cmds=%llu read_bytes=%llu amp_x100=%llu\n",
+             (unsigned long long) h903Requests,
+             (unsigned long long) h903WindowBytes,
+             (unsigned) UFS_READAHEAD_MAX,
+             (unsigned) UFS_READAHEAD_SLOTS,
+             (unsigned long long) __atomic_load_n (
+                 &gH886ReadAheadHits, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (
+                 &gH886ReadAheadHitBytes, __ATOMIC_RELAXED),
+             (unsigned long long) h903Misses,
+             (unsigned long long) h903MissBytes,
+             (unsigned long long) h903MissAverageBlocksX100,
+             (unsigned long long) __atomic_load_n (
+                 &gH903CacheEvictions, __ATOMIC_RELAXED),
+             (unsigned long long) __atomic_load_n (
+                 &gH903CacheSlotPeak, __ATOMIC_RELAXED),
+             (unsigned long long) h903ReadCommands,
+             (unsigned long long) h903ReadBytes,
+             (unsigned long long) h903ReadAmplificationX100);
     }
     // H342: the first alive stamp waited a full minute, so a boot that died around the display
     // start (40-50 s) left no trace at all and the block still held an older boot's text.  Stamp
@@ -1909,8 +1961,6 @@ h103SlotThread (void *, wait_result_t)
 // largest single DMA that can be encoded here. allocLowContiguous() still
 // falls back to 128 KiB and smaller when low memory is fragmented.
 #define UFS_DATA_MAX 0x40000U
-#define UFS_READAHEAD_MAX 0x100000U
-
 // H171: the UFS read/log buffers must be physically contiguous below 4 GB (the
 // controller here is addressed with a 32-bit physical mask).  A 128 KB request
 // can fail once low memory is fragmented, and the old high-memory fallback
@@ -2177,14 +2227,19 @@ public:
 
 class NativeUfsWindow : public IOBlockStorageDevice {
   OSDeclareDefaultStructors (NativeUfsWindow)
+  struct ReadAheadSlot {
+    uint8_t *data = nullptr;
+    uint64_t lba = 0;
+    uint32_t bytes = 0;
+    uint32_t lastUse = 0;
+  };
   NativeUfsProbe *host = nullptr;
   uint64_t absolute = 0;
   uint64_t bytes = 0;
   uint8_t *bounce = nullptr;
-  uint8_t *readAhead = nullptr;
   uint32_t readAheadCapacity = 0;
-  uint64_t readAheadLba = 0;
-  uint64_t readAheadBytes = 0;
+  ReadAheadSlot readAhead[UFS_READAHEAD_SLOTS];
+  uint32_t readAheadClock = 0;
   IOLock *lock = nullptr;
   char label[32] = {};
   bool online = false;
@@ -2195,7 +2250,15 @@ public:
   bool start (IOService *) override { online = true; return true; }
   void free () override {
     if (bounce) { IOFree (bounce, UFS_DATA_MAX); bounce = nullptr; }
-    if (readAhead) { IOFree (readAhead, readAheadCapacity); readAhead = nullptr; }
+    for (uint32_t index = 0; index < UFS_READAHEAD_SLOTS; index++) {
+      if (readAhead[index].data) {
+        IOFree (readAhead[index].data, readAheadCapacity);
+        readAhead[index].data = nullptr;
+      }
+      readAhead[index].bytes = 0;
+      readAhead[index].lba = 0;
+      readAhead[index].lastUse = 0;
+    }
     readAheadCapacity = 0;
     IOBlockStorageDevice::free ();
   }
@@ -4470,7 +4533,6 @@ bool
 NativeUfsProbe::readWindowBulk (uint64_t lba, uint32_t blocks, void *out)
 {
   if (!fReady || !fLock || !out || !blocks ||
-      blocks > UFS_READAHEAD_MAX / 4096 ||
       lba > 0xffffffffULL - (blocks - 1)) {
     return false;
   }
@@ -5244,13 +5306,14 @@ NativeUfsWindow::configure (NativeUfsProbe *parent, const char *name,
   bytes = length;
   bounce = static_cast<uint8_t *> (IOMalloc (UFS_DATA_MAX));
   readAheadCapacity = UFS_READAHEAD_MAX;
-  readAhead = static_cast<uint8_t *> (IOMalloc (readAheadCapacity));
-  if (!readAhead) {
-    readAheadCapacity = UFS_DATA_MAX;
-    readAhead = static_cast<uint8_t *> (IOMalloc (readAheadCapacity));
+  readAheadClock = 0;
+  for (uint32_t index = 0; index < UFS_READAHEAD_SLOTS; index++) {
+    readAhead[index].data = static_cast<uint8_t *> (
+        IOMalloc (readAheadCapacity));
+    readAhead[index].lba = 0;
+    readAhead[index].bytes = 0;
+    readAhead[index].lastUse = 0;
   }
-  readAheadLba = 0;
-  readAheadBytes = 0;
   lock = IOLockAlloc ();
   if (name) {
     strlcpy (label, name, sizeof (label));
@@ -5260,11 +5323,19 @@ NativeUfsWindow::configure (NativeUfsProbe *parent, const char *name,
   setProperty ("B5Bytes", bytes, 64);
   setProperty ("B5ReadOnly", true);
   setProperty ("B5ReadAheadBytes", readAheadCapacity, 32);
-  if (readAhead) {
-    IOLog ("NATIVE_UFS_CACHE: %s read-ahead=%u bytes\n", label, readAheadCapacity);
+  setProperty ("B5ReadAheadSlots", UFS_READAHEAD_SLOTS, 32);
+  bool readAheadReady = true;
+  for (uint32_t index = 0; index < UFS_READAHEAD_SLOTS; index++) {
+    if (!readAhead[index].data) {
+      readAheadReady = false;
+    }
+  }
+  if (readAheadReady) {
+    IOLog ("NATIVE_H903_UFS_CACHE_SLOT: %s read-ahead=%u bytes slots=%u\n",
+           label, readAheadCapacity, (unsigned) UFS_READAHEAD_SLOTS);
   }
   return host && absolute && bytes && !(absolute & 4095) && !(bytes & 511) &&
-         bounce && readAhead && lock;
+         bounce && readAheadReady && lock;
 }
 
 IOReturn
@@ -5280,12 +5351,14 @@ NativeUfsWindow::doAsyncReadWrite (IOMemoryDescriptor *buffer, UInt64 block,
   if (buffer->getDirection () != kIODirectionIn) {
     return kIOReturnNotWritable;
   }
-  if (!online || !bounce || !readAhead || !lock) {
+  if (!online || !bounce || !lock) {
     return kIOReturnNotReady;
   }
   uint64_t request = gWindowRequests;
   gWindowRequests = request + 1;
   gWindowBytes = gWindowBytes + count * 512;
+  h886_atomic_add (&gH903WindowReadRequests, 1);
+  h886_atomic_add (&gH903WindowReadBytes, count * 512ULL);
   gWindowLastBlock = block;
   gWindowLastCount = count;
   gWindowLastReqBlock = block;
@@ -5302,6 +5375,7 @@ NativeUfsWindow::doAsyncReadWrite (IOMemoryDescriptor *buffer, UInt64 block,
   uint64_t done = 0;
   uint64_t readTicks = 0;
   uint64_t writeTicks = 0;
+  uint32_t cacheSlotsUsed = 0;
   bool ok = true;
   uint64_t lockStart = mach_absolute_time ();
   if (!lockWithTimeout (lock, label, UFS_WINDOW_LOCK_TICKS, true)) {
@@ -5311,21 +5385,37 @@ NativeUfsWindow::doAsyncReadWrite (IOMemoryDescriptor *buffer, UInt64 block,
     return kIOReturnTimeout;
   }
   uint64_t lockTicks = mach_absolute_time () - lockStart;
+  for (unsigned index = 0; index < UFS_READAHEAD_SLOTS; index++) {
+    if (readAhead[index].bytes) {
+      cacheSlotsUsed++;
+    }
+  }
+  h886_update_max (&gH903CacheSlotPeak, cacheSlotsUsed);
   while (cursor < end) {
     uint64_t page = cursor & ~4095ULL;
     unsigned inPage = static_cast<unsigned> (cursor - page);
-    // APFS issues many sequential 4 KiB reads. Serve them from a page-aligned
-    // 128 KiB read-ahead window so one UFS command covers up to 32 requests.
-    if (readAheadBytes && page >= readAheadLba &&
-        page + 4096 <= readAheadLba + readAheadBytes) {
-      uint64_t offset = cursor - readAheadLba;
-      uint64_t available = readAheadBytes - offset;
+    unsigned cacheIndex = UFS_READAHEAD_SLOTS;
+    for (unsigned index = 0; index < UFS_READAHEAD_SLOTS; index++) {
+      const ReadAheadSlot &slot = readAhead[index];
+      if (slot.bytes && page >= slot.lba &&
+          page + 4096 <= slot.lba + slot.bytes) {
+        cacheIndex = index;
+        break;
+      }
+    }
+    // APFS issues many sequential 4 KiB reads. Four page-aligned 128 KiB
+    // slots preserve short interleaved streams instead of one slot thrashing.
+    if (cacheIndex < UFS_READAHEAD_SLOTS) {
+      ReadAheadSlot &slot = readAhead[cacheIndex];
+      slot.lastUse = ++readAheadClock;
+      uint64_t offset = cursor - slot.lba;
+      uint64_t available = slot.bytes - offset;
       unsigned wanted = static_cast<unsigned> (end - cursor);
       if (wanted > available) {
         wanted = static_cast<unsigned> (available);
       }
       uint64_t phase = mach_absolute_time ();
-      IOByteCount copied = buffer->writeBytes (done, readAhead + offset, wanted);
+      IOByteCount copied = buffer->writeBytes (done, slot.data + offset, wanted);
       writeTicks += mach_absolute_time () - phase;
       h886_atomic_add (&gH886ReadAheadHits, 1);
       h886_atomic_add (&gH886ReadAheadHitBytes, wanted);
@@ -5336,6 +5426,23 @@ NativeUfsWindow::doAsyncReadWrite (IOMemoryDescriptor *buffer, UInt64 block,
       cursor += wanted;
       done += wanted;
       continue;
+    }
+    cacheIndex = 0;
+    for (unsigned index = 0; index < UFS_READAHEAD_SLOTS; index++) {
+      if (!readAhead[index].bytes) {
+        cacheIndex = index;
+        break;
+      }
+      if (readAhead[index].lastUse < readAhead[cacheIndex].lastUse) {
+        cacheIndex = index;
+      }
+    }
+    ReadAheadSlot &slot = readAhead[cacheIndex];
+    if (slot.bytes) {
+      h886_atomic_add (&gH903CacheEvictions, 1);
+    } else {
+      cacheSlotsUsed++;
+      h886_update_max (&gH903CacheSlotPeak, cacheSlotsUsed);
     }
     uint64_t windowEnd = absolute + bytes;
     uint64_t available = windowEnd > page ? windowEnd - page : 0;
@@ -5353,22 +5460,23 @@ NativeUfsWindow::doAsyncReadWrite (IOMemoryDescriptor *buffer, UInt64 block,
     h886_atomic_add (&gH886ReadAheadMisses, 1);
     h886_atomic_add (&gH886ReadAheadMissBytes,
                      static_cast<uint64_t> (blocks) * 4096ULL);
-    bool readOk = host->readWindowBulk (page / 4096, blocks, readAhead);
+    bool readOk = host->readWindowBulk (page / 4096, blocks, slot.data);
     readTicks += mach_absolute_time () - phase;
     if (!readOk) {
       ok = false;
-      readAheadBytes = 0;
+      slot.bytes = 0;
       break;
     }
-    readAheadLba = page;
-    readAheadBytes = static_cast<uint64_t> (blocks) * 4096;
+    slot.lba = page;
+    slot.bytes = blocks * 4096U;
+    slot.lastUse = ++readAheadClock;
     unsigned wanted = static_cast<unsigned> (end - cursor);
-    uint64_t cached = readAheadBytes - inPage;
+    uint64_t cached = slot.bytes - inPage;
     if (wanted > cached) {
       wanted = static_cast<unsigned> (cached);
     }
     phase = mach_absolute_time ();
-    IOByteCount copied = buffer->writeBytes (done, readAhead + inPage, wanted);
+    IOByteCount copied = buffer->writeBytes (done, slot.data + inPage, wanted);
     writeTicks += mach_absolute_time () - phase;
     if (copied != wanted) {
       ok = false;
