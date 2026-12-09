@@ -37,6 +37,7 @@ volatile uint32_t native_touch_raw_max_x=4095, native_touch_raw_max_y=4095;
 volatile uint32_t native_touch_max_x=30480,native_touch_max_y=20320,native_touch_transform=0;
 }
 extern volatile uint32_t native_legacy_transfer_calls;
+extern volatile uint32_t native_hid_key_home_command;
 typedef void (*TouchSink)(void *);
 static TouchSink gTouchSink=nullptr;static void *gTouchSinkTarget=nullptr;
 extern "C" void native_touch_set_sink(TouchSink cb,void *target){gTouchSink=cb;gTouchSinkTarget=target;}
@@ -504,9 +505,14 @@ void NativeTouchSyna::poll(){
         return;
     }
     if(swipeState==3 && ++swipeTicks>=188) {
-        __atomic_store_n(&native_hid_input_command,2,__ATOMIC_RELEASE);
-        IOLog("NATIVE_H922_SWIPE: home_fallback=requested command=2\n");
+        __atomic_store_n(&native_hid_key_home_command,1,__ATOMIC_RELEASE);
+        IOLog("NATIVE_H923_KEY_HOME: requested=CmdShiftH\n");
         swipeState=4;swipeTicks=0;
+    }
+    if(swipeState==4 && ++swipeTicks>=188) {
+        __atomic_store_n(&native_hid_input_command,2,__ATOMIC_RELEASE);
+        IOLog("NATIVE_H923_KEY_HOME: fallback=consumer-home\n");
+        swipeState=5;swipeTicks=0;
     }
     if(!pageSelect(0)){if(failStreak>200)return;++failStreak;return;}
     failStreak=0;
