@@ -16,7 +16,7 @@ diff --git a/bsd/kern/kern_exit.c b/bsd/kern/kern_exit.c
  	if (reason == OS_REASON_NULL) {
  		reason = p->p_exit_reason;
  	}
-@@ -1537,8 +1529,43 @@
+@@ -1537,8 +1529,44 @@
  		ns = reason->osr_namespace;
  		code = reason->osr_code;
  	}
