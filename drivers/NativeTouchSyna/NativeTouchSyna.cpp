@@ -553,7 +553,7 @@ void NativeTouchSyna::armFired(OSObject *,IOTimerEventSource *t){
         d->timer=IOTimerEventSource::timerEventSource(d,&NativeTouchSyna::tick);
         if(wl&&d->timer&&wl->addEventSource(d->timer)==kIOReturnSuccess){
             d->timer->setTimeoutMS(200);
-            IOLog("NATIVE_H910_TOUCH_LAYOUT: poll_ms=8 target_hz=125 transform=0 data_offset=0 packet=%u status=1\n",touchPacket);
+            IOLog("NATIVE_H910_TOUCH_LAYOUT: poll_ms=8 target_hz=125 transform=0 data_offset=0 packet=%u status=1\n",d->touchPacket);
         }
         else IOLog("NATIVE_TOUCH_SYN: timer attach failed\n");}
 }
