@@ -33717,6 +33717,12 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 784 (2026-12-10): H917 removes the H916 pin probe and restores CDC
+
+- H917 reverts only the direct fingerprint GPIO25/39/41/63/121 access and its gate markers. Source comparison against the known-good H915 files is empty; the final kernel contains no `NATIVE_H916_FP_ID` or `NATIVE_H916_FP_RAW_EDGE` strings.
+- Main source is `3045c75eae4dfa072219ac28d4c8eb0bf5f9b2a4`, device gate `4358565f8f8679225e3647ee30620f2e0aa14359`, kernel `4c94ce41494b933fc1234520910d3593828dfc1d8ec97fcac8255d387532cc25`, payload `7d939ce8d086b0b39bf328aeafa83206b5f3d08155ed37553331a41b444a30cd`, boot `0614f0f3194813466e55ab111abd5648b31631a2df4f7ac311c27d86200526b1`.
+- After the user physically recovered the phone, H917 booted once from recovery `16149951`; Fastboot returned Sending/Booting OKAY. COM8 enumerated and single-owner capture opened. By `90.9 s` Data was `state=2/header=0`, all eight CPUs were available, and `NATIVE_H915_UFS_ADAPT` was active. The keyboard+touch service returned at `108.656378 s`, with no H916 marker.
+
 ## 783 (2026-12-10): H916 fingerprint GPIO observation reaches EDL and is quarantined
 
 - H916 boot `657940cd54c6c8650cfdb2dc319f04fc69cdb793fbf86167366dcb8ef61fe3b9` was accepted by the sole recovery device `16149951`; Fastboot reported both Sending and Booting OKAY in 12.237 s. A single-owner watcher and decoder were active before boot, but `live.decoded.txt` remained 0 bytes and no CDC PnP event arrived.
