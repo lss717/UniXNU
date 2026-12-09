@@ -508,7 +508,7 @@ bool NativeTouchSyna::start(IOService *provider){
 
 bool NativeTouchSyna::arm(){
     if(armed)return true;
-    h919_buttons_start();
+    h918_buttons_start();
     {IODeviceMemory *mem=IODeviceMemory::withRange(0xc179000ULL,0x1000);
         if(mem){seMap=OSSharedPtr<IOMemoryMap>(mem->map(kIOMapAnywhere|kIOMapInhibitCache),OSNoRetain);mem->release();}
         if(!seMap){IOLog("NATIVE_TOUCH_SYN: SE map failed\n");return false;}
