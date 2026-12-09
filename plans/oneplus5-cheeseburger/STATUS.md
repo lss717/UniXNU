@@ -33717,6 +33717,13 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 777 (2026-12-09): H905 separates 12-bit touch coordinates from physical panel range
+
+- H904's touch path still saturated because it used the Control8 physical maxima (`1079x1919`) as the denominator for raw F12 coordinates. The observed packet values are 12-bit (samples span `0x002` through `0xF05`), so H905 publishes `native_touch_raw_max_x/y=4095` and uses only that domain for HID normalization. The physical range remains available for diagnostics, and H904's stable slot ID, low-two-bit validity, transform 0, descriptor parser and all framebuffer/UFS work are retained.
+- The H905 static gate verifies that `NativeHidInput` reads the raw-domain values rather than `native_touch_max_x/y`, and the board gate requires `NATIVE_H905_TOUCH_DOMAIN`. Kernel `242ae71b…44b7` is 52,924,416 B / 18 segments / digest `3fd8aa89…c94d`; payload is `6c03d76b…1c55`; boot is `ee444e68…62f6`. All embedded readback, PMGR, UUID, HASH, argument and marker gates pass.
+- One temporary boot from sole recovery `16149951` returned RC 0 in 12.213 s. `NATIVE_H905_TOUCH_DOMAIN: raw=4095,4095 physical=1079,1919 transform=0 validity=0x3 id=slot+1` appeared. First retirement was `1008.793100 s`; by `1350.177 s` there were 4,149 frames (about 12.15 FPS), with parallel-copy average about `22.5 ms`.
+- Touch reports now cover normal positions instead of clamping to edges. At `1050.393817 s`, `raw=2050,2562` became `xf=16404,20500`; adjacent samples also included `14347,8234`, `22541,26670`, and `28694,30783`. HID `result=0`, `nodrv=0`; SpringBoard's U mask shows touch phases and the scene-candidate counters change. This confirms corrected coordinate delivery, but real physical swipe reaction still needs user observation.
+
 ## 776 (2026-12-09): H904 combines stable touch IDs with parallel full-frame copy
 
 - H903 runtime validation succeeded. Boot `e34bd8e3…6ac5` started once from recovery `16149951`; the 4x128 KiB UFS cache produced first selector4 at `1021.935157 s`, first accepted swap at `1021.937045 s`, first retirement at `1025.018732 s`, and the first `0x5b9173` Q/R at `938.176` with about `107 µs` event-time delivery. This is a large improvement over H901's approximately 3033-second first frame.
