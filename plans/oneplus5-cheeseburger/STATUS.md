@@ -33717,6 +33717,12 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 783 (2026-12-10): H916 fingerprint GPIO observation reaches EDL and is quarantined
+
+- H916 boot `657940cd54c6c8650cfdb2dc319f04fc69cdb793fbf86167366dcb8ef61fe3b9` was accepted by the sole recovery device `16149951`; Fastboot reported both Sending and Booting OKAY in 12.237 s. A single-owner watcher and decoder were active before boot, but `live.decoded.txt` remained 0 bytes and no CDC PnP event arrived.
+- About 90 seconds after boot the user reported Qualcomm EDL `900E`. At the following read-only check, Windows exposed no ADB, Fastboot, `VID_1209`, or `VID_05C6` PnP device. There is no live kernel record from this boot, so the exact reset instruction and reset source remain unknown.
+- The only runtime code difference from working H915 is H916's direct GPIO25/39/41/63/121 strap/IRQ observer in `NativeTouchSyna`. This makes the new early pin probing the leading suspect, but not a proven root cause. Do not boot H916 again. Recover physically first; the next candidate must remove the raw fingerprint pin access and preserve H915 as the known-good baseline.
+
 ## 782 (2026-12-10): H914 restores the composite HID; H915 merges adaptive UFS reads and exit diagnostics
 
 - H913's touch-only digitizer did establish a working HID service, but the user-observed ordinary taps and horizontal swipes regressed. H914 therefore restores the H912 keyboard-first composite HID service and keeps the bounded edge-mask inspection. The user confirmed ordinary taps and horizontal swipes work again; the remaining failure is isolated to the bottom-center upward gesture.
