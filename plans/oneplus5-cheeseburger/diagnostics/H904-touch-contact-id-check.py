@@ -19,10 +19,10 @@ def require(condition: bool, message: str) -> None:
 
 def main() -> None:
     text = SOURCE.read_text(encoding="utf-8")
-    require("native_touch_transform=7;" in text,
-            "axis swap plus two-axis inversion is not the default")
-    require("uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=7;" in text,
-            "runtime transform fallback is not 7")
+    require("native_touch_transform=0;" in text,
+            "DinnerABC-verified identity transform is not the default")
+    require("uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=0;" in text,
+            "runtime transform fallback is not 0")
     require("if(!(status&3u))continue;" in text,
             "contact validity still includes non-contact bit 2")
     require("native_touch_ids[cnt]=int(i+1);" in text,
@@ -43,8 +43,8 @@ def main() -> None:
             "H906 touch-domain/orientation marker is not unique")
     require("d->timer->setTimeoutMS(8);" in text,
             "touch polling interval is not 8 ms")
-    require(text.count("NATIVE_H908_TOUCH_RATE:") == 1,
-            "H908 target-rate marker is not unique")
+    require(text.count("NATIVE_H909_TOUCH_RATE:") == 1,
+            "H909 target-rate marker is not unique")
     if REFERENCE.is_file():
         reference = REFERENCE.read_text(encoding="utf-8")
         require("if(o[0]!=1)continue;" in reference,
@@ -52,7 +52,7 @@ def main() -> None:
         require("f.id[j]=i+1;" in reference,
                 "reference no longer uses stable object slots")
     print("H904 stable touch contact-id static gate: PASS")
-    print("default transform: 7")
+    print("default transform: 0")
     print("touch polling: 8 ms target")
     print("validity mask: 0x03")
     print("contact id: object slot + 1")

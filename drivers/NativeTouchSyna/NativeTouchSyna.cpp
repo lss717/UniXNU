@@ -27,10 +27,10 @@ extern "C" {
 volatile uint32_t native_touch_seq=0, native_touch_count=0, native_touch_hid_reports=0;
 volatile int native_touch_xs[12]={}, native_touch_ys[12]={}, native_touch_ids[12]={};
 volatile uint32_t native_touch_raw_max_x=4095, native_touch_raw_max_y=4095;
-// H908: a physical vertical swipe produced a large horizontal displacement
-// with transform 3, so the F12 axes are swapped in addition to needing both
-// coordinates inverted. Bit 4 swaps the normalized axes after the flips.
-volatile uint32_t native_touch_max_x=30480,native_touch_max_y=20320,native_touch_transform=7;
+// DinnerABC/UniXNU-cheeseburger commit a42377d proved that this panel is
+// mounted inverted but the iOS UI is already upright: raw axes must not be
+// flipped or swapped. Keep the boot argument as the one-axis retry override.
+volatile uint32_t native_touch_max_x=30480,native_touch_max_y=20320,native_touch_transform=0;
 }
 typedef void (*TouchSink)(void *);
 static TouchSink gTouchSink=nullptr;static void *gTouchSinkTarget=nullptr;
@@ -377,7 +377,7 @@ int NativeTouchSyna::bringUp(){
     const int cok=f12Query&&readDescriptor(f12Query+4,cdesc);
     const int dok=f12Query&&readDescriptor(f12Query+7,ddesc);
     const NativeRmiItem *control8=descriptorItem(cdesc,8),*data1=descriptorItem(ddesc,1);
-    uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=7;
+    uint32_t maxX=native_touch_max_x,maxY=native_touch_max_y,transform=0;
     uint8_t range[4]={};uint16_t rangeAddress=0;unsigned rangeSize=0;int rangeRc=0;const char *rangeSource="fallback";
     if(f12Control&&control8&&control8->size>=4){
         rangeSize=control8->size>sizeof(range)?sizeof(range):control8->size;
@@ -552,7 +552,7 @@ void NativeTouchSyna::armFired(OSObject *,IOTimerEventSource *t){
         d->timer=IOTimerEventSource::timerEventSource(d,&NativeTouchSyna::tick);
         if(wl&&d->timer&&wl->addEventSource(d->timer)==kIOReturnSuccess){
             d->timer->setTimeoutMS(200);
-            IOLog("NATIVE_H908_TOUCH_RATE: poll_ms=8 target_hz=125 transform=7\n");
+            IOLog("NATIVE_H909_TOUCH_RATE: poll_ms=8 target_hz=125 transform=0\n");
         }
         else IOLog("NATIVE_TOUCH_SYN: timer attach failed\n");}
 }
