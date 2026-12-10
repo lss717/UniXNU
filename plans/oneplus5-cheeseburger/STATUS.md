@@ -33717,6 +33717,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 812 (2026-12-11): H952 applies Setup completion state and probes the internal bypass
+
+- The user confirmed that the grey `Hallo` screen is first-run Setup Assistant, not a lock screen. H951's single non-edge upward swipe (`(540,1600)` to `(540,500)`, 41 frames) executed at `1017.294-1017.687 s` but did not change the Setup scene.
+- H952 creates a new packed Data seed from the read-only H948 seed without modifying the live persistent volume. APFS UUID remains `F05F9365-CB0A-41FE-9D08-6D4D23635476`; packed SHA-256 is `b54eea27b0fe77918ced7352cf9b38dcb3fe1b74ab47b312d972cf5e86875b89`, logical SHA-256 `22d8efc29421fa1d364ceaceec34333d21691b69fc179fb668906edcdfd5ffad`.
+- The seed sets `SetupDone=true`, `SetupFinishedAllSteps=true`, `SetupVersion=11`, and `daemonizeNeedsToRun=false`; all PurpleBuddy mini-buddy flags and the cloud-configuration indicator are false. It adds CA framebuffer compression off, Reduce Motion/Transparency, and the Dizi launchd disabled-job set while leaving iconservicesagent enabled.
+- H952 adds a direct `Internal_BYSetupAssistantNeedsToRun` interpose that calls the original once per invocation, publishes the observed boolean through bounded reserved/NSLog output, and forces the returned value false. Existing SBSetupManager and setup-HUD entry/return messages use reserved output.
+- NativeMetal `baa3bd54825ca6381ec59843ffe5a4b75dcaab43`, UniXNU `1998bbcc262c971731b93519883553db4d6219e0`. Observer `153cbc56d797869cfc676c7de1b945cd41097d0abf004a258f3c46424425740c`, CDHash `a72a0a4b10281cad9393e04b34220143a94cfa79`; addon `a9928707a0935422424d81b480f2318c90bf13962c5ff3650d2bd07096648601`, trust `005d28cc80e9fa4b41b856a0a625765a6084ea7d29aa2242880980cf7d8c510a`, payload `a778fafab6a7ba674ca8be9b9381b71202b07bf195c25595f963592c8e8b57b3`, boot `d18aa9397fcd1c689c2893a1d7da32e35cb848412d4ec2bc65105d92bf67d839`.
+- H952 uses the already verified H951 kernel and passes embedded payload/boot, UUID, observer/addon/trust and nonzero kernel FAT residue checks. It is not booted; H951 remains under user control with no automatic UXC1.
+
 ## 811 (2026-12-10): H950 forces one bounded in-process unlock after H949's locked-only gate
 
 - H949 reached the target scene and presented at least 1163 frames. Its source remained uniformly light gray and three physical volume-chord Home requests were accepted (`NATIVE_HOME_STATUS`/`TOUCH` result 0), but SpringBoard did not transition to a visible home scene.
