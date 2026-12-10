@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 809 (2026-12-10): H948 reserves the bounded completeStartup evidence channel
+
+- H947 runtime proved delivery: payload readback contained the new observer and owner trust; startup advanced through `018374d7` at 480.662 s, `018374f7` at 724.573 s, and `0183f4ff` at 785.385 s. However no H947, H557-completeStartup, H655 or H657 lines escaped because the ordinary observer log budget was exhausted before the plateau.
+- This is an observability failure rather than a sampler-negative result. H948 changes only the bounded eight H947 sample/start/stop lines and the existing H655/H657 stack and IPC summary lines from `line` to `line_reserved`. The four atomic boundaries, sample delays, CPU accounting and stop conditions are unchanged.
+- NativeMetal source is `ca924641253d73b093f9ba009001f34accc23695`; main is `21299d11c20371dceccd5d23e8f28c7340d57e72`. The rebuilt observer is 178,480 B, SHA-256 `6769c47a044da69f30c03583cf405be5a9ab3a3fb8dd5c881e05c8f1eac0a16d`, CDHash `98604a35d4b0442dd955499d2b1a33f084114e9d`.
+- H948 addon `a7078335c631c8285bf626938df7ef6ddae72c91ea06c63ad0819cecf4a0fa9d` changes only the observer from H947; trust `18be2e32...ef91` replaces the H947 observer hash and preserves both Apple modules. Payload is `9f039c6f...4a11` and boot is `c2093856f0b083826d8020613d698e9e43be645af826dede6fa459b20ee30c8e`; kernel is byte-identical to H946 and embedded payload readback passes.
+- H948 is built but not booted. H947 remains the active user-controlled boot; no automatic restart was issued. The next controlled observation should start at the reserved H947 sampler lines after completeStartup entry.
+
 ## 808 (2026-12-10): H947 adds bounded completeStartup wait sampling
 
 - The startup-latency report's first priority was applied. A search across retained H935/H945/H946 logs found no `event=h853_*`, `event=h655_*`, or `event=h657_*` lines covering the late `completeStartup` plateau; the old H853 sampler ends after 120 s while the observed plateau begins around 441 s.
