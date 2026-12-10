@@ -178,3 +178,4 @@ h875-rr-sigpast.patch
 h877-input-scene-stage.patch
 h924-activation-container-skeleton.patch
 h927-mobileactivation-prefs-grant.patch
+h928-mobileactivation-comm-fix.patch

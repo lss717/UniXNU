@@ -1,0 +1,18 @@
+--- a/security/mac_vfs.c
++++ b/security/mac_vfs.c
+@@ -1051,7 +1051,7 @@ native_h927_mobileactivation_prefs_create(vfs_context_t ctx, vnode_t dvp)
+ 	int path_len = sizeof(path);
+ 	static unsigned grants;
+ 
+-	if (!p || strcmp(p->p_comm, "mobileactivationd")) return 0;
++	if (!p || strcmp(p->p_comm, "mobileactivation")) return 0;
+ 	if (vn_getpath(dvp, path, &path_len) != 0) return 0;
+ 	if (strcmp(path, "/private/var/root/Library/Preferences") != 0) return 0;
+ 	if (__sync_fetch_and_add(&grants, 1) == 0) {
+@@ -1058,5 +1058,5 @@ native_h927_mobileactivation_prefs_create(vfs_context_t ctx, vnode_t dvp)
+-		printf("NATIVE_H927_MOBILEACTIVATION_PREFS_GRANT: path=%s\n", path);
++		printf("NATIVE_H928_MOBILEACTIVATION_PREFS_GRANT: path=%s\n", path);
+ 	}
+ 	return 1;
+ }
+ 
