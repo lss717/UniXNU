@@ -33717,6 +33717,13 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 789 (2026-12-10): H923 keyboard Home reaches SpringBoard and changes the scene
+
+- H922's synthetic swipe and Consumer Home were accepted by `IOHIDEventDriver`, but the user observed no screen transition. H923 retains the same 31-frame edge swipe and adds one bounded iPadOS-style `Command+Shift+H` report followed by one Consumer Home fallback. It also records the first eight Consumer Home and keyboard Home down/up results.
+- Sources are UniXNU `c506e68`, NativeHidInput `14aff9d`, and device `0623e35`. Kernel `d4a4ff05...f1fc`, payload `cd1121af...9d74`, and boot `22a51910...d26e6` passed embedded readback, marker, UUID, eight-core, HID/USB, full-PMGR and versioned segment gates. All 18 segment VM addresses/sizes remain unchanged; only `__LINKEDIT.filesize` changes.
+- The unique `16149951` accepted one temporary boot. First surface became available at `982.338378 s`; the synthetic edge swipe ran from `1012.940358` to `1013.226298 s`. At `1017.553839 s` the keyboard Home request was issued; `TOUCH19 event=9/10 result=0` proves both keyboard report phases were accepted at `1018.124087/1018.254251 s`. One Consumer Home fallback was consumed at `1022.287277 s`.
+- After the keyboard Home path, the SpringBoard shape changed from `D20/44/2e0` to `D8/11/100` at `1114.802618 s`; the corresponding FGRID changed from `bright=3/540` in H922 to `bright=68/540` in H923. This is a real UI/scene-change signal, but kernel logs do not prove that the user-visible target is the home screen. H923 remains running under user control with no automated stop or restart.
+
 ## 788 (2026-12-10): H922 injects one bounded edge swipe and one Home fallback
 
 - H922 ports the bounded control idea used by Dizi: after the first two real Legacy transfers, the existing 8 ms touch poller emits 31 one-finger frames from raw `(540,1910)` to `(540,800)`, then requests exactly one Consumer Home fallback about 1.5 seconds after lift. The previous two fixed auto-Home requests are removed. The PMIC chord now tests the decoded mask (`(mask & 12) == 12`) instead of interpreting `raw=000000` as two held volume keys.
