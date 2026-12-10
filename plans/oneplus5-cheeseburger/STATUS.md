@@ -33717,6 +33717,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 794 (2026-12-10): H930 prefixed DataArk keys still reach the mobileactivationd cold trap
+
+- Device repo commit `ddfd40d4b4416318d2ea7f69fd1898a39907835a` records the measured H930 payload kernel FAT offset `0x597c00`; residue remains `0xc00`. The H928 kernel is unchanged at `3ff9bdca6c39a516ca5bc86331383acd3738329d1a7c60501217d74dbdf8b214`.
+- H930's encoded Data is `31db76668a272bd573df189378ee3278af5d925f55f3af9f5a4c9aff019fd715`, logical hash `480eb6c825be11d34204bb94949bf4acb9301c9fa1252e13afdf2da26505ef48`, UUID `F05F9365-CB0A-41FE-9D08-6D4D23635476`. Read-only inspection confirms `-ProductVersion=17.7.11`, `-BuildVersion=21H461`, `-DataMigrationCompleted=true`, and `-ActivationState=Activated`.
+- Payload `88e8aa322855f39947ca703a474fb717869610e7158dc1240ec1f8f96ae25861` and boot `23428adfa246f2f7f05be9b29d7a0b63b76b202d35fbd660c126fd9c0e0cae4a` pass boot-embedded payload and payload-embedded kernel readback, the 66 marker gates, complete PMGR symbols, 968-byte arguments plus worst-case zap-base/NUL (`996/1024`), and UUID checks.
+- The sole `16149951` booted once; `Sending/Booting` returned OKAY and COM8 opened on the first attempt. Data reached `requested=2 state=3 header=3 first=1be27f2 present=709 loaded=1 writes=709 errors=0`, with eight CPUs and healthy PMGR/IPI/UFS markers.
+- `mobileactivationd` exec'd at `192.547845 s` and trapped at `213.532134 s` (`NATIVE_EXIT status=0x5`). Later launchd retries trapped repeatedly at the same unslid `_main.cold.5` delta `0x1eeac0`. H930 therefore does not solve the runtime failure; the factor that still selects that path remains unidentified.
+- Current run remains user-controlled with no automatic UXC1 or restart. Snapshot `logs/h930-mobileactivation-dataark/run-1/snapshot-first-mobileactivation-trap/live.decoded.txt` is SHA-256 `1abd3dd0b8833acfbebc0fcf4409eaab729d47cc9d5078642b7367df4e4d4f34`. Next obtain this boot's `mobileactivationd.log` and matching crash `.ips` read-only from TWRP after the user restarts; do not rerun H930 unchanged.
+
 ## 793 (2026-12-10): H926 migration baseline advances startup; H927/H928 prefs grant does not yet hit
 
 - H925's own log was recovered by rebuilding the writable Data image from the SHNGDATA overlay and mounting it read-only on macOS. It identifies the exact failure: `perform_sydro_data_migration_tasks` calls `load_certificate("com.apple.mobileactivation.ucrt")`, receives OSStatus 5 (`errSecItemNotFound`), reports `Failed to query keychain`, and enters `_main.cold.5`. The persistent kernel ring independently confirmed H924 `entries=18 errors=0 last_error=0`.
