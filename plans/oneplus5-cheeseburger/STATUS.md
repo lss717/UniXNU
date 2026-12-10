@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 806 (2026-12-10): H945 selects the mechanical Home identity on the stable H935 payload
+
+- H945 uses the exact H935 stable payload (`Data 9bb6bdf2...c6a2`, kernel `99cc70f3...119ac`, addon `5b32de39...16b6`, trust `72257c9a...382c`) and changes only `/device-tree/buttons/home-button-type` from `2` to `1`. The H935 argument line continues to disable `com.apple.mobileactivationd`.
+- Public evidence supports the enum: Lakr233/vphone-cli commit `456f692` identifies the installed iPhone SE 3 D49AP `/buttons/home-button-type` as four-byte value `1` and says `2` declares a gesture-only device; khanhduytran0/LiveSimBooter commit `d68e361` records iPhone 8/8 Plus `home=1`; dipa-studio/ios-sweet describes D22/iPhone X as `2` with no Home button.
+- `scripts/patch-home-button-type.py` parses the Apple-ADT node structure, requires exactly one four-byte property at `/device-tree/buttons`, and rejects an output unless the source differs at exactly one byte. The H935 original ADT is `98d01d52...29e34`; the H945 ADT is `6cb88d96...9489`, with the byte at file offset `0x373c` changing from `02` to `01`. FAT readback matches the patched ADT.
+- H945 payload is `6589ea3ba264770dd6cacaa4632eb3e333944eeec4afa4635ebf090f4a717efe` and boot is `1a1ecb35c7a3822413c503d93bf968e1ebb606f0a2bdfbd14a960758d2fb2b84`. Kernel/addon/trust/Data/aapad and `unixnu.toml` are byte-identical to H935; firmware and embedded kernel are identical; embedded payload and `_sheng_pmgr_run` pass. The boot header differs only in 19 Android image-ID bytes located from `0x240-0x253`.
+- H945 is built and ready but not booted. H944 remains the current user-controlled boot with no automatic reset. Acceptance after the user chooses to restart: `BSPlatform homeButtonType=1`, the built-in Home HID press is treated as a mechanical Home event, stock H935 startup still reaches its established surface timeline, and the lock screen actually transitions; coordinate-only delivery or a software frame alone is not acceptance.
+
 ## 805 (2026-12-10): H944 proves the launchd platform job does not load the injected dylib
 
 - H944 changes only the H943 runtime dylib to a constructor-only `brk #2` probe. `MobileActivationInterpose.c` gains a compile-time-only `NATIVE_H944_CONSTRUCTOR_TRAP`; the default dylib remains unchanged, while the H944 build explicitly passes probe mode `1`.
