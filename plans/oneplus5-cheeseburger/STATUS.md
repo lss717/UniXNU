@@ -33717,6 +33717,12 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 801 (2026-12-10): H940 rejects the current executable-overlay delivery path before patching semantics
+
+- H940 stores a deterministic entry probe in `backboardd-h860/mobileactivationd`: the LC_MAIN entry instruction at file offset `0x55150` is `brk #2`. The addon entry uses mode `0755`, compressed size `1,803,715`, and the kernel-required CRC32 `0xbc8defd9`; payload readback confirms expected/actual CRC and flags=0.
+- Boot `d8462be9107da348e843872c3bee3c144ca7fcb683c66254f971e852ce4596d3` passes payload/kernel/trust/ADT/Data/PMGR/segment/UUID and FAT `0x6bac00/0xc00` gates. Runtime nevertheless executes the original `mobileactivationd` and traps at `cold.5`; no entry-probe exception is observed. The addon is not mapped over `/usr/libexec/mobileactivationd` by the current delivery path.
+- Next use the stable H935 Data/arguments and add a direct, bounded executable-overlay-load diagnostic (or a dedicated mount for the exact file) before changing mobileactivationd semantics. Container creation and daemon enablement remain separate experiments.
+
 ## 800 (2026-12-10): activation container, daemon, and executable overlay are rejected as sufficient fixes
 
 - Historical H762 Data also lacks the concrete `systemgroup.com.apple.mobileactivationd` path and root migration plist, while H762 disables the daemon and reaches display. H935 likewise remains the direct successful control with first surface at 1095.548 s.
