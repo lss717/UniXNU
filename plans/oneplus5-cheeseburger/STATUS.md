@@ -33717,6 +33717,13 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 799 (2026-12-10): H935 restores startup returns and client presentation by removing H924 skeleton
+
+- H935 booted once after the user's manual restart. Data resumed `state=2/header=0`; CDC opened at 15:56:31. The former H933/H934 enter-only plateau advanced through `018374f7` at 871.129 s and `0183f4ff` at 911.444 s, proving the H924 activation skeleton is a direct contributor to the long startup stall.
+- Full stage progression is `018374d7` 581.994 s, `018374f7` 871.129 s, `0183f4ff` 911.444 s, `019bf4ff` 973.259 s, `01dbf4ff` 1045.441 s and `01dff4ff` 1086.374 s. H935 is about 100 seconds slower than preserved H918 but follows the same successful sequence instead of remaining blocked.
+- First non-null client surface is `NATIVE_LEGACY PATH seq=1 has_surface=1` at 1095.548153 s. `NATIVE_FRAME event=d client=6 xfer=1` follows at 1097.988811 s. Panel writes contain `blank=0`; copy count reaches 3 at 1099.993 s and 1611 at 1250.835 s with rows 0-1919. Display validation/transfer counters continue increasing.
+- Snapshot `logs/h935-no-activation-skeleton/run-1/snapshot-1250s/live.decoded.txt` is 2,751,984 B / SHA-256 `74c8f327e1cfb5cc5ebd5ee6f13e2d2099c2404f5902e1c39dcf01b10a373fe78`. The device remains running under user control; no automatic restart was issued. Transport and presentation are proven, while visible text and UI state still require physical observation.
+
 ## 798 (2026-12-10): H935 removes only the H924 activation skeleton; artifact ready, not booted
 
 - H934 was left running under user control and remained at `H848S-018374d7-C202-U0330` through 1268.640 s, confirming the negative result beyond the 811-second H918 return point. Snapshot `logs/h934-h918-data-args/run-1/snapshot-1280s/live.decoded.txt` is 1,955,425 B / SHA-256 `a086b7415eb6e1167df4988bf4e988354a5adc0273ecfca758fe37140a6ecce2`.
