@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 815 (2026-12-11): H955 marker recovery plan and volatile known-display H956 candidate
+
+- H954/H955 alignment shows H955 remained live enough to emit touch at 715.474 s, IRQ at 716.341 s and SpringBoard accelerator lookups through 716.808634 s. Its last sampled USB state at 695.429019 s was connected/active with age_ms=1; H954 continued beyond 780 s. Transport loss versus a later system stall remains unresolved from CDC alone.
+- H955 has `sheng-log=1`, so the last-32-MiB diagnostic window and block-250 `NXMARK1` marker exist independently of `sheng-data-persist=0`. The ordinary ring pauses while USB is healthy, but the marker is attempted every 60 s. After recovery, a read-only TWRP pull can distinguish uptime >=720 s (system lived after CDC silence) from last marker <=690 s (stall near the end of captured output).
+- H956 is prepared as the single packaged-seed control: same H955 kernel/ADT/trust/addon/TOML and `sheng-data-persist=0`, with only `scratch-data.img` replaced by the H918/H951 known-display seed `9bb6bdf27f693afb0ad369a28215011625b9e0a93394606123135af531c3c6a2`.
+- H956 boot SHA-256 is `9f15f517bcd6dfb57cdff01de6649fb7cf51a173d6a9a6243b168ca80a2ed96d`, payload `0a948b6a723eeb61af5385db615d676f1d0b807514108d782935a7dc302a7f94`; expected boot ID computes to `C5E43DD97C277F48A5351CE80EEDB763C9454607`. Firmware is byte-identical to H955, embedded payload readback matches, UUID literal count is 1, kernel bases/TCR pass, and arguments are 996 B, 1016/1024 with the actual zap base.
+- The full packed seed contains SetupDone/SetupFinishedAllSteps=true, SetupVersion=11 and the expected idle/dim keys. No internal-symbol interpose is unresolved. H956 is not booted because ADB/Fastboot are absent; recover the device and read the H955 ring/marker first.
+
 ## 814 (2026-12-11): H955 isolated packaged Data with persistence off; no frame before CDC stalled
 
 - H955 compares H954 with one intended runtime difference: `sheng-data-persist=0` instead of `2`. The extracted `scratch-data.img`, `kernel.macho`, trust cache and GPU addon are byte-identical; the packed seed SHA-256 is `b54eea27b0fe77918ced7352cf9b38dcb3fe1b74ab47b312d972cf5e86875b89`, so the old same-UUID overlay cannot shadow the H952 Setup preferences this boot.
