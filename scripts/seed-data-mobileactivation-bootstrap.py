@@ -50,6 +50,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--mobileactivationd", type=Path,
+                        help="optional patched binary to place under the H860 /usr/libexec overlay")
     args = parser.parse_args()
 
     base = args.base.resolve()
@@ -114,6 +116,20 @@ def main() -> None:
             if packed_values.get("LastSystemVersion") != BUILD:
                 raise SystemExit("Root migration preference did not retain LastSystemVersion")
             migration_sha256 = sha256(migration)
+            mobileactivationd = None
+            if args.mobileactivationd:
+                source = args.mobileactivationd.resolve()
+                if not source.is_file():
+                    raise SystemExit("Missing patched mobileactivationd: " + str(source))
+                destination = mount / "private/var/ngpu/backboardd-h860/mobileactivationd"
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(source.read_bytes())
+                os.chmod(destination, 0o755)
+                mobileactivationd = {
+                    "source": str(source),
+                    "source_sha256": sha256(source),
+                    "destination": "/private/var/ngpu/backboardd-h860/mobileactivationd",
+                }
         finally:
             subprocess.run(["hdiutil", "detach", device], check=True)
 
@@ -131,6 +147,7 @@ def main() -> None:
             "sha256": migration_sha256,
             "build": BUILD,
         },
+        "mobileactivationd_overlay": mobileactivationd,
         "output": metadata,
         "preserved_volume_uuid": True,
     }
