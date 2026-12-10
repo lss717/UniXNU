@@ -33717,6 +33717,13 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 804 (2026-12-10): H943 launchd dylib interpose has no positive load evidence
+
+- H943 preserves the original platform-signed mobileactivationd and installs `lib/MobileActivationInterpose.dylib` through the GPU addon. The cached launchd job contains `DYLD_INSERT_LIBRARIES=/private/var/ngpu/lib/MobileActivationInterpose.dylib` and `DYLD_FORCE_FLAT_NAMESPACE=1`.
+- The dylib is arm64 iOS 17, ad-hoc signed and verified by macOS `codesign --strict`, SHA-256 `199ee56ed9709b1c888f9337ee37111ef58b8dbc640094e38f6a6ba5c2c4cbf6`. It interposes `DMPerformMigrationReturningAfterPlugin` and returns true.
+- H943 boot `29dab67b6135469f2e89cec3bc36f71ade00538583876813ee6e77b3cf46e268` passes payload/board/UUID/segment/argument/addon checks. Runtime nonetheless reaches the original `_main.cold.5` trap. No dylib constructor/load evidence exists, so neither DYLD acceptance nor the interpose ABI is proven.
+- Next add a constructor-only probe dylib that traps or emits a unique marker before any symbol lookup, using the same launchd environment. Only after that is accepted should `DMPerformMigrationReturningAfterPlugin` interposition be evaluated.
+
 ## 803 (2026-12-10): executable overlay loads, but modified platform mobileactivationd is denied by AMFI
 
 - H941 adds only `-ov` to the H940 payload. The overlaid `/usr/libexec/mobileactivationd` page is loaded and Code Signing rejects offset `0x55000` with `code=0x32/SIGBUS`, proving the executable delivery path succeeds.
