@@ -344,7 +344,7 @@ def main() -> int:
         )
         subprocess.run(["strip", "-x", str(BACKBOARD_OBSERVER)], check=True)
     else:
-        expected_sha256 = "c36c23a969e0a23a7196844b52a0af87aabde0c0342ac76dd663bc57a131405e"
+        expected_sha256 = "c6510ef565d128b29eb5fee49fce0c658cdcc66cb173b412a2980ed2585e4ce9"
         actual_sha256 = hashlib.sha256(
             backboard_observer_source.read_bytes()
         ).hexdigest()
@@ -376,7 +376,7 @@ def main() -> int:
         else signed_bundle_cdhash(BACKBOARD_OBSERVER)
     )
     if backboard_observer_source is not None and backboard_observer_cdhash != \
-            "d18d271bce474884e041c6ae9a2cc43cf29f2bdb":
+            "6217d09ed4cc3e2210d37fdae91d2846cb21544f":
         raise SystemExit("prebuilt H877 backboard observer CDHash changed")
 
     backboardd_report = None

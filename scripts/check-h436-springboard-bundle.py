@@ -33,7 +33,7 @@ def main():
         '--backboard-observer-source',
         '--springboard-observer-source',
         'expected_sha256 = "f873a533655d5399796c90dc636a52bb091918e6e20eace7c950e2711beeb614"',
-        'expected_sha256 = "c36c23a969e0a23a7196844b52a0af87aabde0c0342ac76dd663bc57a131405e"',
+        'expected_sha256 = "c6510ef565d128b29eb5fee49fce0c658cdcc66cb173b412a2980ed2585e4ce9"',
         'prebuilt H859 SpringBoard observer CDHash changed',
         'prebuilt H877 backboard observer CDHash changed',
         'environment["DYLD_FORCE_FLAT_NAMESPACE"] = "1"',
