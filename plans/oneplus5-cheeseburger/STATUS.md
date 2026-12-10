@@ -33717,6 +33717,17 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 807 (2026-12-10): H946 logs PMIC, Power/Volume and Home actions
+
+- H946 restores the H935 stable identity and inputs (`home-button-type=2`, Data `9bb6bdf2...c6a2`, addon `5b32de39...16b6`, trust `72257c9a...382c`, 996-byte argument line) and adds bounded logs to the existing PMIC and HID paths.
+- Source heads are UniXNU `0d4b7921df717833b869d74f3e11c45db7ffcce6`, NativeHidInput `cc33562abd0cdd78cfdcebecc628f34dd1ad8159`, and device `9d99905628760e57b0cd146f4db966dbb3606458`. The H946 board gate pins the H935 argument hash `4aa13f93...2b296` and requires raw marker counts `NATIVE_BUTTON_STATUS=2`, `NATIVE_HOME_STATUS=5` while retaining all prior HID/Touch/PMGR counts.
+- The rebuilt kernel is `7c956bf2a28a09a72cb4b224ed18465fd50e094c6d317df5cd0f58187f9b6c7f`, 52,928,512 B. All 18 segment VM/file ranges match H935; NativeHidInput=43, TOUCH19=4 and `_sheng_pmgr_run` are present. PMGR reports `SHENG_PMGR_RUNTIME_BUILD_PASS` with reference `99cc70f3...119ac`.
+- H946 payload is `77d2bf98013ea5de97d81bf08f0e7818b3cc9bed58969d11316e77891c8912a0` and boot is `3667ff6cff05960c631a1baa895345aa52f774dd6303cbae345651023212434e`. FAT readback matches the new kernel; ADT still decodes `home-button-type=2`; all non-kernel payload files are byte-identical to H935; embedded payload, firmware/kernel and PMGR gates pass.
+- The unique `16149951` accepted one temporary boot; COM8 opened at host `20:50:37`, Data was `state=2/header=0`, HID/Touch and eight-core paths initialized, and no mobileactivationd event occurred.
+- Runtime evidence: Volume Up at `323.973/324.176 s`, Volume Down at `324.785/324.977 s`, and Power at `325.518/325.665 s` each produced PMIC down/up followed by HID submit `result=0x0`. At `419.365 s`, Volume Up+Down produced `NATIVE_HOME_STATUS source=volume-chord event=request`; at `419.921/420.025 s` the Consumer Home press/release both returned `0x0`. Further chord presses repeated the same bounded sequence.
+- The PMIC path has no independent front-panel Home/fingerprint source. A dedicated physical Home action therefore remains unimplemented; only a chord-driven or Consumer Home request can currently produce `NATIVE_HOME_STATUS`. Do not label a blind fingerprint press as a recorded Home event without that source.
+- Snapshot `logs/h946-button-status/run-1/snapshot-buttons-425s/live.decoded.txt` is 914,139 B with SHA-256 `1c42be29820c2cc2b1d99f7d1a29db7849975f7fadb8ffca19620b41d149a44b`. The device remains running under user control with no automatic reset.
+
 ## 806 (2026-12-10): H945 selects the mechanical Home identity on the stable H935 payload
 
 - H945 uses the exact H935 stable payload (`Data 9bb6bdf2...c6a2`, kernel `99cc70f3...119ac`, addon `5b32de39...16b6`, trust `72257c9a...382c`) and changes only `/device-tree/buttons/home-button-type` from `2` to `1`. The H935 argument line continues to disable `com.apple.mobileactivationd`.
