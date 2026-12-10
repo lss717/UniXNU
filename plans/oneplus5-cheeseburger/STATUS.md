@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 798 (2026-12-10): H935 removes only the H924 activation skeleton; artifact ready, not booted
+
+- H934 was left running under user control and remained at `H848S-018374d7-C202-U0330` through 1268.640 s, confirming the negative result beyond the 811-second H918 return point. Snapshot `logs/h934-h918-data-args/run-1/snapshot-1280s/live.decoded.txt` is 1,955,425 B / SHA-256 `a086b7415eb6e1167df4988bf4e988354a5adc0273ecfca758fe37140a6ecce2`.
+- H935 deletes the H924 activation-skeleton patch and removes it from `patches/xnu/series`; the H927/H928 grant remains but is inert while mobileactivationd is disabled. Main commits are `81de6e7` and `2ae0172`; device gates are `0e50fad` and `a7b52c3`.
+- A clean XNU build plus prelink produced kernel `99cc70f3a38c62ab6533a969ae3ca6a8e9e49e0dd48600f01128cbea837119ac` (52,928,512 B). `NATIVE_H924_ACTIVATION_SKELETON=0`; PMGR symbols, late Home/touch markers and all 18 segment VM address/size pairs remain. The updated segment digest is `6f912d0e4bf5a73489c640258ac35ffc2f993efe296c5b5116298553eff73cbc`.
+- H935 preserves H934's Data `9bb6bdf2...c6a2`, addon/trust, exact H918 ADT and 996-byte argument line. Payload `b4e6bfa97e01fee16b51633f9a0dfdb30f42d4911855c615f429500c653bfa95` and boot `65b61c5104080ddc000a21dc7ba9f166b84d44f47c1f6c2892f7a5d2df849bd2` pass embedded payload/kernel, UUID literal, firmware, PMGR, marker, segment, DT and FAT `0x5b1c00/0xc00` gates; actual argument plus zap-base/NUL is `1017/1024` bytes.
+- Artifacts are under `display-first-frame/logs/h935-no-activation-skeleton/artifact/`. H935 has not been booted because the H934 device and single-owner capture still belong to the user-controlled session. The next action after the user manually restarts is one temporary boot and comparison against the H918 811-second return boundary.
+
 ## 797 (2026-12-10): H934 rejects H918 Data and the H918 disable list as the missing fast-path input
 
 - H934 keeps H933 kernel `3ff9bdca...b214`, addon/trust and exact H918 ADT, restores the full H918 996-byte arguments including `com.apple.bluetoothd` in `sheng-disable-jobs`, and embeds the preserved H918 skip-Setup Data `9bb6bdf2...c6a2`. H918 Data and H931 Data contain the same 615 file paths/sizes/hashes outside `.fseventsd`; only ten `.fseventsd` records differ.
