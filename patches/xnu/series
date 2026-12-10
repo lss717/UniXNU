@@ -41,7 +41,6 @@ offline-owner-cache-carrier.patch
 offline-owner-root-binding-audit.patch
 offline-owner-root-crypto-probe.patch
 offline-owner-systemos-mount.patch
-h924-activation-container-skeleton.patch
 offline-owner-z-air-init.patch
 offline-pgz-alignment-probe.patch
 pgz-aligned-validation.patch
@@ -177,3 +176,4 @@ h865-lock-timeout-detail.patch
 h873-rr-ipi-detail.patch
 h875-rr-sigpast.patch
 h877-input-scene-stage.patch
+h924-activation-container-skeleton.patch

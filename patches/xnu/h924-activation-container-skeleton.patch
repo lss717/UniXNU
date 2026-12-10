@@ -1,8 +1,8 @@
 --- a/bsd/kern/kern_exec.c
 +++ b/bsd/kern/kern_exec.c
-@@ -7258,6 +7258,56 @@
- uint8_t native_owner_data_seed_sha256[32];
- char native_owner_data_device_path[64];
+@@ -8324,6 +8324,56 @@ native_staged_apps_prepare(proc_t p, user_addr_t scratch, mount_t data_mount)
+ 	vnode_put(vp);
+ }
  
 +/*
 + * H924: the owner Data seed predates the complete first-boot container
@@ -57,11 +57,11 @@
  static int
  native_owner_data_prepare(proc_t p, user_addr_t scratch)
  {
-@@ -7327,6 +7378,7 @@
+@@ -8419,6 +8469,7 @@ native_owner_data_prepare(proc_t p, user_addr_t scratch)
  	if (actual != device || (vfs_flags(data_mount) & MNT_RDONLY) ||
  	    strcmp(vfs_statfs(data_mount)->f_fstypename, "apfs")) error = EINVAL;
  	if (!error) native_owner_data_stage = 4;
 +	if (!error) native_activation_skeleton_prepare(p, scratch);
- done:
- 	if (data_root) vnode_put(data_root);
- 	native_owner_data_status = error;
+ 	if (!error) native_gpu_addon_prepare(p, scratch);
+ 	if (!error) {
+ 		/* H860: preserve launchd's original executable path and overlay one version-specific owner file.
