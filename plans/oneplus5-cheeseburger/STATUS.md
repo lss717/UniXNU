@@ -33717,6 +33717,13 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 792 (2026-12-10): H925 starts mobileactivationd, exposing its fixed main() failure trap
+
+- H925 booted once on the sole `16149951`; Fastboot returned OK, CDC opened COM8 about 109 seconds later, Data remained `requested=2 state=2 header=0 first=1be27f2`, and USB/8-core baselines stayed healthy.
+- launchd now execs the intended job: `NATIVE_EXEC pid=110 argv1=com.apple.mobileactivationd` at `183.044846 s`, then the real binary at `183.104749 s`. At `183.785986 s`, `containermanagerd`/ustate cached both the application container and `systemgroup.com.apple.mobileactivationd` path. The two startup-time sandbox misses therefore no longer prove launchd suppression.
+- The daemon nevertheless traps at the fixed unslid offset `0x1eeac0` (`_main.cold.5`) from `184.098 s` onward, then repeats with new pids through the observed 432-second window. `NATIVE_TRAP_STR` only exposes `x1="release"`, not the exception description or the hot failure site. SpringBoard remains at `C202`/`U0320` with no selector/frame.
+- H925 is therefore a confirmed partial advance, not a display or activation fix. The next evidence must come from the daemon's own `/private/var/mobile/Library/Logs/mobileactivationd/mobileactivationd.log` and the ReportCrash `.ips` retained in the writable Data store, plus a bounded trap-time copy of the `__os_crash` message if the files do not name the failing operation. H925 remains running under user control; no automatic restart was issued.
+
 ## 791 (2026-12-10): H924 proves the container alone is insufficient; H925 enables mobileactivationd
 
 - H924 booted once on the sole `16149951`: Fastboot Sending/Booting returned OK and CDC opened COM8 about 109 seconds after host boot. Live capture began at device time `96.934867 s`; Data was already `requested=2 state=2 header=0 first=1be27f2`, use=0, and USB remained healthy.
