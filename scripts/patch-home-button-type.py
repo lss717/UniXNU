@@ -10,72 +10,56 @@ import struct
 from pathlib import Path
 
 
-FDT_BEGIN_NODE = 1
-FDT_END_NODE = 2
-FDT_PROP = 3
-FDT_NOP = 4
-FDT_END = 9
-
-
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
 def find_value(data: bytes) -> tuple[int, bytes]:
-    if len(data) < 40:
-        raise SystemExit("FDT is shorter than its header")
-    (magic, total, off_struct, off_strings, off_rsv, version,
-     _last_comp, _boot_cpuid, size_strings, size_struct) = struct.unpack_from(">10I", data)
-    if magic != 0xD00DFEED or version < 16 or total != len(data):
-        raise SystemExit("not a complete FDT blob")
-    if off_struct + size_struct > total or off_strings + size_strings > total or off_rsv >= total:
-        raise SystemExit("FDT offsets exceed the blob")
-
-    cursor = off_struct
-    end = off_struct + size_struct
-    stack: list[str] = []
     matches: list[tuple[int, bytes]] = []
-    while cursor < end:
-        token = struct.unpack_from(">I", data, cursor)[0]
-        cursor += 4
-        if token == FDT_BEGIN_NODE:
-            nul = data.find(b"\0", cursor, end)
+
+    def parse_node(offset: int, parent: str, depth: int) -> int:
+        if depth > 128 or offset + 8 > len(data):
+            raise SystemExit(f"invalid Apple-ADT node boundary at {offset:#x}")
+        count, children = struct.unpack_from("<II", data, offset)
+        offset += 8
+        if count > 4096 or children > 4096:
+            raise SystemExit(f"implausible Apple-ADT node counts at {offset - 8:#x}")
+        props: dict[str, tuple[int, bytes]] = {}
+        for _ in range(count):
+            if offset + 36 > len(data):
+                raise SystemExit("truncated Apple-ADT property header")
+            raw_name = data[offset:offset + 32]
+            nul = raw_name.find(b"\0")
             if nul < 0:
-                raise SystemExit("unterminated FDT node name")
-            name = data[cursor:nul].decode("ascii")
-            stack.append(name)
-            cursor = nul + 1
-            cursor += (-cursor) & 3
-        elif token == FDT_END_NODE:
-            if not stack:
-                raise SystemExit("unbalanced FDT end-node")
-            stack.pop()
-        elif token == FDT_PROP:
-            length, nameoff = struct.unpack_from(">II", data, cursor)
-            cursor += 8
-            value_offset = cursor
-            cursor += length
-            cursor += (-cursor) & 3
-            if cursor > end or off_strings + nameoff >= off_strings + size_strings:
-                raise SystemExit("malformed FDT property")
-            name_end = data.find(b"\0", off_strings + nameoff, off_strings + size_strings)
-            if name_end < 0:
-                raise SystemExit("unterminated FDT property name")
-            name = data[off_strings + nameoff:name_end].decode("ascii")
-            if stack == ["buttons"] and name == "home-button-type":
-                if length != 4:
-                    raise SystemExit(f"home-button-type length is {length}, expected 4")
-                matches.append((value_offset, data[value_offset:value_offset + 4]))
-        elif token == FDT_NOP:
-            pass
-        elif token == FDT_END:
-            break
-        else:
-            raise SystemExit(f"unknown FDT token {token:#x} at {cursor - 4:#x}")
-    if not stack:
-        pass
-    else:
-        raise SystemExit("unterminated FDT node stack")
+                raise SystemExit("unterminated Apple-ADT property name")
+            try:
+                name = raw_name[:nul].decode("ascii")
+            except UnicodeDecodeError as error:
+                raise SystemExit(f"non-ASCII Apple-ADT property name: {error}") from error
+            length = struct.unpack_from("<I", data, offset + 32)[0]
+            value_offset = offset + 36
+            offset = value_offset + length
+            offset += (-offset) & 3
+            if offset > len(data):
+                raise SystemExit(f"truncated Apple-ADT property {name!r}")
+            if name in props:
+                raise SystemExit(f"duplicate Apple-ADT property {name!r}")
+            props[name] = (value_offset, data[value_offset:value_offset + length])
+        node_name_raw = props.get("name", (0, b""))[1]
+        node_name = node_name_raw.split(b"\0", 1)[0].decode("ascii", "strict")
+        path = parent + "/" + node_name if parent else "/" + node_name
+        if path == "/device-tree/buttons" and "home-button-type" in props:
+            value_offset, raw = props["home-button-type"]
+            if len(raw) != 4:
+                raise SystemExit(f"home-button-type length is {len(raw)}, expected 4")
+            matches.append((value_offset, raw))
+        for _ in range(children):
+            offset = parse_node(offset, path, depth + 1)
+        return offset
+
+    end = parse_node(0, "", 0)
+    if end != len(data):
+        raise SystemExit(f"Apple-ADT parser stopped at {end:#x}, file is {len(data):#x}")
     if len(matches) != 1:
         raise SystemExit(f"found {len(matches)} /buttons/home-button-type properties, expected 1")
     return matches[0]
