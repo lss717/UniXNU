@@ -52,7 +52,7 @@ def main():
         '"/System/Library/xpc/lsdwrap"',
         'b"build=H858"',
         'b"event=h858_constructor_stage"',
-        'b"H848S-%08x-C%02u%u-U%04x-T%04x-D%u/%u/%u/%u/%u/%u"',
+        'b"H848S-%08x-C%02u%u-U%04x-T%04x-D%x/%x/%x/%x/%x/%x/%x/%x/%x/%x"',
         'b"CTLineGetGlyphCount"',
         'b"H884_TEXT_SNAPSHOT"',
         'b"H885_TEXT_SUBSTATE"',
