@@ -31,6 +31,19 @@ static uint64_t observerAddress(unsigned apid){return apid<512?0x09400000ULL+0x8
 static uint32_t keyMask(uint8_t pon,uint8_t down,uint8_t up) {
     return ((pon&1)?2u:0u)|((up&1)?0u:4u)|((down&1)?0u:8u);
 }
+static const char *keyName(uint32_t bit) {
+    return bit==2?"power":bit==4?"volume-up":bit==8?"volume-down":"unknown";
+}
+static void logMaskChange(uint32_t before,uint32_t after,uint64_t raw) {
+    const uint32_t changed=before^after;
+    for(unsigned bit=1;bit<=3;++bit) {
+        const uint32_t value=1u<<bit;
+        if(!(changed&value))continue;
+        IOLog("NATIVE_BUTTON_STATUS: source=pmic key=%s event=%s raw=%06llx mask_before=%x mask_after=%x chord=%u\n",
+              keyName(value),after&value?"down":"up",(unsigned long long)raw,
+              before,after,after==12u?1u:0u);
+    }
+}
 static int readStatus(Window &w,uint8_t offset,uint8_t &value) {
     w.va[0]=command(offset);__asm__ volatile("dsb sy":::"memory");
     for(unsigned i=0;i<100;++i) {
@@ -86,9 +99,12 @@ static void thread(void *,wait_result_t) {
                     __atomic_store_n(&native_hid_input_command,1,__ATOMIC_RELEASE);
                     h918_keys[9]=h918_keys[9]+1;
                     armed=false;
+                    IOLog("NATIVE_HOME_STATUS: source=volume-chord event=request mask=%x raw=%06llx command=1 n=%llu\n",
+                          mask,(unsigned long long)h918_keys[4],(unsigned long long)h918_keys[9]);
                     IOLog("NATIVE_H918_HOME_CHORD: n=%llu raw=%06llx\n",
                           (unsigned long long)h918_keys[9],(unsigned long long)h918_keys[4]);
                 }
+                logMaskChange(last,mask,h918_keys[4]);
                 last=mask;h918_keys[5]=mask;h918_keys[6]=h918_keys[6]+1;deliver(mask);
             }
         }
