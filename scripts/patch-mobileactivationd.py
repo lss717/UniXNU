@@ -28,7 +28,7 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def file_offset(data: bytes, vmaddr: int) -> int:
+def segment_file_offset(data: bytes, vmaddr: int) -> int:
     if len(data) < 32 or struct.unpack_from("<I", data, 0)[0] != 0xFEEDFACF:
         raise ValueError("input is not a little-endian 64-bit Mach-O")
     ncmds = struct.unpack_from("<I", data, 16)[0]
@@ -46,20 +46,40 @@ def file_offset(data: bytes, vmaddr: int) -> int:
     raise ValueError("target virtual address is not in a segment")
 
 
+def main_entry_offset(data: bytes) -> int:
+    """Return LC_MAIN.entryoff for a PIE Mach-O executable."""
+    ncmds = struct.unpack_from("<I", data, 16)[0]
+    cursor = 32
+    for _ in range(ncmds):
+        command, size = struct.unpack_from("<II", data, cursor)
+        if command == 0x80000028:  # LC_MAIN
+            return struct.unpack_from("<Q", data, cursor + 8)[0]
+        cursor += size
+    raise ValueError("input has no LC_MAIN")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--mode", choices=("migration-skip", "entry-probe"),
+                        default="migration-skip")
     args = parser.parse_args()
     if args.output.exists():
         raise SystemExit("Refuse to overwrite " + str(args.output))
 
     source = args.input.read_bytes()
-    offset = file_offset(source, TARGET_VMADDR)
-    if source[offset:offset + len(ORIGINAL)] != ORIGINAL:
-        raise SystemExit(f"unexpected mobileactivationd bytes at {offset:#x}")
     patched = bytearray(source)
-    patched[offset:offset + len(PATCHED)] = PATCHED
+    if args.mode == "migration-skip":
+        offset = segment_file_offset(source, TARGET_VMADDR)
+        if source[offset:offset + len(ORIGINAL)] != ORIGINAL:
+            raise SystemExit(f"unexpected mobileactivationd bytes at {offset:#x}")
+        before, after = ORIGINAL, PATCHED
+    else:
+        offset = main_entry_offset(source)
+        before = source[offset:offset + 4]
+        after = bytes.fromhex("400000d4")  # brk #2, unique entry marker
+    patched[offset:offset + len(after)] = after
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(patched)
     os.chmod(args.output, 0o755)
@@ -70,9 +90,11 @@ def main() -> None:
         "output_sha256": sha256(patched),
         "target_vmaddr": hex(TARGET_VMADDR),
         "file_offset": hex(offset),
-        "original": ORIGINAL.hex(),
-        "patched": PATCHED.hex(),
-        "purpose": "continue mobileactivationd after migration failure",
+        "mode": args.mode,
+        "original": before.hex(),
+        "patched": after.hex(),
+        "purpose": ("continue mobileactivationd after migration failure" if args.mode == "migration-skip"
+                    else "prove addon executable overlay reaches the replacement entry point"),
         "code_signature_invalidated": True,
     }
     args.output.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n")
