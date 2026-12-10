@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 810 (2026-12-10): H949 direct unlock runs; H948's white field is in the source surface
+
+- H948 produced a black first client frame at `964.095 s`; its FGRID was `bright=0/540`. By `967.392-1006.133 s` the source became uniform gray (`ff9a9a9a` then `ff747474..ff858585`). Every bounded source/destination sample reported `same=256 diff=0`, proving NativeLegacyDisplay did not add the white/gray field.
+- H871's preserved full client PNG has a black background, and H918's samples remain black. H918 and H948 packed Data volumes contain 618 regular files with identical SHA-256, and their key Setup/SpringBoard preferences match. The reappearance is therefore a later SpringBoard/UIKit scene state, not Data corruption and not a framebuffer copy regression.
+- NativeMetal `2bc838a014e412f86f287d1366b21d31367924ca` / UniXNU `d5f4b635a15a995794c20f2eede38853e4ae8244` implement H949: after completeStartup returns, an existing `SBLockScreenManager` is checked every 2 seconds for at most 120 seconds and one `SBLockScreenUnlockRequest` is issued only when locked.
+- H949 reuses H948's kernel, Data, ADT, aapad, and TOML exactly. Observer SHA-256 is `10043505ef8bd6a7d995de3a8e99957aabf4c6123d139584039e818908a63ad0`, CDHash `f23019d0255cd21bb0712f07ffc241ff1106c44c`; addon `306264bb0b484bcccc0c3fa15f0662c2829e58fa5661b777c4b0cdb958eb98d5`, trust `0f92184706fc64eedb4e519b06016dcb85475f8eefe217297ce058ea85905983`, payload `e07fd3035f8b01824610b3d1900e9262aa95933261b096aee185e94105a897dc`, boot `613439bd15348315e18fbe1aeb3e92fb607fa395dee40965d7d94aa9632f82e5`.
+- Payload extraction and boot-embedded ramdisk comparison pass. A first H949 CDC owner attempt failed with Windows error 5 because a stale H948 guard still owned and respawned the serial readers. The exact old guard/watch/decoder family was stopped, and run-2 now owns COM8 with Data `state=2/header=0`, error 0, USB connected, and all eight CPUs available. No automatic reboot is configured.
+
 ## 809 (2026-12-10): H948 reserves the bounded completeStartup evidence channel
 
 - H947 runtime proved delivery: payload readback contained the new observer and owner trust; startup advanced through `018374d7` at 480.662 s, `018374f7` at 724.573 s, and `0183f4ff` at 785.385 s. However no H947, H557-completeStartup, H655 or H657 lines escaped because the ordinary observer log budget was exhausted before the plateau.
