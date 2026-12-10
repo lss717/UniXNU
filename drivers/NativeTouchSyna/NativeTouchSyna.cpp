@@ -478,15 +478,15 @@ void NativeTouchSyna::poll(){
         if(lastCount) swipeTicks=0;
         else if(++swipeTicks>=1250) {
             swipeState=2;swipeFrame=0;
-            IOLog("NATIVE_H922_SWIPE: armed=1 delay_ticks=%u start=540,1910 end=540,800 frames=31\n",swipeTicks);
+            IOLog("NATIVE_H951_SETUP_SWIPE: armed=1 delay_ticks=%u start=540,1600 end=540,500 frames=41 edge=0\n",swipeTicks);
         }
     }
     if(swipeState==2) {
-        if(swipeFrame<31) {
+        if(swipeFrame<41) {
             native_touch_count=1;
             native_touch_ids[0]=7;
             native_touch_xs[0]=540;
-            native_touch_ys[0]=int(1910U-((1110U*swipeFrame)/30U));
+            native_touch_ys[0]=int(1600U-((1100U*swipeFrame)/40U));
             native_touch_seq=(native_touch_seq&~1U)+2U;
             touchFrames=touchFrames+1;
             lastCount=1;
@@ -499,20 +499,10 @@ void NativeTouchSyna::poll(){
         touchFrames=touchFrames+1;
         lastCount=0;
         touchSinkNotify();
-        IOLog("NATIVE_H922_SWIPE: done=1 frames=31 transferred=%u home_delay_ticks=188\n",
+        IOLog("NATIVE_H951_SETUP_SWIPE: done=1 frames=41 transferred=%u home_fallback=0\n",
               __atomic_load_n(&native_legacy_transfer_calls,__ATOMIC_ACQUIRE));
-        swipeState=3;swipeTicks=0;
-        return;
-    }
-    if(swipeState==3 && ++swipeTicks>=188) {
-        __atomic_store_n(&native_hid_key_home_command,1,__ATOMIC_RELEASE);
-        IOLog("NATIVE_H923_KEY_HOME: requested=CmdShiftH\n");
-        swipeState=4;swipeTicks=0;
-    }
-    if(swipeState==4 && ++swipeTicks>=188) {
-        __atomic_store_n(&native_hid_input_command,2,__ATOMIC_RELEASE);
-        IOLog("NATIVE_H923_KEY_HOME: fallback=consumer-home\n");
         swipeState=5;swipeTicks=0;
+        return;
     }
     if(!pageSelect(0)){if(failStreak>200)return;++failStreak;return;}
     failStreak=0;
