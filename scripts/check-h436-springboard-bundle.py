@@ -140,7 +140,7 @@ def main():
         'b"h572_observer_alive sample="',
         'b"event=h877_input_hooks"',
         'require_undefined_symbol(',
-        'BACKBOARD_OBSERVER, "__BKHIDNoteUserEventOccurredOnDisplay"',
+        'b"bkhid-user-event"',
         '"scripts/add-macho-load-dylib.py"',
         '"/private/var/ngpu/lib/LsdRecoveryAsync.dylib"',
         '"lsd_source_sha256"',
@@ -183,10 +183,12 @@ def main():
         'pthread_create(&thread, nullptr, reporter_thread, nullptr)',
         'extern "C" void _BKHIDNoteUserEventOccurredOnDisplay(void *display)',
         'record_event(kEventUserEvent, "bkhid-user-event", 0,',
-        '(const void *)h877_bkhid_note_user_event,',
-        '(const void *)_BKHIDNoteUserEventOccurredOnDisplay},',
     ):
         require(marker in backboard, f"H877 backboardd observer missing: {marker}")
+    require('(const void *)h877_bkhid_note_user_event,' not in backboard,
+            "H877 must not interpose the native BKHID user-event function")
+    require('(const void *)_BKHIDNoteUserEventOccurredOnDisplay},' not in backboard,
+            "H877 must not interpose the native BKHID user-event function")
     require("mach_port_kobject" not in backboard,
             "H859 must not treat mach_port_kobject as the queue association")
     require("__thread" not in backboard,
