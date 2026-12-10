@@ -33717,6 +33717,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 811 (2026-12-10): H950 forces one bounded in-process unlock after H949's locked-only gate
+
+- H949 reached the target scene and presented at least 1163 frames. Its source remained uniformly light gray and three physical volume-chord Home requests were accepted (`NATIVE_HOME_STATUS`/`TOUCH` result 0), but SpringBoard did not transition to a visible home scene.
+- H949's direct-unlock call was gated on `isUILocked`; this Hello-like scene did not satisfy that gate in the observed interval, so the result cannot be called an unlock success.
+- H950 keeps the same private `SBLockScreenManager` / `SBLockScreenUnlockRequest` path. It waits up to about 10 seconds after manager discovery, then if `isUILocked` is still false still submits the request exactly once. The request remains source=1, intent=1, with biometric/alert presentation disabled and no loop.
+- The direct-unlock state is encoded in the existing H848 stage D/N field (`1=scheduled, 2=manager, 3=unsupported, 4=request, 5=completion-unlocked, 6=completion-locked, 7=timeout`) and the same transitions emit at most six `NSLog`/reserved lines.
+- NativeMetal `6ac4beeb7a28b61af8c849491e183dfb40829d10`, UniXNU `c704d29fb3ed5d838d22e1e18f9f1dc447079548`. Observer SHA-256 `175573a7e536f0e80d1e1ec2294808950e3979a166795365979b2d5455308f5c`, CDHash `e523e0b1989249d3c8c6ddd7c69f0403e1d69f90`, addon `463ac1d1ee247187ff65ff31a77eb1257eb0a01e31d57332c1ad1afe41599170`, trust `1ce255f33ad8256c9718fb0b12d10c6c694536de0605fa6c7bea9275a5656b08`, payload `0a1aafddc5115fc0ecbac9e24367226a4ff5cd8c26c1418e69b6e6fdb35b7182`, boot `6b1658932296fc544acee613ad1a43faeea22ccf0821d16c19ac71f57dcb434b`.
+- H950's embedded payload/ramdisk and unchanged kernel/Data/ADT/aapad/TOML are verified. H950 is not booted; the current H949 run remains user-controlled and the single COM owner is healthy.
+
 ## 810 (2026-12-10): H949 direct unlock runs; H948's white field is in the source surface
 
 - H948 produced a black first client frame at `964.095 s`; its FGRID was `bright=0/540`. By `967.392-1006.133 s` the source became uniform gray (`ff9a9a9a` then `ff747474..ff858585`). Every bounded source/destination sample reported `same=256 diff=0`, proving NativeLegacyDisplay did not add the white/gray field.
