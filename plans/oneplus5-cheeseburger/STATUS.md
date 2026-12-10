@@ -33717,6 +33717,13 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 813 (2026-12-11): H952/H953 reject direct internal interpose; H954 is the safe Data control
+
+- H952 and H953 both caused SpringBoard to exit at early startup with `symbol not found in flat namespace '_Internal_BYSetupAssistantNeedsToRun'` (`136.563 s` in H952). H953's added SetupAssistant `LC_LOAD_DYLIB` did not change resolution. This symbol cannot safely be used in the current dyld interpose table.
+- H954 removes the interpose and retains only a lazy `dlopen`/`dlsym` observation that does not change the return value. `nm -u` confirms no unresolved `_Internal_BYSetupAssistantNeedsToRun` import; SpringBoard starts and remains alive.
+- H954 uses the H952 packed Data seed and H951 kernel. At roughly 320 s, `biomed`, `parsecd`, `routined`, and `searchd` still launch despite being listed in the new seed's disabled set. The persistent overlay for UUID `F05F9365-CB0A-41FE-9D08-6D4D23635476` therefore shadows those packaged-seed launchd changes when persistence resumes at `state=2/header=0`.
+- H954 is the active safe control. It has not reached a frame yet at the saved checkpoint, so it does not establish whether Setup can be skipped by the modified seed and must not be treated as a positive desktop result.
+
 ## 812 (2026-12-11): H952 applies Setup completion state and probes the internal bypass
 
 - The user confirmed that the grey `Hallo` screen is first-run Setup Assistant, not a lock screen. H951's single non-edge upward swipe (`(540,1600)` to `(540,500)`, 41 frames) executed at `1017.294-1017.687 s` but did not change the Setup scene.
