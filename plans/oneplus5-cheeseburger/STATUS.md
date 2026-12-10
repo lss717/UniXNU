@@ -33723,7 +33723,8 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - Payload `4827a4d20c39e000bd76bdfda03020e112359bba59c3078eaae98984608c80ef` and boot `4b9bf3e3a80d311cfa699f49914b1237dc9cbf1a79109aaf15ba9c63bb7ffe3c` pass boot-embedded payload, payload-embedded kernel, FAT `0x5b1c00/0xc00`, PMGR, marker, Data UUID and argument gates.
 - H933 booted once under the single COM8 owner. `mobileactivationd` remained disabled with zero exec/trap, and BKS traffic continued (reply `0x5b91dc`), but through about 1019 s SpringBoard remained at `H848S-018374d7-C202-U0330`. None of the startup/did-finish return bits appeared; selector4/copy/frame remained zero.
 - The full preserved H918 boot reaches the same stage around 463 s and then returns at 767/804 s. Replacing the ADT seed alone therefore does not restore that transition. Snapshot `logs/h933-h918-seed/run-1/snapshot-1009s/live.decoded.txt` is 1,659,763 B / SHA-256 `b3f2bb2a561da7a3bea88ca60453f9198232d70cdb2a5cd628a7ceb04b79ffa4`.
-- The H933 boot remains user-controlled with no automatic UXC1. Next isolate preserved H918 kernel/prelink/boot-chain identity from the current H928-derived kernel; do not rerun H933 unchanged and do not revisit DataArk/UCRT/BKS/framebuffer for this missing return boundary.
+- The H933 stream ended at about `1093.77 s` with no selector/copy/frame and no captured panic. Final snapshot `logs/h933-h918-seed/run-1/snapshot-final-1093s/live.decoded.txt` is 1,755,897 B / SHA-256 `be910c1571bd85cb0a28eaf3e4901efc8e834b7d2c9de5c0f5b86ee238c34446`; stale capture owners were closed and the device no longer exposed ADB/Fastboot/CDC.
+- Next isolate preserved H918 kernel/prelink/boot-chain identity from the current H928-derived kernel; do not rerun H933 unchanged and do not revisit DataArk/UCRT/BKS/framebuffer for this missing return boundary.
 
 ## 795 (2026-12-10): H931 isolates the UCRT failure; H932 disables the obsolete migration daemon and advances BKS
 
