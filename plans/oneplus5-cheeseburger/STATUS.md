@@ -33717,6 +33717,13 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 803 (2026-12-10): executable overlay loads, but modified platform mobileactivationd is denied by AMFI
+
+- H941 adds only `-ov` to the H940 payload. The overlaid `/usr/libexec/mobileactivationd` page is loaded and Code Signing rejects offset `0x55000` with `code=0x32/SIGBUS`, proving the executable delivery path succeeds.
+- H942 removes the migration-failure branch at `0x56168` and re-signs with the original entitlements. macOS `codesign --verify --strict` passes with CDHash `243c7f2d...e34f68`; runtime AMFI reports `unsuitable CT policy 0 for this platform/device` and panics on `unexpected exec of non-platform binary`.
+- H942 boot is `0324f27dbf6986778f5c2895d17b82f12ef6472d9f82175ac6eef0b99527d187`; final snapshot SHA-256 is `f8853920595e175284fdb3a78f2ea597acf8dd9426c8b21925e5100ffac746e2`.
+- Do not rerun modified platform binaries. Next preserve the original Apple-signed executable and test a bounded runtime interpose or another AMFI-safe mechanism.
+
 ## 802 (2026-12-10): H941 proves overlay delivery; H942 is rejected by AMFI platform policy
 
 - H940's addon had correct CRC/flags but omitted `-ov`, so the H860 strict union was skipped. H941 changes only the argument set by adding `-ov`. Runtime then faults in the overlaid `/usr/libexec/mobileactivationd` at offset `0x55000`: `CODE SIGNING ... rejecting invalid page`, trap `exc=1 code=0x32/SIGBUS`. This proves the executable delivery path works.
