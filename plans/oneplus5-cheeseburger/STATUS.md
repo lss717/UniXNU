@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 797 (2026-12-10): H934 rejects H918 Data and the H918 disable list as the missing fast-path input
+
+- H934 keeps H933 kernel `3ff9bdca...b214`, addon/trust and exact H918 ADT, restores the full H918 996-byte arguments including `com.apple.bluetoothd` in `sheng-disable-jobs`, and embeds the preserved H918 skip-Setup Data `9bb6bdf2...c6a2`. H918 Data and H931 Data contain the same 615 file paths/sizes/hashes outside `.fseventsd`; only ten `.fseventsd` records differ.
+- Boot `3e35f702ded06368fd6ab9edcd40fb2c8c9a4c7626a12c093d5e47ed85e3fbfb` and payload `644e518a045b04bcdf0233ec73f8b77b18237d2d08ed76e7d882fe33c0f038f1` pass boot-embedded payload, payload-embedded kernel/addon/trust/Data/ADT, UUID `F05F9365-CB0A-41FE-9D08-6D4D23635476`, firmware `3318f6af...8e53`, FAT `0x5b1c00/0xc00`, argument 996+actual zap-base/NUL and DT gates. CDC opened at host event 12:44:10 and runtime had zero `bluetoothd` lines.
+- The device reached `H848S-018374d7-C202-U0330` at 467.336989 s. It remained unchanged through the 890-second observation, while preserved H918 advances to `0183f4ff` at 811.039128 s. H934 therefore rejects Data content and the bluetoothd disable argument as sufficient causes.
+- Remaining H918-to-H934 functional deltas are H922/H923 late Home/touch code, the H924 activation-skeleton patch executed during owner-Data preparation, and the inert H927/H928 mac_vnode grant while mobileactivationd is disabled. H935 will remove or bootarg-disable only the H924 startup-path patch first.
+- Snapshot `logs/h934-h918-data-args/run-1/snapshot-900s/live.decoded.txt` is 1,356,465 B / SHA-256 `79b1d47a454913f1ef9e72de7cd1f0303c6cb9dd87f03c328e1cfde255670dda`. The device remains running under user control; no automatic restart was issued.
+
 ## 796 (2026-12-10): H933 rejects ADT random-seed alone as the startup-return cause
 
 - H933 changes only the H932 ADT bytes `0x1bc-0x1fb` to the preserved H918 random-seed value. The resulting 15,708-byte ADT is byte-identical to H918 (`98d01d52916641b27e32850ed8b56881d36285dd7f5179b3393e678722a29e34`); kernel `3ff9bdca...b214`, Data `24c207ae...23b2`, addon/trust and 975-byte arguments remain unchanged.
