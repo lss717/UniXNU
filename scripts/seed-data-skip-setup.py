@@ -23,15 +23,51 @@ import packed_ramdisk
 
 BUILD, VERSION = '21H461', '17.7.11'
 MOBILE = 501
+CA_FRAMEBUFFER = {'CAEnableDeepFramebuffer': False,
+                  'CAEnableFramebufferCompression': False,
+                  'CAEnableIOSurfaceCompression': False}
+DISABLED_JOBS = (
+    'com.apple.CommCenter', 'com.apple.CommCenterMobileHelper',
+    'com.apple.DumpPanic', 'com.apple.MobileInternetSharing',
+    'com.apple.OTATaskingAgent', 'com.apple.PowerUIAgent',
+    'com.apple.ScreenTimeAgent', 'com.apple.accessoryupdaterd',
+    'com.apple.amsaccountsd', 'com.apple.ap.adprivacyd',
+    'com.apple.assistantd', 'com.apple.audiomxd', 'com.apple.betaenrollmentd',
+    'com.apple.biomed', 'com.apple.biomesyncd', 'com.apple.bird',
+    'com.apple.bluetoothd', 'com.apple.dataaccess.dataaccessd',
+    'com.apple.dmd', 'com.apple.duetexpertd', 'com.apple.email.maild',
+    'com.apple.familycircled', 'com.apple.financed', 'com.apple.fitcored',
+    'com.apple.icloud.fmfd', 'com.apple.icloud.fmflocatord',
+    'com.apple.icloudmailagent', 'com.apple.identityservicesd',
+    'com.apple.intelligenceplatformd', 'com.apple.knowledgeconstructiond',
+    'com.apple.liveactivitiesd', 'com.apple.locationd',
+    'com.apple.mediaanalysisd', 'com.apple.mediaanalysisd.service',
+    'com.apple.mobile.softwareupdated', 'com.apple.nfcd', 'com.apple.parsecd',
+    'com.apple.passd', 'com.apple.photoanalysisd',
+    'com.apple.privacyaccountingd', 'com.apple.proactiveeventtrackerd',
+    'com.apple.ptpd', 'com.apple.remindd', 'com.apple.routined',
+    'com.apple.searchd', 'com.apple.security.cloudkeychainproxy3',
+    'com.apple.seld', 'com.apple.seserviced', 'com.apple.siriactionsd',
+    'com.apple.spindump', 'com.apple.spotlight.IndexAgent',
+    'com.apple.spotlightknowledged', 'com.apple.studentd',
+    'com.apple.suggestd', 'com.apple.syncdefaultsd',
+    'com.apple.telephonyutilities.callservicesd', 'com.apple.tipsd',
+    'com.apple.transparencyd', 'com.apple.triald', 'com.apple.watchdogd',
+    'com.apple.wifianalyticsd',
+)
 
-def merge_pref(var, name, values):
-    path = var / 'mobile/Library/Preferences' / (name + '.plist')
+
+def merge_path(path, values):
     path.parent.mkdir(parents=True, exist_ok=True)
     data = plistlib.loads(path.read_bytes()) if path.exists() else {}
     data.update(values)
     path.write_bytes(plistlib.dumps(data, fmt=plistlib.FMT_BINARY))
     os.chmod(path, 0o600)
-    print('pref', name, sorted(values))
+    print('plist', path.relative_to(path.parents[3]), sorted(values))
+
+def merge_pref(var, name, values):
+    path = var / 'mobile/Library/Preferences' / (name + '.plist')
+    merge_path(path, values)
 
 def main():
     if len(sys.argv) != 3:
@@ -78,6 +114,25 @@ def main():
                                    'SilentICDPUpgrade')})
             merge_pref(mount, 'com.apple.managedconfiguration.notbackedup', {
                 'LockdownActivationIndicatesCloudConfigurationAvailable': False})
+            # H952 imports the hardware-tested Dizi Runtime preference baseline,
+            # but keeps iconservicesagent enabled so Home icons remain rendered.
+            merge_pref(mount, 'backboardd', CA_FRAMEBUFFER)
+            merge_pref(mount, '.GlobalPreferences', CA_FRAMEBUFFER)
+            merge_pref(mount, 'com.apple.Accessibility', {
+                'ReduceMotionEnabled': True,
+                'ReduceMotionReduceSlideTransitionsPreference': True,
+                'ReduceTransparencyEnabled': True,
+                'EnhancedBackgroundContrastEnabled': True})
+            launchd_disabled = mount / 'db/com.apple.xpc.launchd/disabled.plist'
+            if not launchd_disabled.is_file():
+                sys.exit('The Data seed has no launchd disabled.plist; refusing to invent its ownership')
+            merge_path(launchd_disabled,
+                       {job: True for job in DISABLED_JOBS if job != 'com.apple.iconservicesagent'})
+            os.chmod(launchd_disabled, 0o644)
+            migrated = launchd_disabled.with_name('disabled.migrated')
+            if not migrated.exists():
+                migrated.touch()
+                os.chmod(migrated, 0o644)
             for sub in ('Bundle', 'Data/System', 'Shared/SystemGroup', 'Temp'):
                 d = mount / 'containers' / sub
                 if not d.is_dir():
@@ -91,7 +146,9 @@ def main():
         metadata = packed_ramdisk.pack(raw, output)
     report = dict(base_sha256=packed_ramdisk.inspect(base)[0]['sha256'], output=metadata,
                   preferences=['com.apple.migration', 'com.apple.springboard', 'com.apple.purplebuddy',
-                               'com.apple.purplebuddy.notbackedup', 'com.apple.managedconfiguration.notbackedup'],
+                               'com.apple.purplebuddy.notbackedup', 'com.apple.managedconfiguration.notbackedup',
+                               'backboardd', '.GlobalPreferences', 'com.apple.Accessibility'],
+                  launchd_disabled=list(DISABLED_JOBS),
                   build=BUILD, source='github.com/dipa-studio/ios-sweet tools/sweet-root-tweaks.py')
     output.with_suffix('.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report, indent=2))
