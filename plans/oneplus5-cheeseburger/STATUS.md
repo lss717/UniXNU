@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 814 (2026-12-11): H955 isolated packaged Data with persistence off; no frame before CDC stalled
+
+- H955 compares H954 with one intended runtime difference: `sheng-data-persist=0` instead of `2`. The extracted `scratch-data.img`, `kernel.macho`, trust cache and GPU addon are byte-identical; the packed seed SHA-256 is `b54eea27b0fe77918ced7352cf9b38dcb3fe1b74ab47b312d972cf5e86875b89`, so the old same-UUID overlay cannot shadow the H952 Setup preferences this boot.
+- Boot image is 81,270,784 B, SHA-256 `a2b120dbdd9ee642d840afd2eb5718b22cf49bc42b19de5158bb141b4d7105c4`; payload is 79,691,776 B, SHA-256 `f3532ba19e5f8ffc1cc95ee829c61f414d2e7108ebe1345efde6d0ba6da1a496`. The embedded kernel/trust/addon hashes match H954.
+- CDC starts normally and records eight CPUs plus SpringBoard stages through `C202/U0330` at 694.272 s. `NATIVE_DATA_STATUS requested=0 state=0` persists through 711.970 s, confirming volatile packaged-data mode; there is still no selector 4, validation, transfer, retirement or frame.
+- Output stops at `716.808634 s`. The original reader remained alive but silent; a new raw COM8 read received 0 bytes in 15 s and the project CDC script failed at `SetDTR/SetRTS` with Win32 error 31. ADB/Fastboot were absent. The device observation is incomplete, not a pass or fail of Setup bypass.
+- Evidence is under `logs/h955-volatile-data/run-1/`, including `com8-reopen/`. No UXC1, reboot, flash, erase, format or partition write was issued. Do not repeat H955 unchanged; after user-controlled recovery, next run should preserve the packaged seed and vary one documented setting while requiring CDC health beyond 716 s.
+
 ## 813 (2026-12-11): H952/H953 reject direct internal interpose; H954 is the safe Data control
 
 - H952 and H953 both caused SpringBoard to exit at early startup with `symbol not found in flat namespace '_Internal_BYSetupAssistantNeedsToRun'` (`136.563 s` in H952). H953's added SetupAssistant `LC_LOAD_DYLIB` did not change resolution. This symbol cannot safely be used in the current dyld interpose table.
