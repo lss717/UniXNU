@@ -63,7 +63,7 @@ def main() -> None:
     if len(encoded) > 160 or args.addon_path.startswith("/") or ".." in args.addon_path.split("/"):
         raise SystemExit("invalid addon path")
     packed = zlib.compress(data, 9)
-    entry = ENTRY.pack(len(encoded), args.mode, len(data), len(packed), 0, 0) + padded(encoded) + padded(packed)
+    entry = ENTRY.pack(len(encoded), args.mode, len(data), len(packed), zlib.crc32(packed), 0) + padded(encoded) + padded(packed)
     if args.addon_path in entries:
         entries[args.addon_path] = entry
     else:
