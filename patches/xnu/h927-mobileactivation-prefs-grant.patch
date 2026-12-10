@@ -1,0 +1,41 @@
+--- a/security/mac_vfs.c
++++ b/security/mac_vfs.c
+@@ -1038,5 +1038,28 @@ mac_vnode_check_clone(vfs_context_t ctx, struct vnode *dvp,
+ 	return error;
+ }
++/*
++ * H927: mobileactivationd runs as root but its stock job profile does not
++ * include a write-create rule for its own root Preferences directory.  The
++ * post-migration daemon needs CFPreferences' atomic temporary file there;
++ * otherwise it takes the same fatal main() path before serving XPC.
++ */
++static int
++native_h927_mobileactivation_prefs_create(vfs_context_t ctx, vnode_t dvp)
++{
++	proc_t p = vfs_context_proc(ctx);
++	char path[MAXPATHLEN];
++	int path_len = sizeof(path);
++	static unsigned grants;
++
++	if (!p || strcmp(p->p_comm, "mobileactivationd")) return 0;
++	if (vn_getpath(dvp, path, &path_len) != 0) return 0;
++	if (strcmp(path, "/private/var/root/Library/Preferences") != 0) return 0;
++	if (__sync_fetch_and_add(&grants, 1) == 0) {
++		printf("NATIVE_H927_MOBILEACTIVATION_PREFS_GRANT: path=%s\n", path);
++	}
++	return 1;
++}
++
+ int
+ mac_vnode_check_create(vfs_context_t ctx, struct vnode *dvp,
+     struct componentname *cnp, struct vnode_attr *vap)
+@@ -1051,6 +1074,9 @@ mac_vnode_check_create(vfs_context_t ctx, struct vnode *dvp,
+ 	if (!mac_cred_check_enforce(cred)) {
+ 		return 0;
+ 	}
++	if (native_h927_mobileactivation_prefs_create(ctx, dvp)) {
++		return 0;
++	}
+ 	VFS_KERNEL_DEBUG_START1(33, dvp);
+ 	MAC_CHECK(vnode_check_create, cred, dvp, mac_vnode_label(dvp), cnp, vap);
+ 	VFS_KERNEL_DEBUG_END1(33, dvp);
