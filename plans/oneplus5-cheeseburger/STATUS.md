@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 796 (2026-12-10): H933 rejects ADT random-seed alone as the startup-return cause
+
+- H933 changes only the H932 ADT bytes `0x1bc-0x1fb` to the preserved H918 random-seed value. The resulting 15,708-byte ADT is byte-identical to H918 (`98d01d52916641b27e32850ed8b56881d36285dd7f5179b3393e678722a29e34`); kernel `3ff9bdca...b214`, Data `24c207ae...23b2`, addon/trust and 975-byte arguments remain unchanged.
+- Payload `4827a4d20c39e000bd76bdfda03020e112359bba59c3078eaae98984608c80ef` and boot `4b9bf3e3a80d311cfa699f49914b1237dc9cbf1a79109aaf15ba9c63bb7ffe3c` pass boot-embedded payload, payload-embedded kernel, FAT `0x5b1c00/0xc00`, PMGR, marker, Data UUID and argument gates.
+- H933 booted once under the single COM8 owner. `mobileactivationd` remained disabled with zero exec/trap, and BKS traffic continued (reply `0x5b91dc`), but through about 1019 s SpringBoard remained at `H848S-018374d7-C202-U0330`. None of the startup/did-finish return bits appeared; selector4/copy/frame remained zero.
+- The full preserved H918 boot reaches the same stage around 463 s and then returns at 767/804 s. Replacing the ADT seed alone therefore does not restore that transition. Snapshot `logs/h933-h918-seed/run-1/snapshot-1009s/live.decoded.txt` is 1,659,763 B / SHA-256 `b3f2bb2a561da7a3bea88ca60453f9198232d70cdb2a5cd628a7ceb04b79ffa4`.
+- The H933 boot remains user-controlled with no automatic UXC1. Next isolate preserved H918 kernel/prelink/boot-chain identity from the current H928-derived kernel; do not rerun H933 unchanged and do not revisit DataArk/UCRT/BKS/framebuffer for this missing return boundary.
+
 ## 795 (2026-12-10): H931 isolates the UCRT failure; H932 disables the obsolete migration daemon and advances BKS
 
 - Dizi/Ruan and historical H591/H762 use the official skip-Setup and `com.apple.migration` preferences without a DataArk and without launching the mobileactivation migration path. H931 removed only `/mobile/Library/mad/data_ark.plist` from the verified H930 Data, retained UUID `F05F9365-CB0A-41FE-9D08-6D4D23635476` and official migration/Setup preferences, and built boot `3e58d724c1d55a66f7dbf9667b2d6e7797d5ce0a7602055f18ea1a48c12f950b`.
