@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 800 (2026-12-10): activation container, daemon, and executable overlay are rejected as sufficient fixes
+
+- Historical H762 Data also lacks the concrete `systemgroup.com.apple.mobileactivationd` path and root migration plist, while H762 disables the daemon and reaches display. H935 likewise remains the direct successful control with first surface at 1095.548 s.
+- H936 enabled `mobileactivationd` with prepared Data and reached 68 traps at `_main.cold.5`; the exact SpringBoard enter mask had not appeared by 955.673 s. H937 kept prepared Data but disabled the daemon; ContainerManager resolved the group to `/private/var/containers/Shared/SystemGroup/8C38C1C7-D577-4030-865C-4D18ED96DC4B`, yet SpringBoard remained at `018374d7` through 1133.615 s.
+- H938 enabled the daemon on original H935 Data. It logged missing system/group containers, sandbox denial of `/private/var/root/Library/Preferences`, and the same `_main.cold.5` trap, showing the daemon failure is independent of the prepared directory.
+- H939 added a patched mobileactivationd (`0x56168`: `75120036` -> `1f2003d5`) to the H860 overlay. The process still trapped at the original cold path and no H860 overlay marker was seen; hydration/delivery is not proven, so the patch was not exercised.
+- The next candidate reverts to H935 Data/arguments and first proves a single executable-overlay load marker before another activation retry. Container creation and daemon enablement stay separate. H939 artifacts are under `logs/h939-patched-mobileactivation/artifact/`; no automatic restart occurred after the present boot.
+
 ## 799 (2026-12-10): H935 restores startup returns and client presentation by removing H924 skeleton
 
 - H935 booted once after the user's manual restart. Data resumed `state=2/header=0`; CDC opened at 15:56:31. The former H933/H934 enter-only plateau advanced through `018374f7` at 871.129 s and `0183f4ff` at 911.444 s, proving the H924 activation skeleton is a direct contributor to the long startup stall.
