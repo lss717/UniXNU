@@ -1,6 +1,22 @@
 #include <stdint.h>
 
 /*
+ * H944 separates "did DYLD load this dylib at all?" from the later
+ * interpose/ABI question. The probe is compiled only for that one
+ * diagnostic build and traps inside the dylib constructor before any
+ * imported symbol is resolved.
+ */
+#if defined(NATIVE_H944_CONSTRUCTOR_TRAP)
+__attribute__((constructor, used, noinline))
+static void
+native_h944_constructor_probe(void)
+{
+	__asm__ volatile("brk #2");
+	__builtin_unreachable();
+}
+#endif
+
+/*
  * Loaded only into mobileactivationd through its job EnvironmentVariables.
  * The original platform-signed executable remains unmodified.  The function
  * returns BOOL to its caller and is followed by a branch that enters
