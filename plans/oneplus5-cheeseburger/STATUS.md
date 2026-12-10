@@ -33717,6 +33717,16 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 808 (2026-12-10): H947 adds bounded completeStartup wait sampling
+
+- The startup-latency report's first priority was applied. A search across retained H935/H945/H946 logs found no `event=h853_*`, `event=h655_*`, or `event=h657_*` lines covering the late `completeStartup` plateau; the old H853 sampler ends after 120 s while the observed plateau begins around 441 s.
+- H947 adds independent atomic bits for wrapper entry, immediately before the original `_completeStartupAfterMainSceneConnect:` call, immediately after that call returns/catches, and wrapper return. Main-thread work is limited to `__atomic_fetch_or`; no synchronous console or stack walk is added there.
+- A detached sampler starts once at wrapper entry and samples at 1/5/15/30/60/120/300/600 s. Each sample records PC/LR/SP/FP, `thread_get_state` status, run/sleep/suspend state, and cumulative plus delta CPU microseconds through `THREAD_BASIC_INFO`. It walks a bounded symbolizable stack plus pending Mach IPC arguments at 5/30/120/300/600 s, and stops immediately after the wrapper-return bit.
+- NativeMetal source is `ad818c316e0a526511949e5e4e4e05c45678f486`. Main build/gate source is `bd550b980ffca560f01211396cca72fb67ee34e6`; device gate remains `9d99905628760e57b0cd146f4db966dbb3606458`. The H947 bundle checker now validates the current H848S format, current frozen BackBoard observer, and all three H947 marker strings.
+- The new SpringBoard observer is 178,480 B with SHA-256 `fd2551f108e2e5385d869d4c43f3f3d3dcbb24725d689d78f8b96c6726c97c89` and CDHash `4cf47978315d9a29727cc267632c9dad92867f7a`. The final addon has 11 entries; all ten non-observer entries and all non-observer payload files are byte-identical to H946.
+- H947 trust is `6c5efc7376ad4d2a83665ac2535b8c721e5e140fa9c44bc8faca07e55210fcd8`: the owner module replaces old observer hash `8053a7a7...3681` with the new hash, while both Apple trust modules remain byte-identical.
+- H947 payload is `b389594cc1727d6ce4e55cd8d2e33054c2a4f8f7cb371a7ac146c6a7ed295a59` and boot is `7c32ba0e84a44f1a6fb1c574ef65a9350e3d7bfb83cc8a7f989447484897d808`. Embedded payload and firmware/kernel match; only the Android image-ID and observer/addon/trust layers change relative to H946. H947 is built but not booted because the user-controlled H946 session remains active. No automatic restart was issued.
+
 ## 807 (2026-12-10): H946 logs PMIC, Power/Volume and Home actions
 
 - H946 restores the H935 stable identity and inputs (`home-button-type=2`, Data `9bb6bdf2...c6a2`, addon `5b32de39...16b6`, trust `72257c9a...382c`, 996-byte argument line) and adds bounded logs to the existing PMIC and HID paths.
