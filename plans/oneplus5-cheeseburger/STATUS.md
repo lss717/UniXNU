@@ -33717,6 +33717,14 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 818 (2026-12-11): H958-H959 identify completeStartup as a stable Mach reply wait
+
+- H958 adds `dladdr` image/symbol hashes to the existing H947 status only. Runtime `D3-069691f7-843cbbf2-8` resolves to `/usr/lib/system/libsystem_kernel.dylib`, symbol `mach_msg2_trap`, PC offset 8. P3 remains set, so the original `_completeStartupAfterMainSceneConnect:` call is still executing and waiting.
+- H959 adds raw Mach scalars to the same non-blocking status field. At 477.816 s it reports `P3N4-O9f03-R0-S4000-H0-9f03/0/0/0`, stable through 680.606 s. `0x9f03` has send+receive, receive-timeout, strict-reply, receive-interrupt, voucher, guarded-descriptor and sync-peek bits. x4=0 and x6=0x4000 are raw register values. The attempted message-header read returned bits=0/remote=0x9f03/local=0/id=0/rxsize=0 and is incomplete, so it is not yet a trustworthy request identity.
+- H959 source heads are NativeMetal `19c69a2637807afae28eb01f151d8889d794eeb7` and UniXNU `b8ecc9ea8f62e7c8a536d598771ce7bb207405ec`. Boot `2de323ae632ec557bc24a175931db4be88cfc433aa3cf9562eb9e059ed5db7ac`, payload `b38cf198220261546cecd73694c80d8b1d79c5c3d19131732c2ee4ebf3a817c8`, addon `85043297763a441429a4cc414c8a86b95ac5675753df2fedd526688bc2630232`, trust `32cebfbce607e719beeaec688b019ed49eb1563717416cfefae8d4e68ac097d7`; observer `09aa0c818f4a659981ebe6168d3fef44a2953ebef56409379021a4a67746ff0f`, CDHash `5f8e647f2847f73a20e133aaeeb137a7a576b3d2`.
+- At 680.606 s, selector validation, transfer, retirement, frame, SetupManager/HUD and panic counts remain zero; USB is healthy. Snapshot `logs/h959-mach-ipc/run-1/live-snapshot-670.decoded.txt` is 1,185,416 B, SHA-256 `ec2d3dbb7f4d0b6d5f53c05a918c061320b4dbd4cfe7f4c35ee531297c00710c`.
+- Device and one capture owner remain running. Next: resolve x6 `0x4000` to the owning service/reply port and recover the true pending request identity without blocking IPC; do not repeat H959 unchanged.
+
 ## 817 (2026-12-11): H957 positively locates a stable wait inside original completeStartup
 
 - H956's post-reboot persistent marker is `NXMARK1 kind=alive uptime=4629 hbago=0 beat=169 cmds=154576`; no panic record exists. This proves the H956 system remained alive after its live USB snapshot ended, while its SpringBoard remained at `C202/U0330`.
