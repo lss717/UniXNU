@@ -33717,6 +33717,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 817 (2026-12-11): H957 positively locates a stable wait inside original completeStartup
+
+- H956's post-reboot persistent marker is `NXMARK1 kind=alive uptime=4629 hbago=0 beat=169 cmds=154576`; no panic record exists. This proves the H956 system remained alive after its live USB snapshot ended, while its SpringBoard remained at `C202/U0330`.
+- H957 source heads are NativeMetal `2830125ba587bfff5d34688e8e13cf5ce3a2c50f` and UniXNU `6762f67349d57ff86678b936164a291d0e5fe493` for the built observer. The only semantic addon change is the SpringBoard observer; the H956 backboardd observer and all other addon files are frozen.
+- H957 boot is `0610d8c15659f9c8d12a085a357bed4274f009acef58abd9f5871907cafc637b`; payload `201e7fa5d1230ded84a43401094775392a4cfc703e53eb2e25d4a897c42974b9`; addon `13796e2264cf7a466f8ce091496aaacfb393ecf2f7cc2594bd612941cb623f40`; trust `0b6b6a226ece73c520516def28153adaa7413a54e2e565a3c2cca13409042531`; observer `729a1f9b489962c55f954b16e90085216146dbd8fd270750c03542446ba5814e` with CDHash `893942f314f367e36ac85723f3cdab6bed344502`. Boot ID `CAEE9F15555B2C67855D089221D5D99B444E9D3C` recomputes correctly.
+- Runtime first exposes `P3-S2-N2-K0-R3-dbe64b58-dbe68224` at `461.069 s`. P3 is wrapper-enter plus original-call-enter without return, S2 confirms sampler creation, and K0 confirms state capture. N reaches 8 by `1067.942 s`; PC/LR remain unchanged at all samples.
+- No selector validation, transfer, retirement, frame, SetupManager/HUD marker or panic exists at the `1199.677 s` checkpoint. USB remains connected/active/fault-free. Snapshot is 1,654,032 B, SHA-256 `fab2fa8921504dfeaa0b32ea602d868058cc56ad7068efdf2f013af0a25db238`.
+- The device and sole capture owner remain running. Next is module/symbol resolution of PC `dbe64b58` and LR `dbe68224`, then a minimal fix at that wait; do not rerun H957 unchanged.
+
 ## 816 (2026-12-11): H956 volatile seed exceeds H955 stall but stalls at SpringBoard C202/U0330
 
 - TWRP recovery found unique `16149951 / ONEPLUS_A5000 / cheeseburger`. The read-only H955 ring pull reports `boot_id=1785673123`, `slot_boot=22b02ced`, `slots_written=176/247`, and a newest ordinary slot ending at `663.445 s`. Block 250 reports `NXMARK1 kind=alive uptime=633 hbago=0 beat=176 cmds=177806` and no panic marker.
