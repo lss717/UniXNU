@@ -233,6 +233,8 @@ def main() -> int:
             b"event=h962_setup_sentinel",
             b"event=h962_lockdown_activation",
             b"purplebuddy.sentinel",
+            b"event=h964_software_ui_policy",
+            b"BSUIVibrancyEffectViewDisabled",
             b"CTLineGetGlyphCount",
             b"H884_TEXT_SNAPSHOT",
             b"H885_TEXT_SUBSTATE",
