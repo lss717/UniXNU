@@ -523,8 +523,8 @@ def main() -> int:
                 sys.executable,
                 str(ROOT / "scripts/add-macho-load-dylib.py"),
                 str(lsd_source),
-                "/private/var/ngpu/lib/LsdRecoveryAsync.dylib",
                 str(LSD_BINARY),
+                "/private/var/ngpu/lib/LsdRecoveryAsync.dylib",
             ],
             check=True,
         )
@@ -624,8 +624,8 @@ def main() -> int:
             sys.executable,
             str(ROOT / "scripts/add-macho-load-dylib.py"),
             str(springboard_source),
-            "/private/var/ngpu/lib/SpringBoardSceneObserver.dylib",
             str(springboard_binary),
+            "/private/var/ngpu/lib/SpringBoardSceneObserver.dylib",
         ],
         check=True,
     )
