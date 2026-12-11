@@ -399,8 +399,8 @@ def main() -> int:
                 sys.executable,
                 str(ROOT / "scripts/add-macho-load-dylib.py"),
                 str(backboardd_source),
-                "/private/var/ngpu/lib/BackBoardServiceObserver.dylib",
                 str(BACKBOARD_BINARY),
+                "/private/var/ngpu/lib/BackBoardServiceObserver.dylib",
             ],
             check=True,
         )
