@@ -226,7 +226,7 @@ def main() -> int:
             b"observer load process=",
             b"build=H858",
             b"event=h858_constructor_stage",
-            b"H848S-%08x-P%x-S%x-N%x-R%x-D%x-%08x-%08x-%x",
+            b"H848S-%08x-P%xN%x-O%x-R%x-S%x-H%x-%x/%x/%x/%x",
             b"CTLineGetGlyphCount",
             b"H884_TEXT_SNAPSHOT",
             b"H885_TEXT_SUBSTATE",
