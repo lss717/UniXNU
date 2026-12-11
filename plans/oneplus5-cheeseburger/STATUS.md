@@ -33717,6 +33717,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 816 (2026-12-11): H956 volatile seed exceeds H955 stall but stalls at SpringBoard C202/U0330
+
+- TWRP recovery found unique `16149951 / ONEPLUS_A5000 / cheeseburger`. The read-only H955 ring pull reports `boot_id=1785673123`, `slot_boot=22b02ced`, `slots_written=176/247`, and a newest ordinary slot ending at `663.445 s`. Block 250 reports `NXMARK1 kind=alive uptime=633 hbago=0 beat=176 cmds=177806` and no panic marker.
+- The marker is not decisive because CDC continued through `716.808 s`. Marker writes after 633 s therefore failed or were lost while the system remained alive; this is not a clean 633-second stall proof.
+- H956 uses H955's kernel/ADT/trust/addon/TOML with `sheng-data-persist=0` and the known-display H918/H951 seed. Fastboot initially took slightly over the 60-second transition window to enumerate; no boot command ran until the unique device was independently confirmed. The one subsequent `fastboot boot` succeeded.
+- H956 CDC opened at `09:11:36` and stayed `started=1 connected=1 active=1 fault=0` through `3059.574 s` with 22,115 completions. SpringBoard exec is `263.577 s`; BKS replies include `0x5b8e12` and `0x5b8de4`. The stage remains `H848S-018374d7-C202-U0330-T0000` through `3056.708 s`.
+- Counts are 0 for selector validation, transfer, retirement, `NATIVE_FRAME`, SetupManager/HUD markers and panic. H956 proves volatile packaged Data does not inherently reproduce the 716-second silence, but does not produce a first frame or prove Setup completion.
+- Snapshot `logs/h956-known-seed-memory/run-1/live-snapshot-3059.decoded.txt` is 3,472,184 B, SHA-256 `4d83d00b283cab4a026c63b594c306b0d9bba22a3c0840c2eca26b0363a81740`. Device and single capture owner remain running under user control; no automatic reboot/UXC1 was sent.
+
 ## 815 (2026-12-11): H955 marker recovery plan and volatile known-display H956 candidate
 
 - H954/H955 alignment shows H955 remained live enough to emit touch at 715.474 s, IRQ at 716.341 s and SpringBoard accelerator lookups through 716.808634 s. Its last sampled USB state at 695.429019 s was connected/active with age_ms=1; H954 continued beyond 780 s. Transport loss versus a later system stall remains unresolved from CDC alone.
