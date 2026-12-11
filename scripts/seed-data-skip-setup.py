@@ -7,7 +7,8 @@
 BASE is a DBRDISK1 packed APFS container (drivers/DarwinBoot/Test/packed_ramdisk.py format). It is expanded to a raw image, attached
 read-write on this Mac, the preference files below are merged into /private/var/mobile/Library/Preferences, and the result is packed
 again. The volume UUID is unchanged. Nothing is written to Git or to the OS inputs; BASE is not modified.
-  com.apple.purplebuddy            SetupDone, SetupFinishedAllSteps, SetupVersion 11, daemonizeNeedsToRun false   (skips Setup)
+  com.apple.purplebuddy            ForceNoBuddy, SetupDone, SetupFinishedAllSteps, SetupVersion 11,
+                                     daemonizeNeedsToRun false   (skips Setup)
   com.apple.purplebuddy.notbackedup  the mini-buddy flags false
   com.apple.managedconfiguration.notbackedup  LockdownActivationIndicatesCloudConfigurationAvailable false
   com.apple.springboard            BKNoWatchdogs, FBLaunchWatchdogExceptions{com.apple.purplebuddy: 100}, MCForceShowCloudConfigurationUI false
@@ -107,7 +108,9 @@ def main():
                 'SBDontDimOrLockOnAC': True,
                 'SBDisableIdleSleep': True})
             merge_pref(mount, 'com.apple.purplebuddy', {
-                'SetupDone': True, 'SetupFinishedAllSteps': True, 'SetupVersion': 11, 'daemonizeNeedsToRun': False})
+                'ForceNoBuddy': True, 'SetupDone': True,
+                'SetupFinishedAllSteps': True, 'SetupVersion': 11,
+                'daemonizeNeedsToRun': False})
             merge_pref(mount, 'com.apple.purplebuddy.notbackedup', {
                 k: False for k in ('ShouldRunDiagnosticsMiniBuddy', 'ShouldRunHSA2MiniBuddy', 'ShouldRunKeychainSyncMiniBuddy',
                                    'ShouldRunMesaMiniBuddy', 'ShouldRunPaymentMiniBuddy', 'ShouldRunStandardMiniBuddy',

@@ -47,6 +47,7 @@ def main() -> None:
         finally:
             subprocess.run(["hdiutil", "detach", device], check=True)
     checks = {
+        "ForceNoBuddy": buddy.get("ForceNoBuddy") is True,
         "SetupDone": buddy.get("SetupDone") is True,
         "SetupFinishedAllSteps": buddy.get("SetupFinishedAllSteps") is True,
         "daemonizeNeedsToRun": buddy.get("daemonizeNeedsToRun") is False,
