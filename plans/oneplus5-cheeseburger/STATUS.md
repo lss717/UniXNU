@@ -33717,6 +33717,15 @@ DinnerABC P22 公开记录明确首轮 Recovery→bootloader→临时 boot，文
 - H903 touch reports reached SpringBoard (`TOUCH19 result=0`, `nodrv=0`, U mask `bfff`) but did not act as a usable tap. The producer used `status>>5` as contact identity, causing one physical slot to change IDs, and `transform=3` contradicted DinnerABC's physically verified `transform=0`.
 - The user manually restarted at `15:53:36`; no automatic reboot path existed. Final H903 live log is 9,454,807 B, SHA-256 `8d5cbfa006ab0eeb7ed6fadab447741d55d7d52e452fb2825a08267e6cd46562`.
 
+## 820 (2026-12-11): H961 identifies the blocked callers and reaches sustained real frames
+
+- After the user-controlled restart, the old H960 capture owner was stopped and its final snapshot saved at 1,704.775 s. Device state was unique TWRP `16149951`; H961 was then temporarily booted once from SD-card file SHA-256 `c1ab9883…e37c8f`. CDC opened on COM8 and the sole capture owner remained running.
+- H961's caller channel first caught `P3N1-F8e31e896.44f4-G8e31e896.8938` at `464.075 s`. `8e31e896` is the observer's own `/private/var/ngpu/lib/SpringBoardSceneObserver.dylib`; the frames resolve to `line()` and the telephony-manager observer, so this sample was logging-induced rather than the final business wait.
+- At `517.846 s` the chain moved to `P3N3-F8f121497.210f8-G8f121497.20bf0`. `8f121497` is `/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit`; the two offsets resolve inside `IOServiceOpenAsFileDescriptor` and `IONotificationPortSetImportanceReceiver`. The original completeStartup call records its return (`Pf`) by `754.180 s`; it is no longer permanently blocked.
+- The first H961 selector-4 validation was `976.128144 s`, first transfer `979.750398 s`, and first retirement `979.752445 s`. By `1872.311 s` the same boot had 9,704 accepted validations and 9,707 presented frames. `NATIVE_PANEL_WRITES` reports continuous `copy` writes over the full 0..1919 rows with `blank=0`; no later null-surface blank transition was observed.
+- The latest 500 retirement intervals have median `73.274 ms` (about `13.65 FPS`) and p95 `167.347 ms`. Recent aggregate frame-copy duration is about 22-25 ms. This is a major recovery from the previous no-frame state, although the log stream drops bounded portions under serial pressure and physical smoothness still needs user observation.
+- Live evidence remains at `logs/h961-caller-frames/run-1/live.log`; the file is appended in real time by capture PID 100808. The device remains running under user control with no automatic reboot.
+
 ## 819 (2026-12-11): H960 decodes the pending Mach receive; H961 is ready for caller frames
 
 - H959's stage field was an ABI misread. The arm64 `mach_msg2_trap` ABI in the built XNU tree is x0=data, x1=options, x2=msgh_bits/send_size, x3=remote/local, x4=voucher/id, x5=descriptor_count/rcv_name, x6=recv_size/priority, x7=timeout. H960 therefore stopped reading the message buffer and reports only these scalar arguments through the existing stage thread name.
